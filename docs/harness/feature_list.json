@@ -1,6 +1,6 @@
 {
   "project": "scenechoice",
-  "last_updated": "2026-11-22",
+  "last_updated": "2026-11-23",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -346,6 +346,25 @@
         "2026-11-23 dry-run 实跑：首行 <!-- ai-review:pr -->，第二行「最近更新：498886a · 2026-11-23T06:57:58Z」"
       ],
       "notes": "workflow 的 synchronize 触发保持不变（新提交就该被审）。遗留：更早的两条历史评论不会被自动删除（需负责人决定）。"
+    },
+    {
+      "id": "sc-m3-02",
+      "priority": 18,
+      "area": "m3-narration",
+      "title": "/state 一次请求带出最近一回合的旁白（只读，不触发生成）",
+      "user_visible_behavior": "打开进度页时一次请求就能拿到指标、集数状态和最近那段旁白；没生成过旁白时为 null。",
+      "status": "blocked",
+      "blocked_by": "读门：负责人需按 playbook R7 口述这一批（旁白锚点 vs last_sequence、为什么只读接口不许生成）",
+      "verification": [
+        ".venv/Scripts/python.exe -m pytest -q",
+        "真机 GET /state 检查 latest_narration"
+      ],
+      "evidence": [
+        "2026-11-23 pytest 251 → 254 passed",
+        "2026-11-23 变异 L2（去掉倒序）/ M2（恒返回 null）各打红对应用例，还原后零残留",
+        "2026-11-23 真机 GET /state：last_sequence=7、latest_narration.sequence=3、283 字、connection_trust=55、1 completed/2 in_progress/3 planned"
+      ],
+      "notes": "旁白的 sequence 是回合锚点，不等于 last_sequence。未做历史旁白列表接口。"
     }
   ]
 }

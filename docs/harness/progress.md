@@ -18,6 +18,24 @@
 
 ## 会话记录
 
+### Session 025（M3 第 2 批：`/state` 带上最近一回合的旁白）
+
+- 日期：2026-11-23
+- 目的：前端渲染「进度 + 旁白」现在要两次请求，而第二次还得先知道回合锚点 `sequence`——客户端没这个知识。
+- 做法：`GET /state` 增加 `latest_narration = {sequence, text, model} | null`，只读已缓存的旁白（`sequence` 最大的那条）。
+- 明确边界：**`/state` 绝不触发模型调用**。只读接口一旦顺手生成，前端每刷新一次就花一次钱。
+- 改动：
+  - `app/schemas/stories.py`：新增 `LatestNarration`；`StoryStateData.latest_narration`（默认 None，向后兼容）
+  - `app/services/story_store.py`：新增 `StoryStateSnapshot` 数据类；`load_story_state` 一并查出最近一条旁白并返回快照
+  - `app/api/stories.py`：组装该字段
+- 验证证据（Hermes 实跑）：
+  - 全量：`251 → 254 passed`
+  - 变异 L2（去掉 `order_by(sequence.desc())`）→「取最新」用例红；M2（恒返回 null）→「带缓存旁白」用例红；还原后零残留
+  - 真机：`GET /state` 一次请求拿到 `last_sequence=7`、`latest_narration.sequence=3`（283 字）、指标 `connection_trust=55`、集数 `1 completed / 2 in_progress / 3 planned`
+- 已知风险：
+  - 旁白里的 `sequence` 是**回合锚点**，不是 `last_sequence`（那张表里最大的是 7）。前端要按 `latest_narration.sequence` 去对，别拿 `last_sequence` 比。
+  - 本批未做「按回合列表取旁白」，历史旁白仍只能一条条按 sequence 取。
+
 ### Session 024（修真实模型下的旁白 422：JSON 模式被写死）
 
 - 日期：2026-11-23

@@ -57,6 +57,20 @@ class StoryStateChangeData(BaseModel):
     occurred_at: datetime
 
 
+class LatestNarration(BaseModel):
+    """The newest narration already stored for this story, read-only.
+
+    ``/state`` must never generate prose: it is a read endpoint, and a GET that
+    spends money on a model call is a bug. When nothing has been narrated yet
+    the whole field is ``null`` so the client can tell "no narration" from
+    "empty narration".
+    """
+
+    sequence: int = Field(ge=1)
+    text: str
+    model: str
+
+
 class StoryStateData(BaseModel):
     public_id: str
     status: str
@@ -64,6 +78,7 @@ class StoryStateData(BaseModel):
     episodes: list[EpisodeState]
     last_sequence: int = Field(ge=0)
     recent_state_changes: list[StoryStateChangeData]
+    latest_narration: LatestNarration | None = None
 
 
 class StoryListData(BaseModel):

@@ -547,3 +547,67 @@ def test_whitespace_only_reply_is_rejected_and_writes_nothing(
     assert response.json()["code"] == 42202
     assert len(fake_client.calls) == 3
     assert _narration_count(session_factory) == 0
+
+
+def _state(api_client: TestClient, public_id: str) -> dict:
+    response = api_client.get(f"/api/stories/{public_id}/state")
+    assert response.status_code == 200
+    return response.json()["data"]
+
+
+def test_state_reports_null_narration_before_any_narration(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """还没请求过旁白时必须是 null，而且 /state 不许偷偷生成。
+
+    只读接口一旦顺手调模型，前端每刷新一次页面就花一次钱。
+    """
+    public_id = _create_story(session_factory)
+    _advance(session_factory, public_id)
+
+    data = _state(api_client, public_id)
+
+    assert data["latest_narration"] is None
+    assert fake_client.calls == [], "读取状态不许调用模型"
+
+
+def test_state_returns_cached_narration_without_generating(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """生成过旁白之后，/state 直接带上那条，且模型调用次数不增加。"""
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    turn_sequence = _choice_sequences(session_factory, public_id)[0]
+    assert api_client.get(_url(public_id, sequence)).status_code == 200
+    calls_after_narration = len(fake_client.calls)
+
+    data = _state(api_client, public_id)
+
+    assert data["latest_narration"]["sequence"] == turn_sequence
+    assert data["latest_narration"]["text"] == VALID_NARRATION
+    assert len(fake_client.calls) == calls_after_narration, "读状态不许再生成一次"
+
+
+def test_state_returns_the_newest_narration_of_two_turns(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """两个回合都有旁白时，取 sequence 大的那条（不能返回最旧的）。"""
+    fake_client.outputs = [VALID_NARRATION, VALID_NARRATION]
+    public_id = _create_story(session_factory)
+    first_sequence = _advance(session_factory, public_id)
+    assert api_client.get(_url(public_id, first_sequence)).status_code == 200
+    second_sequence = _advance(session_factory, public_id, choice="e2_truth")
+    assert api_client.get(_url(public_id, second_sequence)).status_code == 200
+    anchors = _choice_sequences(session_factory, public_id)
+    assert len(anchors) == 2
+
+    data = _state(api_client, public_id)
+
+    assert data["latest_narration"]["sequence"] == anchors[-1]
+    assert data["latest_narration"]["sequence"] > anchors[0]
