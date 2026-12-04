@@ -20,7 +20,8 @@ def test_ui_page_is_served_from_the_package() -> None:
     # 页面上必须真的接上这几个接口，否则它只是个空壳。
     assert "幕择 SceneChoice" in body
     assert "/api/stories" in body
-    assert "latest_narration" in body
+    # 断言到具体用法，避免只出现同名字样就通过（AI 审查提的这条）
+    assert "storyState.latest_narration" in body
     assert "<script>" in body
 
 

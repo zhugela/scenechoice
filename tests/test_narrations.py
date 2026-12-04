@@ -611,3 +611,49 @@ def test_state_returns_the_newest_narration_of_two_turns(
 
     assert data["latest_narration"]["sequence"] == anchors[-1]
     assert data["latest_narration"]["sequence"] > anchors[0]
+
+
+def test_generation_retries_transient_model_error(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """一次网络抖动不该变成用户可见的 503。
+
+    故事规划那边早就会对可重试错误退避重试；旁白路径原本漏了这一步
+    （AI 审查在 PR #14 上指出的阻塞项）。
+    """
+    fake_client.outputs = [
+        DeepSeekClientError(
+            "rate limited", retryable=True, status_code=429, retry_after_seconds=0
+        ),
+        VALID_NARRATION,
+    ]
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    response = api_client.get(_url(public_id, sequence))
+
+    assert response.status_code == 200
+    assert len(fake_client.calls) == 2, "可重试错误之后必须再问一次"
+    assert _narration_count(session_factory) == 1
+
+
+def test_generation_does_not_retry_permanent_model_error(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """凭证错这类不可重试错误不许重试，也不能落库。"""
+    fake_client.outputs = [
+        DeepSeekClientError("bad credentials", retryable=False, status_code=401)
+    ]
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    response = api_client.get(_url(public_id, sequence))
+
+    assert response.status_code == 503
+    assert response.json()["code"] == 50302
+    assert len(fake_client.calls) == 1, "不可重试错误只许问一次"
+    assert _narration_count(session_factory) == 0

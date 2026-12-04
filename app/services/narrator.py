@@ -20,17 +20,19 @@ row: several model calls, several rows, several different texts.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import time
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Awaitable, Callable, Protocol
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.blueprint_contract import BLUEPRINT_VERSION, version_is_supported
-from app.clients.deepseek import LlmReply
+from app.clients.deepseek import DeepSeekClientError, LlmReply
 from app.models import (
     Episode,
     Narration,
@@ -349,6 +351,7 @@ async def generate(
     *,
     client: CompletionClient,
     max_attempts: int = 3,
+    sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> Narration:
     """Return the cached narration or generate, validate, and store one.
 
@@ -377,7 +380,32 @@ async def generate(
     messages = base_messages
     issues: list[str] = []
     for attempt in range(1, max_attempts + 1):
-        reply = await client.complete(messages, json_mode=False)
+        try:
+            reply = await client.complete(messages, json_mode=False)
+        except DeepSeekClientError as exc:
+            # A transient provider failure (timeout, 429, 5xx) is not the model
+            # answering badly — it is the model not answering. Retrying is the
+            # same choice the story planner already makes; without this, one
+            # blip turns into a user-visible 503 while planning survives.
+            logger.warning(
+                "narration model_error request_id=%s story_id=%s sequence=%s "
+                "attempt=%s retryable=%s status_code=%s",
+                get_request_id(),
+                context.story_id,
+                context.turn_sequence,
+                attempt,
+                exc.retryable,
+                exc.status_code,
+            )
+            if not exc.retryable or attempt == max_attempts:
+                raise
+            delay = (
+                exc.retry_after_seconds
+                if exc.retry_after_seconds is not None
+                else min(2 ** (attempt - 1), 8)
+            )
+            await sleeper(delay)
+            continue
         issues = validate_narration(reply.content)
         if issues:
             if attempt < max_attempts:

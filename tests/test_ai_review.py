@@ -378,3 +378,14 @@ def test_workflow_never_swallows_review_failures(ai_review):
     """
     workflow = Path(ai_review.__file__).resolve().parent.parent / ".github" / "workflows" / "ai-review.yml"
     assert "continue-on-error" not in workflow.read_text(encoding="utf-8")
+
+
+def test_main_builds_bodies_with_their_marker(ai_review):
+    """main() 拼正文时必须自带 marker（AI 审查在 PR #14 上追问的那条）。
+
+    upsert 现在不再替调用方补章，所以「拼正文」这一步必须自己带；
+    否则运行时会 ValueError，评论也就发不出去。
+    """
+    source = Path(ai_review.__file__).read_text(encoding="utf-8")
+    assert 'f"{PR_MARKER}' in source, "PR 报告正文必须以 PR_MARKER 开头"
+    assert 'f"{CI_MARKER}' in source, "CI 诊断正文必须以 CI_MARKER 开头"
