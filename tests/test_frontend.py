@@ -1,0 +1,33 @@
+"""The M3 minimal frontend is served by the app itself, so it needs its own test.
+
+Two failure modes worth guarding: the file silently missing from the package
+(404 in production, green tests everywhere else) and the route returning JSON
+because a later edit "simplified" it back into an API endpoint.
+"""
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+
+def test_ui_page_is_served_from_the_package() -> None:
+    with TestClient(create_app()) as client:
+        response = client.get("/ui")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    body = response.text
+    # 页面上必须真的接上这几个接口，否则它只是个空壳。
+    assert "幕择 SceneChoice" in body
+    assert "/api/stories" in body
+    # 断言到具体用法，避免只出现同名字样就通过（AI 审查提的这条）
+    assert "storyState.latest_narration" in body
+    assert "<script>" in body
+
+
+def test_root_redirects_to_the_ui() -> None:
+    with TestClient(create_app()) as client:
+        response = client.get("/", follow_redirects=False)
+
+    assert response.status_code in (302, 307)
+    assert response.headers["location"] == "/ui"

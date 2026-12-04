@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import io
 import json
@@ -213,7 +214,7 @@ def test_upsert_patches_existing_pr_comment(ai_review, monkeypatch):
     monkeypatch.setattr(ai_review, "run", fake_run)
     monkeypatch.setattr(ai_review, "repo_slug", lambda: "zhugela/scenechoice")
 
-    url = ai_review.upsert("pr", "12", "最新审查", ai_review.PR_MARKER)
+    url = ai_review.upsert("pr", "12", ai_review.PR_MARKER + " 最新审查", ai_review.PR_MARKER)
 
     assert url == existing_url
     methods = [cmd[3] for cmd in commands if cmd[:3] == ["gh", "api", "--method"]]
@@ -241,7 +242,7 @@ def test_upsert_posts_when_no_comments(ai_review, monkeypatch):
     monkeypatch.setattr(ai_review, "run", fake_run)
     monkeypatch.setattr(ai_review, "repo_slug", lambda: "zhugela/scenechoice")
 
-    assert ai_review.upsert("pr", "12", "最新审查", ai_review.PR_MARKER) == new_url
+    assert ai_review.upsert("pr", "12", ai_review.PR_MARKER + " 最新审查", ai_review.PR_MARKER) == new_url
     methods = [cmd[3] for cmd in commands if cmd[:3] == ["gh", "api", "--method"]]
     assert methods == ["POST"]
     assert ai_review.PR_MARKER in posted["body"]
@@ -264,7 +265,7 @@ def test_upsert_does_not_overwrite_ci_comment_in_pr_mode(ai_review, monkeypatch)
     monkeypatch.setattr(ai_review, "run", fake_run)
     monkeypatch.setattr(ai_review, "repo_slug", lambda: "zhugela/scenechoice")
 
-    assert ai_review.upsert("pr", "12", "最新审查", ai_review.PR_MARKER) == new_url
+    assert ai_review.upsert("pr", "12", ai_review.PR_MARKER + " 最新审查", ai_review.PR_MARKER) == new_url
     methods = [cmd[3] for cmd in commands if cmd[:3] == ["gh", "api", "--method"]]
     assert methods == ["POST"], "CI 的 marker 不是 PR 的，不许覆盖"
     assert all("comments/3" not in part for cmd in commands for part in cmd)
@@ -325,7 +326,7 @@ def test_upsert_adopts_the_newest_legacy_comment(ai_review, monkeypatch):
     monkeypatch.setattr(ai_review, "repo_slug", lambda: "zhugela/scenechoice")
 
     url = ai_review.upsert(
-        "pr", "12", "新报告", ai_review.PR_MARKER, ai_review.LEGACY_PR_PREFIX
+        "pr", "12", ai_review.PR_MARKER + " 新报告", ai_review.PR_MARKER, ai_review.LEGACY_PR_PREFIX
     )
 
     assert url == legacy_new
@@ -333,3 +334,58 @@ def test_upsert_adopts_the_newest_legacy_comment(ai_review, monkeypatch):
     assert methods == ["PATCH"], "有遗留报告时应认领，不许再新建"
     assert any("issues/comments/8" in part for part in commands[-1]), "要认领最新那条，不是最旧的"
     assert ai_review.PR_MARKER in patched["body"]
+
+
+def test_upsert_rejects_body_without_marker(ai_review, monkeypatch):
+    """忘带认领标记要当场炸，不许静默再贴一条。
+
+    这是删掉“自动补 marker”之后换来的代价：调用方必须自己带。
+    静默的后果是评论一条条堆起来、几天后才被发现（PR #12 就是这么变成 3 条的）。
+    """
+    def fake_run(cmd, stdin_text=None):
+        raise AssertionError(f"不该发出任何请求：{cmd}")
+
+    monkeypatch.setattr(ai_review, "run", fake_run)
+    monkeypatch.setattr(ai_review, "repo_slug", lambda: "zhugela/scenechoice")
+
+    with pytest.raises(ValueError, match="认领标记"):
+        ai_review.upsert("pr", "12", "没有标记的正文", ai_review.PR_MARKER)
+
+
+def _calls(node, name: str) -> bool:
+    return any(
+        isinstance(sub, ast.Call)
+        and getattr(sub.func, "id", getattr(sub.func, "attr", None)) == name
+        for sub in ast.walk(node)
+    )
+
+
+def test_upsert_calls_are_not_wrapped_in_try(ai_review):
+    """写评论那一步不许被 try 包住。
+
+    入口检查靠“抛出去”守卫：一旦有人为了“别让审查把 CI 弄红”加上
+    `except Exception: pass`，忘带标记就会退回静默堆评论的老毛病。
+    """
+    tree = ast.parse(Path(ai_review.__file__).read_text(encoding="utf-8"))
+    offenders = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Try) and _calls(node, "upsert")]
+    assert offenders == [], f"upsert 被 try 包住了，行号：{offenders}"
+
+
+def test_workflow_never_swallows_review_failures(ai_review):
+    """工作流里不许给审查步骤加 continue-on-error。
+
+    加了它，脚本非 0 退出也会显示绿色，等于把“不吞错”的守门关掉。
+    """
+    workflow = Path(ai_review.__file__).resolve().parent.parent / ".github" / "workflows" / "ai-review.yml"
+    assert "continue-on-error" not in workflow.read_text(encoding="utf-8")
+
+
+def test_main_builds_bodies_with_their_marker(ai_review):
+    """main() 拼正文时必须自带 marker（AI 审查在 PR #14 上追问的那条）。
+
+    upsert 现在不再替调用方补章，所以「拼正文」这一步必须自己带；
+    否则运行时会 ValueError，评论也就发不出去。
+    """
+    source = Path(ai_review.__file__).read_text(encoding="utf-8")
+    assert 'f"{PR_MARKER}' in source, "PR 报告正文必须以 PR_MARKER 开头"
+    assert 'f"{CI_MARKER}' in source, "CI 诊断正文必须以 CI_MARKER 开头"

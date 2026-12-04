@@ -53,9 +53,11 @@ class FakeNarrationClient:
     def __init__(self, outputs: list[str | Exception] | None = None) -> None:
         self.outputs = list(outputs) if outputs is not None else [VALID_NARRATION]
         self.calls: list[list[dict[str, str]]] = []
+        self.json_modes: list[bool] = []
 
-    async def complete(self, messages: list[dict[str, str]]) -> LlmReply:
+    async def complete(self, messages: list[dict[str, str]], *, json_mode: bool = True) -> LlmReply:
         self.calls.append(messages)
+        self.json_modes.append(json_mode)
         if not self.outputs:
             raise AssertionError("fake narration client has no queued output")
         output = self.outputs.pop(0)
@@ -509,3 +511,149 @@ def test_insert_race_returns_the_winner_instead_of_a_500(
     assert len(client.calls) == 1
     assert lookups["count"] == 2
     assert _narration_count(session_factory) == 1
+
+
+def test_generation_asks_for_prose_not_json(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """旁白必须走「散文模式」，不能带 response_format=json_object。
+
+    真机实测（2026-11-23）：带 json_object 时模型返回 176 个 token 的纯空格，
+    校验判「0 个汉字」，重试三次后接口 422 —— 假 client 全绿也发现不了。
+    这条断言让「请求参数」本身成为被测对象。
+    """
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    assert api_client.get(_url(public_id, sequence)).status_code == 200
+    assert fake_client.json_modes == [False]
+
+
+def test_whitespace_only_reply_is_rejected_and_writes_nothing(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """模型吐纯空白就是退化输出，必须拒收且不落库。"""
+    fake_client.outputs = [" " * 200, " " * 200, " " * 200]
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    response = api_client.get(_url(public_id, sequence))
+
+    assert response.status_code == 422
+    assert response.json()["code"] == 42202
+    assert len(fake_client.calls) == 3
+    assert _narration_count(session_factory) == 0
+
+
+def _state(api_client: TestClient, public_id: str) -> dict:
+    response = api_client.get(f"/api/stories/{public_id}/state")
+    assert response.status_code == 200
+    return response.json()["data"]
+
+
+def test_state_reports_null_narration_before_any_narration(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """还没请求过旁白时必须是 null，而且 /state 不许偷偷生成。
+
+    只读接口一旦顺手调模型，前端每刷新一次页面就花一次钱。
+    """
+    public_id = _create_story(session_factory)
+    _advance(session_factory, public_id)
+
+    data = _state(api_client, public_id)
+
+    assert data["latest_narration"] is None
+    assert fake_client.calls == [], "读取状态不许调用模型"
+
+
+def test_state_returns_cached_narration_without_generating(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """生成过旁白之后，/state 直接带上那条，且模型调用次数不增加。"""
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    turn_sequence = _choice_sequences(session_factory, public_id)[0]
+    assert api_client.get(_url(public_id, sequence)).status_code == 200
+    calls_after_narration = len(fake_client.calls)
+
+    data = _state(api_client, public_id)
+
+    assert data["latest_narration"]["sequence"] == turn_sequence
+    assert data["latest_narration"]["text"] == VALID_NARRATION
+    assert len(fake_client.calls) == calls_after_narration, "读状态不许再生成一次"
+
+
+def test_state_returns_the_newest_narration_of_two_turns(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """两个回合都有旁白时，取 sequence 大的那条（不能返回最旧的）。"""
+    fake_client.outputs = [VALID_NARRATION, VALID_NARRATION]
+    public_id = _create_story(session_factory)
+    first_sequence = _advance(session_factory, public_id)
+    assert api_client.get(_url(public_id, first_sequence)).status_code == 200
+    second_sequence = _advance(session_factory, public_id, choice="e2_truth")
+    assert api_client.get(_url(public_id, second_sequence)).status_code == 200
+    anchors = _choice_sequences(session_factory, public_id)
+    assert len(anchors) == 2
+
+    data = _state(api_client, public_id)
+
+    assert data["latest_narration"]["sequence"] == anchors[-1]
+    assert data["latest_narration"]["sequence"] > anchors[0]
+
+
+def test_generation_retries_transient_model_error(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """一次网络抖动不该变成用户可见的 503。
+
+    故事规划那边早就会对可重试错误退避重试；旁白路径原本漏了这一步
+    （AI 审查在 PR #14 上指出的阻塞项）。
+    """
+    fake_client.outputs = [
+        DeepSeekClientError(
+            "rate limited", retryable=True, status_code=429, retry_after_seconds=0
+        ),
+        VALID_NARRATION,
+    ]
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    response = api_client.get(_url(public_id, sequence))
+
+    assert response.status_code == 200
+    assert len(fake_client.calls) == 2, "可重试错误之后必须再问一次"
+    assert _narration_count(session_factory) == 1
+
+
+def test_generation_does_not_retry_permanent_model_error(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    """凭证错这类不可重试错误不许重试，也不能落库。"""
+    fake_client.outputs = [
+        DeepSeekClientError("bad credentials", retryable=False, status_code=401)
+    ]
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    response = api_client.get(_url(public_id, sequence))
+
+    assert response.status_code == 503
+    assert response.json()["code"] == 50302
+    assert len(fake_client.calls) == 1, "不可重试错误只许问一次"
+    assert _narration_count(session_factory) == 0

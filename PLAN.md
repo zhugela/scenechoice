@@ -1,60 +1,59 @@
-# PLAN — 工具批：AI 审查评论去重（同一个 PR 只维护一条报告）
+# PLAN — M3 第 2 批：`/state` 带上最近一回合的旁白
 
-> 来源：负责人转来的分析（PR #12 上 3 条重复的 AI 审查评论）+ Hermes 自己核实：
-> `gh api repos/zhugela/scenechoice/issues/12/comments` 上确实有 3 条 `github-actions[bot]`
-> 评论（2026-11-23T02:19 / 03:16 / 03:38Z），全部是 `scripts/ai_review.py` 用 **POST 新建**的。
-> 基线：`498886a`，`240 passed`。
+> 背景：旁白接口在真模型下修好之后（`cddaa2e`，200 + 283 字），前端要渲染「进度 + 旁白」得发两次请求，
+> 而且第二次还得先知道回合锚点 `sequence`——客户端没这个知识。
+> 基线：`cddaa2e`，`251 passed`。
 
-## 一、问题（已核实）
+## 一、现状（已核实）
 
 | 事实 | 证据 |
 |---|---|
-| 每次 push 到 PR 分支都会重新审查 | `.github/workflows/ai-review.yml` 的 `pull_request: types: [opened, synchronize, reopened, ready_for_review]` —— **保留**这个触发，不是 bug |
-| 每次都新建评论，越积越多 | `scripts/ai_review.py` 的 `post()` 只有 POST 分支；PR #12 上 3 条评论可查 |
-| diff 过长会被截断，模型还会抱怨"看不到实现" | `MAX_DIFF_CHARS = 60_000`、`MAX_FILE_CHARS = 8_000`、`MAX_CONTEXT_CHARS`，截断时**没有告诉模型，也没有写进报告** |
+| `/state` 已有指标、集数状态、最近流水、`last_sequence` | `app/api/stories.py:241-286`、`StoryStateData`（`app/schemas/stories.py:60-66`） |
+| 旁白单独一个端点，要传 `sequence` 且会被换算成回合锚点 | `app/api/narrations.py`、`narrator.load_context` |
+| 旁白已落库，`(story_id, sequence)` 唯一，一个回合只有一条 | `app/models/narration.py`、迁移 `0004` |
 
-## 二、本批做什么（三件）
+## 二、本批做什么（一件）
 
-### U1 一条评论 upsert（主功能）
+`GET /api/stories/{public_id}/state` 的响应里增加 `latest_narration`：
 
-- 新增模块常量：`PR_MARKER = "<!-- ai-review:pr -->"`、`CI_MARKER = "<!-- ai-review:ci -->"`。
-- 新增 `upsert(kind: str, target: str, body: str, marker: str) -> str`：
-  1. 列出目标上已有评论：
-     - `pr` → `gh api --paginate "repos/{slug}/issues/{target}/comments"`
-     - `commit` → `gh api --paginate "repos/{slug}/commits/{target}/comments"`
-  2. 找**正文里含 `marker`** 的第一条：
-     - 找到 → `PATCH repos/{slug}/issues/comments/{id}`（commit 用 `repos/{slug}/comments/{id}`）→ 返回它的 `html_url`
-     - 找不到 → 走现在的 POST
-  3. 只认 marker，不认作者名（fork PR 里 bot 名字可能带前缀）；marker 不同的（PR vs CI 诊断）不许互相覆盖。
-- `main()` 里 PR 模式改用 `upsert(..., PR_MARKER)`；CI 模式改用 `upsert(..., CI_MARKER)`。
-- 正文加一行更新戳：`> 最近更新：<sha 前 7 位> · <UTC ISO 时间>`，让读者一眼知道这是同一份报告的最新版。
+```
+data.latest_narration = {sequence, text, model, created_at} | null
+```
 
-### U2 截断要说人话
+- 只读**已缓存**的旁白（`narrations` 里 `sequence` 最大的那条），**绝不触发模型调用**；
+- 没有旁白时是 `null`（不是空对象、不是空字符串）；
+- 原有字段一个不改、顺序不动（向后兼容）。
 
-- `collect_pr()` 组装 context 时，若 diff 长度 > `MAX_DIFF_CHARS`，在 context **顶部**加一行：
-  `⚠ 本次 diff 已截断：原始 N 字符，只送入 M 字符；未送入的部分没有参与审查。`
-- 目的：模型不再凭猜测说"看不到实现"，人也知道这次审查的边界。
+## 三、边界条件
 
-### U3 测试（4 条，`tests/test_ai_review.py` 追加）
+1. 一次 `play` 之后取 `/state`：要么 `null`（还没请求过旁白），要么是上一回合那条。
+   本批**不**让 `/state` 顺手生成旁白——那会让一个只读接口开始花钱。
+2. 两个回合都有旁白：返回 `sequence` 大的那条。
+3. 不存在的 `public_id`：仍然是 404/40401，行为不变。
+4. 版本不支持 / 库外改坏：本端点不重建蓝图，行为不变。
 
-| # | 用例 | 断言 |
-|---|---|---|
-| 1 | 已有带 `PR_MARKER` 的旧评论 | 只发 **PATCH**，不发 POST；返回旧评论的 `html_url` |
-| 2 | 没有任何评论 | 发 POST（沿用旧行为） |
-| 3 | 只有带 `CI_MARKER` 的评论，本次是 PR 模式 | 不许覆盖它，走 POST |
-| 4 | 超长 diff | context 含「已截断」；未超长时不含 |
+## 四、实现落点
 
-## 三、禁改清单
+| 文件 | 改什么 |
+|---|---|
+| `app/schemas/stories.py` | 新增 `LatestNarration`；`StoryStateData` 加 `latest_narration: LatestNarration \| None = None` |
+| `app/services/story_store.py` | `load_story_state` 一并查出最近一条旁白（`order_by(Narration.sequence.desc()).limit(1)`），返回三元组；时间戳走 `as_utc` |
+| `app/api/stories.py` | 组装 `latest_narration` |
 
-- `.github/workflows/ai-review.yml` 的触发类型（`synchronize` 必须留：最新提交就该被审）
-- `PR_SYSTEM` / `CI_SYSTEM` 提示词
-- 任何已有测试的预期结果
-- `app/` 下所有代码
+## 五、禁改清单
 
-## 四、验收标准
+- `app/services/play_engine.py`、`app/services/blueprint_validator.py`、`app/schemas/story_blueprint.py`
+- `app/services/narrator.py` 的生成与缓存逻辑（本批只读它写下的行）
+- 任何已有测试的断言
 
-1. `pytest -q` ≥ 244；已有用例零改动。
-2. 变异 A：删掉 `upsert` 的 PATCH 分支（永远走 POST）→ 用例 1 变红。
-3. 变异 B：marker 判断改成恒 `False` → 用例 1 变红。
-4. 变异 C：去掉截断提示 → 用例 4 变红。
-5. 真实跑一次 `AI_REVIEW_STUB=1 python scripts/ai_review.py pr --number 12 --dry-run` 不报错（不真的发评论）。
+## 六、验收标准
+
+1. `pytest -q` ≥ 254（基线 251，新增 ≥3）。
+2. 新增用例：
+   - 没有旁白 → `latest_narration is null`；
+   - 生成过旁白 → 带上该条，且 fake client 调用次数**没变**（证明没触发生成）；
+   - 两个回合都有 → 取 `sequence` 大的那条。
+3. 变异 ≥2 条，必须变红：
+   - 去掉 `order_by(...desc())` → 「取最新」用例红；
+   - 返回空对象代替 `null` / 或改成触发一次生成 → 对应用例红。
+4. 真机验证：对已有旁白的故事取 `/state`，`latest_narration.sequence` 与刚才 `/narrations` 返回的锚点一致。

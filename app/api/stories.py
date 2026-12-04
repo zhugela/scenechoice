@@ -21,6 +21,7 @@ from app.schemas.response import ApiResponse
 from app.schemas.stories import (
     CreateStoryRequest,
     EpisodeState,
+    LatestNarration,
     MetricState,
     StoryCreatedData,
     StoryCreatedResponse,
@@ -247,7 +248,9 @@ def get_story_state(
     if loaded is None:
         raise AppError("story not found", code=STORY_NOT_FOUND, status_code=404)
 
-    story, recent_changes = loaded
+    story = loaded.story
+    recent_changes = loaded.recent_changes
+    latest = loaded.latest_narration
     return StoryStateResponse(
         data=StoryStateData(
             public_id=story.public_id,
@@ -261,6 +264,15 @@ def get_story_state(
                 for episode in story.episodes
             ],
             last_sequence=recent_changes[0].sequence if recent_changes else 0,
+            latest_narration=(
+                LatestNarration(
+                    sequence=latest.sequence,
+                    text=latest.text,
+                    model=latest.model,
+                )
+                if latest is not None
+                else None
+            ),
             recent_state_changes=[
                 StoryStateChangeData(
                     sequence=change.sequence,
