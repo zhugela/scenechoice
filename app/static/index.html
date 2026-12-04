@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>幕择 SceneChoice · 最小前端</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --line: #2a2f3a;
+    --text: #e6e8ee; --dim: #9aa2b1; --accent: #6ee7b7; --warn: #fca5a5; --blue: #93c5fd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.65 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { padding: 18px 24px; border-bottom: 1px solid var(--line); display: flex;
+           align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 19px; letter-spacing: .5px; }
+  header .hint { color: var(--dim); font-size: 13px; }
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px 24px 40px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 14px; color: var(--dim); font-weight: 600;
+              text-transform: uppercase; letter-spacing: .08em; }
+  input[type=text], select { width: 100%; padding: 9px 10px; margin-bottom: 8px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--panel2); color: var(--text); padding: 8px 12px; transition: .15s; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: #1f3b32; border-color: #2f6d57; color: var(--accent); }
+  button.choice { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 10px 12px; }
+  button.choice small { display: block; color: var(--dim); font-size: 12px; margin-top: 4px; }
+  .story-item { padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+  .story-item:hover { background: var(--panel2); }
+  .story-item.active { border-color: var(--accent); background: #16241f; }
+  .story-item .t { font-weight: 600; }
+  .story-item .m { color: var(--dim); font-size: 12px; }
+  .metrics { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .metric { flex: 1 1 140px; background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
+  .metric .k { color: var(--dim); font-size: 12px; }
+  .metric .v { font-size: 20px; font-weight: 700; }
+  .bar { height: 4px; background: #2a2f3a; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .episodes { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .ep { font-size: 12px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+  .ep.completed { border-color: #2f6d57; color: var(--accent); }
+  .ep.in_progress { border-color: #3b5b8a; color: var(--blue); }
+  .objective { background: var(--panel2); border-left: 3px solid var(--blue); padding: 10px 12px;
+               border-radius: 6px; margin-bottom: 14px; }
+  .objective .lbl { color: var(--dim); font-size: 12px; }
+  .narration { background: #131a16; border: 1px solid #24463a; border-radius: 8px; padding: 12px 14px;
+               margin-top: 14px; white-space: pre-wrap; }
+  .narration .meta { color: var(--dim); font-size: 12px; margin-bottom: 6px; }
+  .placeholder { color: var(--dim); font-size: 13px; }
+  .error { color: var(--warn); background: #2a1717; border: 1px solid #5b2a2a;
+           border-radius: 8px; padding: 9px 12px; margin-top: 12px; font-size: 13px; white-space: pre-wrap; }
+  .busy { color: var(--blue); font-size: 13px; }
+  footer { color: var(--dim); font-size: 12px; padding: 0 24px 30px; }
+  code { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>幕择 SceneChoice</h1>
+  <span class="hint">规则算数 · AI 讲故事 —— 最小可点前端（M3）</span>
+</header>
+
+<main>
+  <div>
+    <section class="panel" style="margin-bottom:16px">
+      <h2>新建故事</h2>
+      <input id="inspiration" type="text" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" />
+      <select id="episodeCount">
+        <option value="3">3 集</option>
+        <option value="5">5 集</option>
+      </select>
+      <button class="primary" id="createBtn" style="width:100%">生成（会真的调用一次模型）</button>
+      <div id="createStatus" class="placeholder" style="margin-top:8px"></div>
+    </section>
+
+    <section class="panel">
+      <h2>已有存档</h2>
+      <div id="storyList" class="placeholder">加载中…</div>
+    </section>
+  </div>
+
+  <div>
+    <section class="panel">
+      <h2 id="storyTitle">未选择故事</h2>
+      <div id="storyMeta" class="placeholder">从左边挑一个存档，或者先生成一个。</div>
+
+      <div id="metrics" class="metrics"></div>
+      <div id="episodes" class="episodes"></div>
+      <div id="objective"></div>
+      <div id="choices"></div>
+      <div id="error" class="error" style="display:none"></div>
+      <div id="narration"></div>
+    </section>
+    <footer>
+      接口：<code>POST /api/stories</code> · <code>GET /api/stories/{id}/state</code> ·
+      <code>POST /api/stories/{id}/play</code> · <code>GET /api/stories/{id}/narrations/{seq}</code>
+    </footer>
+  </div>
+</main>
+
+<script>
+const api = {
+  async call(path, options) {
+    const response = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, options));
+    let body = null;
+    try { body = await response.json(); } catch (_) { /* 非 JSON 响应 */ }
+    if (!response.ok || (body && body.code !== 0)) {
+      const code = body && body.code !== undefined ? body.code : response.status;
+      const message = (body && body.message) || response.statusText || "请求失败";
+      throw new Error(`[${response.status}/${code}] ${message}`);
+    }
+    return body ? body.data : null;
+  },
+  get(path) { return this.call(path); },
+  post(path, payload) { return this.call(path, { method: "POST", body: JSON.stringify(payload) }); },
+};
+
+const state = { story: null, storyState: null, busy: false };
+const $ = (id) => document.getElementById(id);
+
+function showError(error) {
+  const box = $("error");
+  box.textContent = String(error && error.message ? error.message : error);
+  box.style.display = "block";
+}
+function clearError() { $("error").style.display = "none"; }
+function setBusy(text) {
+  state.busy = Boolean(text);
+  $("createBtn").disabled = state.busy;
+  document.querySelectorAll("button.choice").forEach((b) => { b.disabled = state.busy; });
+  if (text) $("createStatus").textContent = text;
+}
+
+async function loadStories() {
+  try {
+    const data = await api.get("/api/stories?limit=20");
+    const list = $("storyList");
+    if (!data.items.length) { list.className = "placeholder"; list.textContent = "还没有存档。"; return; }
+    list.className = "";
+    list.innerHTML = "";
+    data.items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "story-item" + (state.story && state.story.public_id === item.public_id ? " active" : "");
+      row.innerHTML = `<div class="t"></div><div class="m"></div>`;
+      row.querySelector(".t").textContent = item.title;
+      row.querySelector(".m").textContent = `${item.genre} · ${item.episode_count} 集 · ${item.status}`;
+      row.addEventListener("click", () => openStory(item.public_id));
+      list.appendChild(row);
+    });
+  } catch (error) { showError(error); }
+}
+
+async function openStory(publicId) {
+  clearError();
+  $("narration").innerHTML = "";
+  try {
+    const [detail, storyState] = await Promise.all([
+      api.get(`/api/stories/${publicId}`),
+      api.get(`/api/stories/${publicId}/state`),
+    ]);
+    state.story = Object.assign({ public_id: publicId }, detail.blueprint);
+    state.storyState = storyState;
+    render();
+    loadStories();
+  } catch (error) { showError(error); }
+}
+
+function currentEpisode() {
+  if (!state.storyState) return null;
+  const active = state.storyState.episodes.find((ep) => ep.status === "in_progress");
+  const number = active ? active.number : state.storyState.episodes.length;
+  return state.story.episodes.find((ep) => ep.number === number) || state.story.episodes[0];
+}
+
+function render() {
+  const story = state.story;
+  const storyState = state.storyState;
+  $("storyTitle").textContent = story.title;
+  $("storyMeta").className = "";
+  $("storyMeta").textContent = `${story.genre} · ${story.theme} —— ${story.logline}`;
+
+  $("metrics").innerHTML = "";
+  storyState.metrics.forEach((metric) => {
+    const blueprint = story.metrics.find((m) => m.id === metric.metric_id) || { low_label: "", high_label: "" };
+    const card = document.createElement("div");
+    card.className = "metric";
+    card.innerHTML = `<div class="k"></div><div class="v"></div><div class="bar"><i></i></div>`;
+    card.querySelector(".k").textContent = `${blueprint.low_label || metric.metric_id} → ${blueprint.high_label || ""}`.trim();
+    card.querySelector(".v").textContent = metric.current_value;
+    card.querySelector(".bar > i").style.width = `${metric.current_value}%`;
+    $("metrics").appendChild(card);
+  });
+
+  $("episodes").innerHTML = "";
+  storyState.episodes.forEach((ep) => {
+    const chip = document.createElement("span");
+    chip.className = "ep " + ep.status;
+    chip.textContent = `第 ${ep.number} 集 · ${ep.status}`;
+    $("episodes").appendChild(chip);
+  });
+
+  const episode = currentEpisode();
+  $("objective").innerHTML = "";
+  if (episode) {
+    const box = document.createElement("div");
+    box.className = "objective";
+    box.innerHTML = `<div class="lbl">第 ${episode.number} 集目标</div><div class="obj"></div><div class="lbl" style="margin-top:6px">冲突</div><div class="con"></div>`;
+    box.querySelector(".obj").textContent = episode.objective;
+    box.querySelector(".con").textContent = episode.conflict;
+    $("objective").appendChild(box);
+  }
+
+  $("choices").innerHTML = "";
+  const finished = storyState.episodes.every((ep) => ep.status === "completed");
+  if (finished) {
+    $("choices").innerHTML = `<div class="placeholder">这个故事已经结局了。</div>`;
+  } else if (episode) {
+    episode.choices.forEach((choice) => {
+      const button = document.createElement("button");
+      button.className = "choice";
+      button.innerHTML = `<span class="txt"></span><small></small>`;
+      button.querySelector(".txt").textContent = choice.text;
+      button.querySelector("small").textContent = choice.consequence_hint || choice.intent;
+      button.addEventListener("click", () => play(choice.id));
+      $("choices").appendChild(button);
+    });
+  }
+
+  const latest = storyState.latest_narration;
+  if (latest) renderNarration(latest);
+}
+
+function renderNarration(narration) {
+  const box = $("narration");
+  box.className = "narration";
+  box.innerHTML = `<div class="meta">旁白 · 回合锚点 ${narration.sequence} · ${narration.model}</div><div class="text"></div>`;
+  box.querySelector(".text").textContent = narration.text;
+}
+
+async function play(choiceKey) {
+  clearError();
+  setBusy("推进中…（规则算数，不进模型）");
+  try {
+    const outcome = await api.post(`/api/stories/${state.story.public_id}/play`, { choice_key: choiceKey });
+    state.storyState = await api.get(`/api/stories/${state.story.public_id}/state`);
+    state.story.public_id = outcome.public_id;
+    render();
+    await narrate(outcome.sequence);
+    if (outcome.ending_key) {
+      $("narration").insertAdjacentHTML("beforeend", `<div class="meta" style="margin-top:8px">结局：${outcome.ending_key}</div>`);
+    }
+  } catch (error) {
+    showError(error);
+  } finally { setBusy(""); $("createStatus").textContent = ""; }
+}
+
+async function narrate(sequence) {
+  const box = $("narration");
+  box.className = "narration";
+  box.innerHTML = `<div class="meta">旁白生成中…（这一步才会调用模型）</div>`;
+  try {
+    const narration = await api.get(`/api/stories/${state.story.public_id}/narrations/${sequence}`);
+    renderNarration(narration);
+  } catch (error) {
+    box.innerHTML = `<div class="meta">旁白没生成出来</div>`;
+    showError(error);
+  }
+}
+
+$("createBtn").addEventListener("click", async () => {
+  clearError();
+  const inspiration = $("inspiration").value.trim();
+  if (inspiration.length < 5) { showError("灵感至少 5 个字。"); return; }
+  setBusy("生成中…（真实调用模型，约 10–30 秒）");
+  try {
+    const created = await api.post("/api/stories", {
+      inspiration,
+      episode_count: Number($("episodeCount").value),
+    });
+    $("createStatus").textContent = `已生成：${created.title}`;
+    await openStory(created.public_id);
+  } catch (error) {
+    showError(error);
+  } finally { setBusy(""); }
+});
+
+loadStories();
+</script>
+</body>
+</html>

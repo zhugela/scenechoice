@@ -18,6 +18,23 @@
 
 ## 会话记录
 
+### Session 026（M3 第 3 批：最小前端（真能点））
+
+- 日期：2026-11-23
+- 目的：前端一行代码都没有，负责人看不到产品。做一个**不需要 npm/构建**的单页，由 FastAPI 自己托管。
+- 做法：
+  - `app/static/index.html`（单文件，原生 JS，13KB）：新建故事 / 存档列表 / 指标条 / 集数进度 / 本集目标与冲突 / 选项按钮 / 旁白区 / 错误框
+  - `app/main.py`：`GET /ui` 用 `FileResponse` 返回该页（`text/html`），`GET /` 302 → `/ui`
+  - 数据集：`GET /api/stories`、`GET /api/stories/{id}`、`GET /state`（含 `latest_narration`）、`POST /play`、`GET /narrations/{seq}`
+- 验证证据（Hermes 实跑，真浏览器点过去的）：
+  - 全量：`254 → 256 passed`
+  - 变异 N2（首页改跳 `/health`）、O2（内容类型改成 JSON）各自打红 `tests/test_frontend.py`
+  - **真浏览器端到端**：打开 `http://127.0.0.1:8014/ui` → 存档列表显示「连上了吗？/科幻悬疑 · 3 集 · in_progress」→ 点开提示指标（55/35）、集数（1 completed / 2 in_progress / 3 planned）、第 2 集目标与两个选项 → 点第一个选项 → 集数推进（2 completed / 3 in_progress）、指标 55→65、35→45（引擎算）、旁白自动生成（回合锚点 8、deepseek-flash、约 350 字），错误框为空
+- 已知风险：
+  - 「生成」按钮会真的花一次模型调用（页面上已写明）；没有速率限制，谁都能点
+  - 前端不做鉴权、不做分页（最多列 20 条），目前只适合本地/自己看
+  - 页面里的 `latest_narration` 是 `/state` 带出来的缓存，所以刷新不会重复花钱
+
 ### Session 025（M3 第 2 批：`/state` 带上最近一回合的旁白）
 
 - 日期：2026-11-23

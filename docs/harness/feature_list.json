@@ -365,6 +365,25 @@
         "2026-11-23 真机 GET /state：last_sequence=7、latest_narration.sequence=3、283 字、connection_trust=55、1 completed/2 in_progress/3 planned"
       ],
       "notes": "旁白的 sequence 是回合锚点，不等于 last_sequence。未做历史旁白列表接口。"
+    },
+    {
+      "id": "sc-m3-03",
+      "priority": 19,
+      "area": "m3-frontend",
+      "title": "最小可点前端（单页，FastAPI 托管，无构建）",
+      "user_visible_behavior": "浏览器打开 /ui 就能新建故事、看指标/集数/本集目标、点选项推进、读到旁白；刷新不重复花模型钱。",
+      "status": "blocked",
+      "blocked_by": "读门：负责人需口述这一页怎么接后端（为什么 latest_narration 走 /state、点选项后为什么不会重复生成旁白）",
+      "verification": [
+        ".venv/Scripts/python.exe -m pytest -q",
+        "真浏览器点一遍 /ui"
+      ],
+      "evidence": [
+        "2026-11-23 pytest 254 -> 256 passed",
+        "2026-11-23 变异 N2（首页改跳 /health）、O2（内容类型改 JSON）各打红 tests/test_frontend.py",
+        "2026-11-23 真浏览器：打开 /ui -> 点存档 -> 点选项 -> 集数 2 completed/3 in_progress、指标 55->65 与 35->45、旁白锚点 8、约 350 字、错误框空"
+      ],
+      "notes": "单文件 app/static/index.html；生成按钮会真实调用模型；无鉴权、最多列 20 条存档。"
     }
   ]
 }
