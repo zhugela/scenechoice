@@ -18,6 +18,67 @@
 
 ## 会话记录
 
+### Session 026（M3 第 3 批：最小前端（真能点））
+
+- 日期：2026-11-23
+- 目的：前端一行代码都没有，负责人看不到产品。做一个**不需要 npm/构建**的单页，由 FastAPI 自己托管。
+- 做法：
+  - `app/static/index.html`（单文件，原生 JS，13KB）：新建故事 / 存档列表 / 指标条 / 集数进度 / 本集目标与冲突 / 选项按钮 / 旁白区 / 错误框
+  - `app/main.py`：`GET /ui` 用 `FileResponse` 返回该页（`text/html`），`GET /` 302 → `/ui`
+  - 数据集：`GET /api/stories`、`GET /api/stories/{id}`、`GET /state`（含 `latest_narration`）、`POST /play`、`GET /narrations/{seq}`
+- 验证证据（Hermes 实跑，真浏览器点过去的）：
+  - 全量：`254 → 256 passed`
+  - 变异 N2（首页改跳 `/health`）、O2（内容类型改成 JSON）各自打红 `tests/test_frontend.py`
+  - **真浏览器端到端**：打开 `http://127.0.0.1:8014/ui` → 存档列表显示「连上了吗？/科幻悬疑 · 3 集 · in_progress」→ 点开提示指标（55/35）、集数（1 completed / 2 in_progress / 3 planned）、第 2 集目标与两个选项 → 点第一个选项 → 集数推进（2 completed / 3 in_progress）、指标 55→65、35→45（引擎算）、旁白自动生成（回合锚点 8、deepseek-flash、约 350 字），错误框为空
+- 已知风险：
+  - 「生成」按钮会真的花一次模型调用（页面上已写明）；没有速率限制，谁都能点
+  - 前端不做鉴权、不做分页（最多列 20 条），目前只适合本地/自己看
+  - 页面里的 `latest_narration` 是 `/state` 带出来的缓存，所以刷新不会重复花钱
+
+### Session 025（M3 第 2 批：`/state` 带上最近一回合的旁白）
+
+- 日期：2026-11-23
+- 目的：前端渲染「进度 + 旁白」现在要两次请求，而第二次还得先知道回合锚点 `sequence`——客户端没这个知识。
+- 做法：`GET /state` 增加 `latest_narration = {sequence, text, model} | null`，只读已缓存的旁白（`sequence` 最大的那条）。
+- 明确边界：**`/state` 绝不触发模型调用**。只读接口一旦顺手生成，前端每刷新一次就花一次钱。
+- 改动：
+  - `app/schemas/stories.py`：新增 `LatestNarration`；`StoryStateData.latest_narration`（默认 None，向后兼容）
+  - `app/services/story_store.py`：新增 `StoryStateSnapshot` 数据类；`load_story_state` 一并查出最近一条旁白并返回快照
+  - `app/api/stories.py`：组装该字段
+- 验证证据（Hermes 实跑）：
+  - 全量：`251 → 254 passed`
+  - 变异 L2（去掉 `order_by(sequence.desc())`）→「取最新」用例红；M2（恒返回 null）→「带缓存旁白」用例红；还原后零残留
+  - 真机：`GET /state` 一次请求拿到 `last_sequence=7`、`latest_narration.sequence=3`（283 字）、指标 `connection_trust=55`、集数 `1 completed / 2 in_progress / 3 planned`
+- 已知风险：
+  - 旁白里的 `sequence` 是**回合锚点**，不是 `last_sequence`（那张表里最大的是 7）。前端要按 `latest_narration.sequence` 去对，别拿 `last_sequence` 比。
+  - 本批未做「按回合列表取旁白」，历史旁白仍只能一条条按 sequence 取。
+
+### Session 024（修真实模型下的旁白 422：JSON 模式被写死）
+
+- 日期：2026-11-23
+- 起因：本地起服务端到端验证时发现 `GET /api/stories/{id}/narrations/{seq}` 在**真模型**下稳定 422/42202，假 client 的 17 条用例全绿。
+- 定位过程：
+  1. 服务端日志：`narration rejected ... issues=旁白过短：只有 0 个汉字，至少需要 120 个`
+  2. 复跑一次模型并打印原始返回：`content` 是 **214 个空格**，`completion_tokens=144`，`finish_reason=stop`
+  3. 同一组消息分别用「带/不带 `response_format=json_object`」各请求一次：
+     - 带 → 261 字符纯空白（176 tokens）
+     - 不带 → 229 字正常中文旁白
+- 根因：`DeepSeekClient.complete()` 把 `response_format={"type":"json_object"}` **写死**在请求体里。故事规划要 JSON，旁白要散文，同一个客户端一套参数，散文请求也被按成了 JSON 模式。
+- 修法：
+  - `app/clients/deepseek.py`：`complete(messages, *, json_mode: bool = True)`，按调用方决定是否带 `response_format`（默认 True 保持故事规划行为不变）
+  - `app/services/narrator.py`：模型调用改 `json_mode=False`；两个 Protocol 同步签名
+  - `tests/`：5 个假 client 接受该关键字参数，**没有放宽任何既有断言**
+  - 新增 3 条：`test_generation_asks_for_prose_not_json`（断言请求走散文模式）、`test_deepseek_client_omits_json_mode_when_asked_for_prose`（断言请求体里没有 response_format）、`test_whitespace_only_reply_is_rejected_and_writes_nothing`（纯空白必须拒收且不落库）
+- 验证证据（Hermes 实跑）：
+  - 全量：`248 → 251 passed`
+  - 变异 I2（旁白改回 JSON 模式）、J2（client 无条件带 response_format）分别打红对应用例，还原后零残留
+  - **真模型端到端**：`GET /api/stories/c323…/narrations/7` → `HTTP 200`、`code=0`、`sequence=3`（回合锚点）、283 字中文
+  - 缓存：同一请求第二次 0.124s 返回同一文本，`narrations` 表仍 1 行
+- 沉淀：failure-catalog #15（假 client 测不出请求参数错；散文/JSON 模式必须按用途区分）
+- 已知风险：
+  - 真模型冒烟目前靠人手动跑；CI 里没有（要花钱，且需要 key）
+  - `deepseek-flash` 在散文模式下偶尔会更长，仍受 120–400 汉字窗口约束，超长会被打回重试
+
 ### Session 023（工具批：AI 审查评论去重 + 截断透明）
 
 - 日期：2026-11-23

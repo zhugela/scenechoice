@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from dataclasses import dataclass
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -22,6 +24,7 @@ from app.models import (
     Episode,
     EpisodeStatus,
     Metric,
+    Narration,
     StateChangeEntityType,
     StateChangeEventType,
     StateChangeSource,
@@ -365,13 +368,31 @@ def load_blueprint(session: Session, public_id: str) -> StoryBlueprint | None:
         raise BlueprintCorruptedError() from exc
 
 
+@dataclass(frozen=True)
+class StoryStateSnapshot:
+    """Everything ``GET /state`` needs, read in one place.
+
+    ``latest_narration`` is whatever generation already stored; this snapshot
+    never asks the provider for prose.
+    """
+
+    story: Story
+    recent_changes: list[StoryStateChange]
+    latest_narration: Narration | None
+
+
 def load_story_state(
     session: Session,
     public_id: str,
     *,
     change_limit: int,
-) -> tuple[Story, list[StoryStateChange]] | None:
-    """Load mutable play progress separately from the immutable blueprint."""
+) -> StoryStateSnapshot | None:
+    """Load mutable play progress separately from the immutable blueprint.
+
+    Also reads the newest *cached* narration. This is a read path: it must not
+    call the provider, so a story whose narration was never requested simply
+    reports ``latest_narration=None``.
+    """
     statement = (
         select(Story)
         .where(Story.public_id == public_id)
@@ -392,7 +413,17 @@ def load_story_state(
             .limit(change_limit)
         )
     )
-    return story, recent_changes
+    latest_narration = session.scalar(
+        select(Narration)
+        .where(Narration.story_id == story.id)
+        .order_by(Narration.sequence.desc())
+        .limit(1)
+    )
+    return StoryStateSnapshot(
+        story=story,
+        recent_changes=recent_changes,
+        latest_narration=latest_narration,
+    )
 
 
 def list_stories(session: Session, *, offset: int, limit: int) -> tuple[list[Story], int]:

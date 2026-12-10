@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, RedirectResponse
+from pathlib import Path
 from starlette.exceptions import HTTPException
 
 from app.config import get_settings
@@ -33,6 +35,18 @@ def create_app() -> FastAPI:
     @application.get("/health", response_model=ApiResponse)
     def health() -> ApiResponse:
         return ApiResponse.ok({"status": "ok"})
+
+    # Minimal frontend (M3). Served from the package so it ships with the app:
+    # no node build step, no separate static host, one file to read.
+    index = Path(__file__).resolve().parent / "static" / "index.html"
+
+    @application.get("/ui", include_in_schema=False)
+    def ui() -> FileResponse:
+        return FileResponse(index, media_type="text/html; charset=utf-8")
+
+    @application.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse(url="/ui")
 
     return application
 
