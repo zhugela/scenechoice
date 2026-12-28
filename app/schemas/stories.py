@@ -71,6 +71,13 @@ class LatestNarration(BaseModel):
     model: str
 
 
+class ReachedEnding(BaseModel):
+    ending_key: str
+    title: str
+    summary: str
+    category: str
+
+
 class StoryStateData(BaseModel):
     public_id: str
     status: str
@@ -79,6 +86,7 @@ class StoryStateData(BaseModel):
     last_sequence: int = Field(ge=0)
     recent_state_changes: list[StoryStateChangeData]
     latest_narration: LatestNarration | None = None
+    reached_ending: ReachedEnding | None = None
 
 
 class StoryListData(BaseModel):

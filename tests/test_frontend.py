@@ -41,3 +41,20 @@ def test_ui_requests_narration_with_post() -> None:
     assert f"api.post({path})" in body
     assert f"api.get({path})" not in body
     assert "POST /api/stories/{id}/narrations/{seq}" in body
+
+
+def test_ui_renders_reached_ending_separately_as_text() -> None:
+    with TestClient(create_app()) as client:
+        body = client.get("/ui").text
+
+    assert 'id="ending"' in body
+    assert '$("ending").replaceChildren()' in body
+    render = body.split("function render() {", 1)[1].split("function renderNarration", 1)[0]
+    assert "storyState.reached_ending" in render
+    assert 'const card = $("ending")' in render
+    assert "title.textContent" in render
+    assert "ending.title" in render and "ending.category" in render
+    assert "summary.textContent = ending.summary" in render
+    assert "card.append(title, summary)" in render
+    assert "insertAdjacentHTML" not in body
+    assert "outcome.ending_key" not in body

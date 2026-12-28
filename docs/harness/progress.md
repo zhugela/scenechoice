@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-28：266 passed）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-28：271 passed）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
@@ -17,6 +17,13 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 028（M3 第 5 批 · 存档结局卡片）
+
+- 2026-12-28 仅处理 `sc-m3-05`。init.sh 基线 266 passed，全量 271 passed, 2 warnings。既有 Starlette 和 Alembic 弃用警告仍在。compileall 退出码 0，临时 SQLite 库 upgrade head 后 check 无差异。
+- `test_state_ending_survives_change_limit` 验证两份存档和单事件窗口，另有高低结局、未完结返回 null、页面独立文本渲染测试。存档不存在时仍返回 404/40401。页面测试检查 HTML 源码，未跑浏览器。
+- 既有测试删除 0 行，追加 71 行，禁改文件与依赖差异 0。只读查询，无新缓存、幂等键或事务提交。
+- 下一步由验收方按 plan-next.md 执行 A/B/C 三项变异并还原复跑。负责人完成第 5 批三问前保持 blocked，既有学习门不变。
 
 ### Session 027（M3 第 4 批 · 旁白 POST）
 

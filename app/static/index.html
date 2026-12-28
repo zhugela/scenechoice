@@ -94,6 +94,7 @@
       <div id="objective"></div>
       <div id="choices"></div>
       <div id="error" class="error" style="display:none"></div>
+      <section id="ending" class="objective" hidden></section>
       <div id="narration"></div>
     </section>
     <footer>
@@ -156,6 +157,8 @@ async function loadStories() {
 }
 
 async function openStory(publicId) {
+  $("ending").replaceChildren();
+  $("ending").hidden = true;
   clearError();
   $("narration").innerHTML = "";
   try {
@@ -180,6 +183,17 @@ function currentEpisode() {
 function render() {
   const story = state.story;
   const storyState = state.storyState;
+  const ending = storyState.reached_ending;
+  const card = $("ending");
+  card.replaceChildren();
+  card.hidden = !ending;
+  if (ending) {
+    const title = document.createElement("strong");
+    title.textContent = `结局 · ${ending.title}（${ending.category}）`;
+    const summary = document.createElement("div");
+    summary.textContent = ending.summary;
+    card.append(title, summary);
+  }
   $("storyTitle").textContent = story.title;
   $("storyMeta").className = "";
   $("storyMeta").textContent = `${story.genre} · ${story.theme} —— ${story.logline}`;
@@ -251,9 +265,6 @@ async function play(choiceKey) {
     state.story.public_id = outcome.public_id;
     render();
     await narrate(outcome.sequence);
-    if (outcome.ending_key) {
-      $("narration").insertAdjacentHTML("beforeend", `<div class="meta" style="margin-top:8px">结局：${outcome.ending_key}</div>`);
-    }
   } catch (error) {
     showError(error);
   } finally { setBusy(""); $("createStatus").textContent = ""; }

@@ -23,6 +23,7 @@ from app.schemas.stories import (
     EpisodeState,
     LatestNarration,
     MetricState,
+    ReachedEnding,
     StoryCreatedData,
     StoryCreatedResponse,
     StoryDetailData,
@@ -251,6 +252,7 @@ def get_story_state(
     story = loaded.story
     recent_changes = loaded.recent_changes
     latest = loaded.latest_narration
+    ending = loaded.reached_ending
     return StoryStateResponse(
         data=StoryStateData(
             public_id=story.public_id,
@@ -264,6 +266,16 @@ def get_story_state(
                 for episode in story.episodes
             ],
             last_sequence=recent_changes[0].sequence if recent_changes else 0,
+            reached_ending=(
+                ReachedEnding(
+                    ending_key=ending.key,
+                    title=ending.title,
+                    summary=ending.summary,
+                    category=ending.category,
+                )
+                if ending is not None
+                else None
+            ),
             latest_narration=(
                 LatestNarration(
                     sequence=latest.sequence,

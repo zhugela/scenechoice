@@ -514,3 +514,57 @@ def test_engine_commits_and_leaves_no_transaction_open(
         for item in stories:
             if item.public_id == public_id:
                 assert item.status != "ready", "推进后故事状态应已从 ready 迁走"
+
+
+def _play_branch(client: TestClient, public_id: str, branch: str, turns: int = 3) -> None:
+    for episode in range(1, turns + 1):
+        response = client.post(
+            f"/api/stories/{public_id}/play",
+            json={"choice_key": f"e{episode}_{branch}"},
+        )
+        assert response.status_code == 200
+
+
+def test_state_has_no_ending_before_final_turn(api_client, session_factory) -> None:
+    public_id = _create_story(session_factory)
+    ready = _state(api_client, public_id)
+    assert ready["status"] == "ready"
+    assert ready["reached_ending"] is None
+    _play_branch(api_client, public_id, "truth", turns=1)
+    playing = _state(api_client, public_id)
+    assert playing["status"] == "in_progress"
+    assert playing["reached_ending"] is None
+
+
+def test_state_replays_only_public_high_ending_fields(api_client, session_factory) -> None:
+    public_id = _create_story(session_factory)
+    _play_branch(api_client, public_id, "truth")
+    assert _state(api_client, public_id)["reached_ending"] == {
+        "ending_key": "comeback",
+        "title": "逆风翻盘",
+        "summary": "真相带来长期信任。",
+        "category": "high",
+    }
+
+
+def test_state_replays_low_ending_for_traffic_branch(api_client, session_factory) -> None:
+    public_id = _create_story(session_factory)
+    _play_branch(api_client, public_id, "traffic")
+    assert _state(api_client, public_id)["reached_ending"] == {
+        "ending_key": "quit",
+        "title": "黯然退网",
+        "summary": "主播失去信任并选择离开。",
+        "category": "low",
+    }
+
+
+def test_state_ending_survives_change_limit(api_client, session_factory) -> None:
+    public_id = _create_story(session_factory)
+    _play_branch(api_client, public_id, "truth")
+    other_id = _create_story(session_factory)
+    _play_branch(api_client, other_id, "traffic")
+    response = api_client.get(f"/api/stories/{public_id}/state?change_limit=1")
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [row["event_type"] for row in data["recent_state_changes"]] == ["story_status_changed"]
+    assert data["reached_ending"]["ending_key"] == "comeback"

@@ -403,6 +403,24 @@
         "test_ui_requests_narration_with_post 和 test_only_legacy_narration_get_is_deprecated 通过"
       ],
       "notes": "独立变异验收待执行。旧 GET 首次请求仍可能写库并产生费用。"
+    },
+    {
+      "id": "sc-m3-05",
+      "priority": 21,
+      "area": "m3-ending",
+      "title": "存档结局卡片",
+      "user_visible_behavior": "重新打开已完结存档时仍能看到结局标题、类别和摘要。",
+      "status": "blocked",
+      "blocked_by": "等待负责人完成 docs/learning/read-gate-m3.md 第 5 批读懂门",
+      "verification": [
+        ".venv/Scripts/python.exe -m pytest -q",
+        ".venv/Scripts/python.exe -m compileall -q app tests"
+      ],
+      "evidence": [
+        "2026-12-28 全量 266 → 271 passed，编译退出码 0，Alembic check 无差异",
+        "test_state_ending_survives_change_limit 与 test_ui_renders_reached_ending_separately_as_text 通过"
+      ],
+      "notes": "独立变异验收待执行。"
     }
   ]
 }
