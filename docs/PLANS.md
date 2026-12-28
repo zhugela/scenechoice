@@ -8,8 +8,8 @@
 |---|---|---|
 | M0 | FastAPI skeleton, config, unified response/exception, request ID, pytest suite | done |
 | M1 | Story-planning PoC — schema, validator, retry loop, preview API, eval set | code complete · 20/20 structure eval · **gate not passed** |
-| M2 | Domain model, SQL, persistence | not started |
-| M3+ | Player choice executor, prose generation, frontend | not started |
+| M2 | Domain model, SQL, persistence, play engine, idempotency, version contract | **code complete** · 读门口述未过（`sc-m2-07/08/09/13/14` blocked） |
+| M3 | Player loop HTTP + prose narration + `/state` carries latest narration + minimal frontend (`/ui`) | **code complete** · 读门口述未过（`sc-m3-01/02/03` blocked） |
 
 ## Current gate
 
@@ -21,6 +21,7 @@ M1 passes only when **all** hold (see `docs/quality/2026-11-06-scenechoice-m1-ac
 4. No DB / frontend / RAG / multi-agent leaked into M1.
 
 **Blocking now:** item 3. Tracked as `sc-m1-03` in `docs/harness/feature_list.json`.
+自测记录在 `docs/learning/m1-gate-self-test.md`（1–4 题已判通过，5–6 题待答）。
 
 ## Active plans
 
