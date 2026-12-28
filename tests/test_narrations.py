@@ -657,3 +657,95 @@ def test_generation_does_not_retry_permanent_model_error(
     assert response.json()["code"] == 50302
     assert len(fake_client.calls) == 1, "不可重试错误只许问一次"
     assert _narration_count(session_factory) == 0
+
+
+def test_post_persists_once_and_replays_across_turn_sequences(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    public_id = _create_story(session_factory)
+    last = _advance(session_factory, public_id)
+    anchor = _choice_sequences(session_factory, public_id)[0]
+    assert anchor < last
+
+    first = api_client.post(_url(public_id, last))
+    assert first.status_code == 200
+    assert first.headers["Cache-Control"] == "no-store"
+    assert first.json()["data"]["sequence"] == anchor
+    assert first.json()["data"]["text"] == VALID_NARRATION
+    assert _narration_count(session_factory) == 1
+
+    for method, sequence in [("POST", last), ("POST", anchor), ("GET", last)]:
+        replay = api_client.request(method, _url(public_id, sequence))
+        assert replay.status_code == 200
+        assert replay.headers["Cache-Control"] == "no-store"
+        assert replay.json() == first.json()
+    assert len(fake_client.calls) == 1
+    assert _narration_count(session_factory) == 1
+
+
+def test_only_legacy_narration_get_is_deprecated(api_client: TestClient) -> None:
+    paths = api_client.get("/openapi.json").json()["paths"]
+    operations = paths["/api/stories/{public_id}/narrations/{sequence}"]
+    assert operations["get"]["deprecated"] is True
+    assert not operations["post"].get("deprecated", False)
+
+
+def test_post_distinguishes_missing_story_and_event(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    public_id = _create_story(session_factory)
+    for story, code in [("missing", 40401), (public_id, 40402)]:
+        response = api_client.post(_url(story, 999))
+        assert response.status_code == 404
+        assert response.json()["code"] == code
+    assert fake_client.calls == []
+
+
+def test_post_rejects_unsupported_blueprint_version(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    with session_factory() as session:
+        session.execute(
+            text("UPDATE stories SET blueprint_version = 0 WHERE public_id = :id"),
+            {"id": public_id},
+        )
+        session.commit()
+
+    response = api_client.post(_url(public_id, sequence))
+    assert response.status_code == 409
+    assert response.json()["code"] == 40902
+    assert fake_client.calls == []
+
+
+@pytest.mark.parametrize(
+    "outputs, status, code",
+    [
+        ([" "] * 3, 422, 42202),
+        ([DeepSeekClientError("denied", retryable=False, status_code=401)], 503, 50302),
+    ],
+)
+def test_post_model_failures_write_nothing(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+    outputs: list[str | Exception],
+    status: int,
+    code: int,
+) -> None:
+    fake_client.outputs = outputs.copy()
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    response = api_client.post(_url(public_id, sequence))
+    assert response.status_code == status
+    assert response.json()["code"] == code
+    assert len(fake_client.calls) == len(outputs)
+    assert _narration_count(session_factory) == 0

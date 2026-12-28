@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-11-22：210 passed）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-28：266 passed）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
@@ -17,6 +17,13 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 027（M3 第 4 批 · 旁白 POST）
+
+- 2026-12-28 仅处理 `sc-m3-04`。共享虚拟环境无法创建临时文件，本工作树保留原链接为 `.venv-shared`，使用本地 `.venv` 后 init.sh 通过，基线 259 passed。
+- `/ui` 的 narrate() 改用 POST。旧 GET 标记弃用，仍可触发模型。两者共用 get_narration()，成功响应禁止 HTTP 缓存，服务层仍按回合锚点回放。
+- 全量 266 passed, 2 warnings，compileall 退出码 0。测试只追加 102 行，禁改文件零差异。假客户端验证同回合多次请求只调用一次模型、落一行，三次无效输出返回 42202 且不落库。
+- 下一步由验收方独立去掉 no-store、将页面改回 GET，分别确认测试变红并还原复跑。负责人完成第 4 批三问前保持 blocked，既有学习门不变。
 
 ### Session 026（M3 第 3 批：最小前端（真能点））
 

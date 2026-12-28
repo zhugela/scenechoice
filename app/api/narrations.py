@@ -11,7 +11,7 @@ anchor (the ``choice_selected`` sequence), so clients learn the single value
 that addresses that turn.
 """
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -95,21 +95,32 @@ def get_narration_client() -> CompletionClient:
     )
 
 
+NARRATION_ERRORS = {
+    404: {"model": ApiResponse, "description": NARRATION_404_DESCRIPTION},
+    409: {"model": ApiResponse, "description": NARRATION_409_DESCRIPTION},
+    422: {"model": ApiResponse, "description": NARRATION_422_DESCRIPTION},
+    502: {"model": ApiResponse, "description": STORY_MODEL_502_DESCRIPTION},
+    503: {"model": ApiResponse, "description": STORY_MODEL_503_DESCRIPTION},
+}
+
+
+@router.post(
+    "/{public_id}/narrations/{sequence}",
+    response_model=NarrationResponse,
+    summary="Generate or replay the narration of one turn",
+    responses=NARRATION_ERRORS,
+)
 @router.get(
     "/{public_id}/narrations/{sequence}",
     response_model=NarrationResponse,
-    summary="Read the narration of one player event, generating it on first read",
-    responses={
-        404: {"model": ApiResponse, "description": NARRATION_404_DESCRIPTION},
-        409: {"model": ApiResponse, "description": NARRATION_409_DESCRIPTION},
-        422: {"model": ApiResponse, "description": NARRATION_422_DESCRIPTION},
-        502: {"model": ApiResponse, "description": STORY_MODEL_502_DESCRIPTION},
-        503: {"model": ApiResponse, "description": STORY_MODEL_503_DESCRIPTION},
-    },
+    summary="Legacy narration request (may generate text). Use POST instead.",
+    responses=NARRATION_ERRORS,
+    deprecated=True,
 )
 async def get_narration(
     public_id: str,
     sequence: int,
+    response: Response,
     session: Session = Depends(get_db_session),
     client: CompletionClient = Depends(get_narration_client),
 ) -> NarrationResponse:
@@ -148,6 +159,7 @@ async def get_narration(
     except DeepSeekClientError as exc:
         raise provider_error_to_app_error(exc) from exc
 
+    response.headers["Cache-Control"] = "no-store"
     return NarrationResponse(
         data=NarrationData(
             public_id=public_id,

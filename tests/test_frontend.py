@@ -31,3 +31,13 @@ def test_root_redirects_to_the_ui() -> None:
 
     assert response.status_code in (302, 307)
     assert response.headers["location"] == "/ui"
+
+
+def test_ui_requests_narration_with_post() -> None:
+    with TestClient(create_app()) as client:
+        body = client.get("/ui").text
+
+    path = "`/api/stories/${state.story.public_id}/narrations/${sequence}`"
+    assert f"api.post({path})" in body
+    assert f"api.get({path})" not in body
+    assert "POST /api/stories/{id}/narrations/{seq}" in body

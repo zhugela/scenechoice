@@ -98,7 +98,7 @@
     </section>
     <footer>
       接口：<code>POST /api/stories</code> · <code>GET /api/stories/{id}/state</code> ·
-      <code>POST /api/stories/{id}/play</code> · <code>GET /api/stories/{id}/narrations/{seq}</code>
+      <code>POST /api/stories/{id}/play</code> · <code>POST /api/stories/{id}/narrations/{seq}</code>
     </footer>
   </div>
 </main>
@@ -264,7 +264,7 @@ async function narrate(sequence) {
   box.className = "narration";
   box.innerHTML = `<div class="meta">旁白生成中…（这一步才会调用模型）</div>`;
   try {
-    const narration = await api.get(`/api/stories/${state.story.public_id}/narrations/${sequence}`);
+    const narration = await api.post(`/api/stories/${state.story.public_id}/narrations/${sequence}`);
     renderNarration(narration);
   } catch (error) {
     box.innerHTML = `<div class="meta">旁白没生成出来</div>`;
