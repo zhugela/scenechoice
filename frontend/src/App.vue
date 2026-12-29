@@ -2,8 +2,10 @@
 import { onMounted, ref, watch } from "vue";
 
 import CreateView from "@/components/CreateView.vue";
+import ApiKeyDialog from "@/components/ApiKeyDialog.vue";
 import PlayerView from "@/components/PlayerView.vue";
 import { readStoryIdFromHash, useStoryStore } from "@/stores/story";
+import { getActiveApiKey } from "@/utils/apiKeyStorage";
 
 const store = useStoryStore();
 type Theme = "dark" | "light";
@@ -12,6 +14,8 @@ const savedTheme = localStorage.getItem("sc-theme");
 const theme = ref<Theme>(savedTheme === "light" ? "light" : "dark");
 const rawStep = Number(localStorage.getItem("sc-font-step") ?? "1");
 const fontStep = ref(Number.isInteger(rawStep) && rawStep >= 0 && rawStep < FONT_STEPS.length ? rawStep : 1);
+const hasApiKey = ref(Boolean(getActiveApiKey()));
+const apiKeyDialogOpen = ref(false);
 
 function applyTheme() {
   document.documentElement.dataset.theme = theme.value;
@@ -27,6 +31,12 @@ function toggleTheme() {
 }
 function cycleFont() {
   fontStep.value = (fontStep.value + 1) % FONT_STEPS.length;
+}
+function openApiKeyDialog() {
+  apiKeyDialogOpen.value = true;
+}
+function onApiKeySaved(apiKey: string) {
+  hasApiKey.value = Boolean(apiKey.trim());
 }
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
@@ -44,6 +54,7 @@ onMounted(() => {
   <div class="shell">
     <header v-if="!store.publicId" class="topbar">
       <h1>幕择 <span>SCENECHOICE</span></h1>
+      <button class="ghost topbar-btn key-entry" type="button" title="设置 DeepSeek Key" @click="openApiKeyDialog">Key<span v-if="hasApiKey" class="key-dot" aria-label="已填写"></span></button>
       <button class="ghost topbar-btn" type="button" title="字号" aria-label="循环字号" @click="cycleFont">Aa{{ fontStep === 0 ? "" : "+".repeat(fontStep) }}</button>
       <button class="ghost topbar-btn" type="button" :title="theme === 'dark' ? '切换日间模式' : '切换暗夜模式'" @click="toggleTheme">
         {{ theme === "dark" ? "☀" : "☾" }}
@@ -52,6 +63,7 @@ onMounted(() => {
 
     <div v-if="store.error" class="error" role="alert">
       <span class="error-text">{{ store.error }}</span>
+      <button v-if="store.errorNeedsApiKey" class="ghost retry-btn" type="button" @click="openApiKeyDialog">填写我的 DeepSeek Key</button>
       <button v-if="store.lastFailedAction" class="ghost retry-btn" type="button" @click="store.retryLastFailure()">重试</button>
     </div>
     <div v-if="store.opening" class="panel muted">正在读取存档…</div>
@@ -59,9 +71,12 @@ onMounted(() => {
       v-if="store.publicId && store.blueprint && store.storyState"
       :theme="theme"
       :font-step="fontStep"
+      :has-api-key="hasApiKey"
       @toggle-theme="toggleTheme"
       @cycle-font="cycleFont"
+      @open-api-key="openApiKeyDialog"
     />
     <CreateView v-else />
+    <ApiKeyDialog :open="apiKeyDialogOpen" :has-api-key="hasApiKey" @close="apiKeyDialogOpen = false" @saved="onApiKeySaved" />
   </div>
 </template>

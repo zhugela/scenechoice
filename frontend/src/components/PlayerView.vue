@@ -11,10 +11,11 @@ const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
 const drawerOpen = ref(false);
 type Theme = "dark" | "light";
-const props = defineProps<{ theme: Theme; fontStep: number }>();
+const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean }>();
 const emit = defineEmits<{
   (event: "toggle-theme"): void;
   (event: "cycle-font"): void;
+  (event: "open-api-key"): void;
 }>();
 
 const episode = computed(() => store.currentEpisode);
@@ -100,6 +101,7 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
         <span>第 {{ episodeProgress.current }} / {{ episodeProgress.total }} 集</span>
       </div>
       <button class="ghost drawer-trigger" type="button" title="打开剧本抽屉" @click="drawerOpen = true">剧本</button>
+      <button class="ghost drawer-trigger key-entry" type="button" title="设置 DeepSeek Key" @click="emit('open-api-key')">Key<span v-if="props.hasApiKey" class="key-dot" aria-label="已填写"></span></button>
       <button class="ghost drawer-trigger" type="button" title="字号" aria-label="循环字号" @click="emit('cycle-font')">Aa{{ props.fontStep === 0 ? "" : "+".repeat(props.fontStep) }}</button>
       <button class="ghost drawer-trigger" type="button" :title="props.theme === 'dark' ? '切换日间模式' : '切换暗夜模式'" @click="emit('toggle-theme')">{{ props.theme === "dark" ? "☀" : "☾" }}</button>
     </header>

@@ -8,6 +8,7 @@ import type {
   StoryPresetSummary,
   StorySummary,
 } from "@/types";
+import { getActiveApiKey } from "@/utils/apiKeyStorage";
 
 /** 后端统一的错误信封（状态码 + 业务码），界面上要原样显示给用户看。 */
 export class ApiError extends Error {
@@ -21,9 +22,16 @@ export class ApiError extends Error {
   }
 
   get label(): string {
+    if (this.status === 429 || this.code === 42901) return "操作太快了，请稍等几秒再试。";
+    if (this.code === 50301) return "服务端暂未配置默认 DeepSeek 密钥，请填写自己的 Key 后重试。";
     return `[${this.status}/${this.code}] ${this.message}`;
   }
 }
+
+const modelHeaders = (): HeadersInit | undefined => {
+  const apiKey = getActiveApiKey();
+  return apiKey ? { "X-DeepSeek-API-Key": apiKey } : undefined;
+};
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
@@ -75,6 +83,7 @@ export const api = {
   createStory: (inspiration: string, episodeCount: 3 | 5) =>
     request<StorySummary>("/api/stories", {
       method: "POST",
+      headers: modelHeaders(),
       body: JSON.stringify({ inspiration, episode_count: episodeCount }),
     }),
   storyDetail: (publicId: string) =>
@@ -89,7 +98,7 @@ export const api = {
   narration: (publicId: string, sequence: number) =>
     request<NarrationData>(
       `/api/stories/${encodeURIComponent(publicId)}/narrations/${sequence}`,
-      { method: "POST" },
+      { method: "POST", headers: modelHeaders() },
     ),
   forkStory: (publicId: string, fromEpisode: number) =>
     request<ForkStoryOutcome>(`/api/stories/${encodeURIComponent(publicId)}/fork`, {

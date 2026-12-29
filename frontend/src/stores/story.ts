@@ -41,7 +41,16 @@ function freshStages(): GenerationStage[] {
 }
 
 function errorText(error: unknown): string {
-  return error instanceof ApiError ? error.label : String(error);
+  if (error instanceof ApiError) {
+    if (error.status === 429 || error.code === 42901) return "操作太快了，请稍等几秒再试。";
+    if (error.code === 50301) return "服务端暂未配置默认 DeepSeek 密钥，请填写自己的 Key 后重试。";
+    return error.label;
+  }
+  return String(error);
+}
+
+function requiresUserApiKey(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 50301;
 }
 
 function syncStoryHash(publicId: string | null): void {
@@ -71,6 +80,7 @@ export const useStoryStore = defineStore("story", {
     presets: [] as StoryPresetSummary[],
     loadingPresets: false,
     startingPresetId: null as string | null,
+    errorNeedsApiKey: false,
     opening: false,
     /**
      * 当前打开的故事。blueprint 来自 /stories/{id}（不可变），state 来自 /state（可变进度）。
@@ -160,6 +170,7 @@ export const useStoryStore = defineStore("story", {
       const activeSeq = viewSeq;
       this.startingPresetId = presetId;
       this.error = null;
+      this.errorNeedsApiKey = false;
       try {
         const created = await api.startPreset(presetId);
         if (activeSeq !== viewSeq) return;
@@ -167,6 +178,7 @@ export const useStoryStore = defineStore("story", {
         if (this.publicId === created.public_id) void this.loadStories();
       } catch (error) {
         if (activeSeq !== viewSeq) return;
+        this.errorNeedsApiKey = requiresUserApiKey(error);
         this.error = `剧目暂时无法开演：${errorText(error)}`;
       } finally {
         if (activeSeq === viewSeq && this.startingPresetId === presetId) {
@@ -180,6 +192,7 @@ export const useStoryStore = defineStore("story", {
       const activeSeq = ++viewSeq;
       this.homeFocus = null;
       this.error = null;
+      this.errorNeedsApiKey = false;
       this.creating = true;
       this.lastFailedAction = null;
       this.lastCreate = { inspiration, episodeCount };
@@ -203,6 +216,7 @@ export const useStoryStore = defineStore("story", {
           if (stage.state === "active") stage.state = "pending";
         });
         this.lastFailedAction = { kind: "create" };
+        this.errorNeedsApiKey = requiresUserApiKey(error);
         this.error = errorText(error);
       } finally {
         window.clearTimeout(tick);
@@ -221,6 +235,7 @@ export const useStoryStore = defineStore("story", {
       this.homeFocus = null;
       this.narratedThroughSequence = 0;
       this.error = null;
+      this.errorNeedsApiKey = false;
       this.lastFailedAction = null;
       this.playing = false;
       this.narrating = false;
@@ -243,6 +258,7 @@ export const useStoryStore = defineStore("story", {
       } catch (error) {
         if (requestSeq !== viewSeq) return;
         this.lastFailedAction = { kind: "open", publicId };
+        this.errorNeedsApiKey = requiresUserApiKey(error);
         this.error = errorText(error);
       } finally {
         if (requestSeq === viewSeq) {
@@ -267,6 +283,7 @@ export const useStoryStore = defineStore("story", {
       const targetId = this.publicId;
       const activeSeq = viewSeq;
       this.error = null;
+      this.errorNeedsApiKey = false;
       this.playing = true;
       this.narratedThroughSequence = 0;
       this.lastFailedAction = null;
@@ -276,6 +293,7 @@ export const useStoryStore = defineStore("story", {
       } catch (error) {
         if (this.publicId === targetId && activeSeq === viewSeq) {
           this.lastFailedAction = { kind: "play", publicId: targetId, choiceKey };
+          this.errorNeedsApiKey = requiresUserApiKey(error);
           this.error = errorText(error);
           this.playing = false;
         }
@@ -292,6 +310,7 @@ export const useStoryStore = defineStore("story", {
       } catch (error) {
         if (this.publicId === targetId && activeSeq === viewSeq) {
           this.lastFailedAction = { kind: "open", publicId: targetId };
+          this.errorNeedsApiKey = requiresUserApiKey(error);
           this.error = `进度已推进，但刷新状态失败：${errorText(error)}`;
         }
         return;
@@ -314,6 +333,7 @@ export const useStoryStore = defineStore("story", {
       const activeSeq = expectedViewSeq ?? viewSeq;
       if (!targetId || this.publicId !== targetId || activeSeq !== viewSeq) return;
       const activeNarrateSeq = ++narrateSeq;
+      this.errorNeedsApiKey = false;
       this.narrating = true;
       this.lastFailedAction = null;
       try {
@@ -347,6 +367,7 @@ export const useStoryStore = defineStore("story", {
           return;
         }
         this.lastFailedAction = { kind: "narration", publicId: targetId, sequence };
+        this.errorNeedsApiKey = requiresUserApiKey(error);
         this.error = `旁白没生成出来：${errorText(error)}`;
       } finally {
         if (
@@ -365,6 +386,7 @@ export const useStoryStore = defineStore("story", {
       const activeSeq = viewSeq;
       this.forking = true;
       this.error = null;
+      this.errorNeedsApiKey = false;
       try {
         const forked = await api.forkStory(targetId, fromEpisode);
         if (this.publicId !== targetId || activeSeq !== viewSeq) return;
@@ -374,6 +396,7 @@ export const useStoryStore = defineStore("story", {
         }
       } catch (error) {
         if (this.publicId !== targetId || activeSeq !== viewSeq) return;
+        this.errorNeedsApiKey = requiresUserApiKey(error);
         if (error instanceof ApiError && error.status === 404 && error.code !== 40401) {
           this.error = "当前服务端尚未启用平行宇宙分叉接口，待后端上线后即可从指定集数重玩。";
         } else {
@@ -409,6 +432,7 @@ export const useStoryStore = defineStore("story", {
       this.playing = false;
       this.narrating = false;
       this.forking = false;
+      this.errorNeedsApiKey = false;
       this.startingPresetId = null;
       this.publicId = null;
       this.blueprint = null;
