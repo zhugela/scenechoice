@@ -49,6 +49,14 @@ from app.schemas.stories import (
     StoryPresetSummary,
     UnlockedCharacterCard,
 )
+from app.schemas.story_check import (
+    CheckStoryPlanData,
+    CheckStoryPlanResponse,
+    DeadEndSample,
+    MetricCoverageSummary,
+    PathStep,
+    ReachableEndingSummary,
+)
 from app.services.idempotency import (
     IDEMPOTENCY_KEY_MAX_LENGTH,
     STORIES_CREATE_SCOPE,
@@ -70,6 +78,7 @@ from app.services.story_fork import (
     StoryForkSourceNotFound,
     fork_story,
 )
+from app.services.path_simulator import check_story_blueprint
 from app.services.presets import StoryPresetNotFoundError, get_story_preset, list_story_presets
 from app.services.story_store import (
     BlueprintCorruptedError,
@@ -234,6 +243,48 @@ async def _plan_and_store(
             status_code=422,
         ) from exc
     return StoryCreatedResponse(data=StoryCreatedData(**_summary(story).model_dump()))
+
+
+@router.get(
+    "/{public_id}/check",
+    response_model=CheckStoryPlanResponse,
+    summary="Check a stored story archive's playable paths",
+    responses={
+        404: {"model": ApiResponse, "description": "Story not found"},
+        409: {"model": ApiResponse, "description": "Story archive uses an unsupported blueprint version"},
+        500: {"model": ApiResponse, "description": "Stored story archive is corrupted"},
+    },
+)
+def check_stored_story(public_id: str, session: Session = Depends(get_db_session)) -> CheckStoryPlanResponse:
+    try:
+        blueprint = load_blueprint(session, public_id)
+    except BlueprintVersionError as exc:
+        raise AppError(
+            f"this story archive uses blueprint version {exc.stored}; this server supports version {exc.supported}",
+            code=STORY_VERSION_UNSUPPORTED,
+            status_code=409,
+        ) from exc
+    except BlueprintCorruptedError as exc:
+        raise AppError(
+            "this story archive is corrupted and cannot be opened",
+            code=STORY_ARCHIVE_CORRUPTED,
+            status_code=500,
+        ) from exc
+    if blueprint is None:
+        raise AppError("story not found", code=STORY_NOT_FOUND, status_code=404)
+    result = check_story_blueprint(blueprint)
+    simulation = result.simulation
+    return CheckStoryPlanResponse(data=CheckStoryPlanData(
+        is_structurally_valid=result.is_structurally_valid,
+        is_playable_complete=result.is_playable_complete,
+        validator_issues=result.validator_issues,
+        total_paths=simulation.total_paths,
+        dead_end_count=simulation.dead_end_count,
+        dead_end_samples=[DeadEndSample(sample_path=[PathStep(episode_number=s.episode_number, choice_id=s.choice_id, choice_text=s.choice_text) for s in x.sample_path], final_metrics=x.final_metrics) for x in simulation.dead_end_samples],
+        reachable_endings=[ReachableEndingSummary(ending_id=x.ending_id, hit_count=x.hit_count, hit_rate=x.hit_rate, sample_path=[PathStep(episode_number=s.episode_number, choice_id=s.choice_id, choice_text=s.choice_text) for s in x.sample_path], final_metrics=x.final_metrics) for x in simulation.reachable_endings],
+        unreachable_ending_ids=simulation.unreachable_ending_ids,
+        metric_coverage={k: MetricCoverageSummary(min_reached=v.min_reached, max_reached=v.max_reached, span=v.span) for k, v in simulation.metric_coverage.items()},
+    ))
 
 
 @router.get(
