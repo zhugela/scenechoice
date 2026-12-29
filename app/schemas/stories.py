@@ -123,6 +123,32 @@ class StoryStateResponse(BaseModel):
     data: StoryStateData
 
 
+class ForkStoryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    from_episode: int = Field(ge=1, le=5)
+
+
+class ForkStoryData(BaseModel):
+    public_id: str
+    source_public_id: str
+    from_episode: int = Field(ge=1, le=5)
+    replayed_choices: int = Field(ge=0)
+    copied_narrations: int = Field(ge=0)
+    status: str
+    title: str
+    episode_count: int = Field(ge=1, le=5)
+    metrics: list[MetricState]
+    episodes: list[EpisodeState]
+    last_sequence: int = Field(ge=0)
+
+
+class ForkStoryResponse(BaseModel):
+    code: int = 0
+    message: str = "ok"
+    data: ForkStoryData
+
+
 class StoryListResponse(BaseModel):
     code: int = 0
     message: str = "ok"
