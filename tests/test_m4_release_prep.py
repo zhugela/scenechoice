@@ -322,12 +322,14 @@ def test_puzzle3_api_key_storage_dialog_and_model_header_scope() -> None:
     assert '"X-DeepSeek-API-Key"' in api
     create_chunk = api[api.index("createStory"):api.index("storyDetail")]
     narration_chunk = api[api.index("narration:"):api.index("forkStory")]
+    assert api.count("modelHeaders()") == 2
     assert "modelHeaders()" in create_chunk and "modelHeaders()" in narration_chunk
     for name in ("listStories", "listPresets", "startPreset", "storyDetail", "storyState", "play", "forkStory"):
-        start = api.index(f"{name}:")
-        end = api.find("\n  ", start + 1)
-        chunk = api[start:] if end == -1 else api[start:end]
-        assert "modelHeaders()" not in chunk, name
+        start = api.index(f"  {name}:")
+        next_method = re.search(r"\n  [A-Za-z][A-Za-z0-9]*:\s", api[start + 3:])
+        end = start + 3 + next_method.start() if next_method else len(api)
+        chunk = api[start:end]
+        assert "modelHeaders()" not in chunk and "X-DeepSeek-API-Key" not in chunk, name
     for needle in ("50301", "errorNeedsApiKey", "填写我的 DeepSeek Key", "429", "42901"):
         assert needle in app or needle in store
     forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")

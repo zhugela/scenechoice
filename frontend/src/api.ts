@@ -28,10 +28,10 @@ export class ApiError extends Error {
   }
 }
 
-function modelHeaders(): HeadersInit | undefined {
+const modelHeaders = (): HeadersInit | undefined => {
   const apiKey = getActiveApiKey();
   return apiKey ? { "X-DeepSeek-API-Key": apiKey } : undefined;
-}
+};
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
