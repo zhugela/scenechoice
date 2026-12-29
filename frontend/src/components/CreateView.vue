@@ -13,6 +13,26 @@ const inspirationInput = ref<HTMLTextAreaElement | null>(null);
 const busy = computed(() => store.creating || store.opening || store.startingPresetId !== null);
 const checkerOpen = ref(false);
 const presetShareStatus = ref<Record<string, string>>({});
+const activePresetIndex = ref(0);
+const searchQuery = ref("");
+const archiveFilter = ref<"all" | "in_progress" | "completed">("all");
+const activePreset = computed(() => store.presets[activePresetIndex.value] ?? store.presets[0]);
+const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase());
+const filteredPresets = computed(() => store.presets.filter((preset) => {
+  const query = normalizedQuery.value;
+  return !query || [preset.title, preset.genre, preset.logline, preset.tagline].some((value) => value.toLowerCase().includes(query));
+}));
+const filteredStories = computed(() => store.stories.filter((story) => {
+  const query = normalizedQuery.value;
+  const matchesQuery = !query || [story.title, story.genre, story.logline].some((value) => value.toLowerCase().includes(query));
+  const matchesStatus = archiveFilter.value === "all" || story.status === archiveFilter.value;
+  return matchesQuery && matchesStatus;
+}));
+function cyclePreset(step: number): void {
+  if (!store.presets.length) return;
+  activePresetIndex.value = (activePresetIndex.value + step + store.presets.length) % store.presets.length;
+}
+function selectPreset(index: number): void { activePresetIndex.value = index; }
 const presetFallbacks: Record<string, { mood: string; accent: string }> = {
   midnight_echo: { mood: "暗夜回声", accent: "#75e6c1" },
   promotion_eve: { mood: "悬疑压迫", accent: "#f5c98a" },
@@ -81,6 +101,34 @@ onMounted(async () => {
       </ol>
     </section>
 
+    <section v-if="store.presets.length > 0 && activePreset" class="featured-hero" :style="presetStyle(activePreset)" aria-label="主推剧目">
+      <div class="featured-copy">
+        <span class="eyebrow">今晚主推 · {{ activePreset.genre }}</span>
+        <span class="preset-mood">{{ presetMood(activePreset) }}</span>
+        <h3>{{ activePreset.title }}</h3>
+        <p class="featured-tagline">{{ activePreset.tagline }}</p>
+        <p class="featured-logline">{{ activePreset.logline }}</p>
+        <div class="featured-actions">
+          <button class="primary" type="button" :disabled="busy" @click="store.startPreset(activePreset.id)">{{ store.startingPresetId === activePreset.id ? "正在入戏…" : "立即开演 →" }}</button>
+          <button class="ghost" type="button" :disabled="busy" @click="copyPresetShare(activePreset.id)">复制分享链接</button>
+        </div>
+      </div>
+      <div class="featured-controls">
+        <button class="carousel-arrow" type="button" aria-label="上一部主推剧" :disabled="busy" @click="cyclePreset(-1)">←</button>
+        <div class="carousel-dots" role="tablist" aria-label="主推剧目切换">
+          <button v-for="(preset, index) in store.presets" :key="preset.id" type="button" :class="{ selected: index === activePresetIndex }" :aria-label="`切换到${preset.title}`" @click="selectPreset(index)" />
+        </div>
+        <button class="carousel-arrow" type="button" aria-label="下一部主推剧" :disabled="busy" @click="cyclePreset(1)">→</button>
+      </div>
+    </section>
+    <section class="theatre-tools" aria-label="剧目搜索与筛选">
+      <input v-model="searchQuery" type="search" aria-label="搜索剧目" placeholder="搜索剧名、类型或简介" />
+      <div class="status-filters" role="group" aria-label="存档状态筛选">
+        <button type="button" :class="{ selected: archiveFilter === 'all' }" @click="archiveFilter = 'all'">全部</button>
+        <button type="button" :class="{ selected: archiveFilter === 'in_progress' }" @click="archiveFilter = 'in_progress'">进行中</button>
+        <button type="button" :class="{ selected: archiveFilter === 'completed' }" @click="archiveFilter = 'completed'">已通关</button>
+      </div>
+    </section>
     <button class="ghost blueprint-checker-entry" type="button" @click="checkerOpen = true">蓝图体检</button>
 
     <section v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
@@ -90,7 +138,7 @@ onMounted(async () => {
       </div>
       <div class="preset-grid">
         <article
-          v-for="preset in store.presets"
+          v-for="preset in filteredPresets"
           :key="preset.id"
           class="preset-card"
           :style="presetStyle(preset)"
@@ -115,9 +163,10 @@ onMounted(async () => {
     <section ref="listPanel" class="archive-section">
       <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部</span></div>
       <div v-if="store.loadingList" class="muted">加载中…</div>
+      <div v-else-if="filteredStories.length === 0" class="muted empty-archive">没有匹配的剧目</div>
       <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>
       <div v-else class="story-list">
-        <button v-for="story in store.stories" :key="story.public_id" class="story-item" type="button" :disabled="busy" @click="store.openStory(story.public_id)">
+        <button v-for="story in filteredStories" :key="story.public_id" class="story-item" type="button" :disabled="busy" @click="store.openStory(story.public_id)">
           <span class="story-status-dot" :class="story.status"></span>
           <span class="story-copy"><strong>{{ story.title }}</strong><small>{{ story.genre }} · {{ story.episode_count }} 集 · {{ storyStatusText(story.status) }}</small></span>
           <span class="story-arrow">→</span>

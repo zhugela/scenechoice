@@ -51,3 +51,10 @@
 - 应用启动可直达存档或预置剧，成功进入游玩页同步 `?story=`，返回列表或无效参数会清理 URL。
 - 结局卡、剧本抽屉和预置剧海报卡新增复制分享链接反馈，预置卡改为非按钮容器避免嵌套按钮。
 - 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（498 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
+
+## O1：剧场首页主推轮播与筛选（2026-12-29）
+
+- 首页新增暗夜主推剧 Hero 轮播，支持循环切换、圆点指示、立即开演与复制分享链接。
+- 剧场区新增关键词搜索，覆盖精选剧目与最近存档，并提供全部、进行中、已通关状态筛选。
+- 新增 O1 静态护栏测试，延续前端安全禁用词零命中约束。
+- 已验证：`npm run typecheck` 与 `npm run build` 通过。全量测试与 compileall 待本次交付收尾执行。

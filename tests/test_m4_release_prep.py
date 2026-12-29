@@ -489,3 +489,24 @@ def test_share_link_and_launch_route_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o1_theatre_home_hero_search_and_safety_contracts() -> None:
+    src = ROOT / "frontend/src"
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "featured-hero" in create and "activePreset" in create
+    assert "上一部主推剧" in create and "下一部主推剧" in create
+    assert "立即开演" in create and "store.startPreset(activePreset.id)" in create
+    assert 'type="search"' in create and 'aria-label="搜索剧目"' in create
+    for label in ("全部", "进行中", "已通关"):
+        assert label in create
+    assert "没有匹配的剧目" in create
+    assert "filteredPresets" in create and "filteredStories" in create
+    assert ".featured-hero" in styles and ".status-filters" in styles
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
