@@ -474,3 +474,86 @@ def test_filter_noise_diff_before_clip_preserves_sources_and_names_noise(ai_revi
 def test_filter_noise_diff_leaves_non_git_short_diff_unchanged(ai_review):
     raw = '+"x" * 200\n'
     assert ai_review.filter_noise_diff(raw) == (raw, [])
+
+
+def test_prioritize_diff_keeps_core_hunks_before_docs_and_preserves_short_diff(ai_review, tmp_path):
+    diff = "\n".join(
+        [
+            "diff --git a/docs/notes.md b/docs/notes.md",
+            "+DOCS_START " + "d" * 500,
+            "diff --git a/app/main.py b/app/main.py",
+            "+CORE_SOURCE = True",
+            "diff --git a/scripts/tool.py b/scripts/tool.py",
+            "+SCRIPT_SOURCE = True",
+            "",
+        ]
+    )
+    prioritized = ai_review.prioritize_diff(diff)
+    assert prioritized.index("app/main.py") < prioritized.index("scripts/tool.py")
+    assert prioritized.index("scripts/tool.py") < prioritized.index("docs/notes.md")
+    assert ai_review.prioritize_diff('+"x" * 200\n') == '+"x" * 200\n'
+
+    path = tmp_path / "priority.diff"
+    path.write_text(diff, encoding="utf-8")
+    ai_review.MAX_DIFF_CHARS = 240
+    context = ai_review.collect_pr(0, str(path))
+    assert "CORE_SOURCE" in context
+    assert "本次 diff 已截断" in context
+
+
+def test_collect_pr_reports_omitted_full_files_without_changing_default_context(
+    ai_review, tmp_path, monkeypatch
+):
+    (tmp_path / "kept.py").write_text("KEPT_SOURCE = True\n", encoding="utf-8")
+    (tmp_path / "huge.py").write_text("x = 1\n" * 3000, encoding="utf-8")
+    (tmp_path / "over_budget.py").write_text("y = 2\n" * 20, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    ai_review.MAX_CONTEXT_CHARS = 40
+
+    default_context = ai_review.changed_file_context(
+        ["kept.py", "huge.py", "over_budget.py"], tmp_path
+    )
+    assert "KEPT_SOURCE" in default_context
+    assert "huge.py" not in default_context
+    attached, omitted = ai_review.collect_changed_file_context(
+        ["kept.py", "huge.py", "over_budget.py"], tmp_path
+    )
+    assert attached == default_context
+    assert omitted == ["huge.py", "over_budget.py"]
+
+    monkeypatch.setattr(
+        ai_review,
+        "gh_json",
+        lambda _args: {
+            "title": "context test",
+            "body": "",
+            "files": [
+                {"path": "kept.py"},
+                {"path": "huge.py"},
+                {"path": "over_budget.py"},
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        ai_review,
+        "run",
+        lambda _cmd, stdin_text=None: "diff --git a/kept.py b/kept.py\n+KEPT_SOURCE = True\n",
+    )
+    context = ai_review.collect_pr(12, None)
+    assert "## 未附全文的文件清单（因超长或超预算跳过）" in context
+    assert "huge.py" in context and "over_budget.py" in context
+    assert "只能标为非阻塞" in context
+
+
+def test_pr_system_has_m4_7_grading_and_context_boundaries(ai_review):
+    for needle in (
+        "阻塞与非阻塞分级铁律",
+        "未附全文",
+        "is_relative_to",
+        "unlocked_character_cards",
+        "TOP_SECRET_MARKER",
+        "503 HTML",
+        "503 JSON",
+        "既有测试 0 删行",
+    ):
+        assert needle in ai_review.PR_SYSTEM

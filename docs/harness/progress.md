@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：307 passed, 3 warnings）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：310 passed, 3 warnings）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
@@ -17,6 +17,16 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 036（M4-7 · AI Review 三层降噪与分级校准）
+
+- 日期：2026-12-29（基于 `m4/dev` `42bb7c0797322b14bbff394472321221a2250693`）
+- 改动：
+  - `scripts/ai_review.py`：PR_SYSTEM 增加可见证据/触发路径的阻塞铁律、非阻塞降级规则、503 HTML/JSON、`unlocked_character_cards` 合法解锁、防误报测试字面量与既有测试零删行约束。
+  - diff 在噪声过滤后按核心源码、常规代码、文档稳定排序再截断；单文件上下文上限提升至 12,000，并输出超长/超预算未附全文清单。
+  - `tests/test_ai_review.py`：纯追加优先级重排、短 diff 保真、未附全文清单和 PR_SYSTEM 分级口径回归测试。
+- 验证：`pytest -q` → **310 passed, 3 warnings**；`pytest -q tests/test_ai_review.py` → **30 passed**；`compileall -q app tests scripts` 通过。
+- 约束：`app/`、`frontend/`、`alembic/`、`requirements.txt` 无改动；既有测试删除 0 行；未调用真实 DeepSeek、未 push。
 
 ### Session 035（M4-6 Review Round 1 海报边界修复）
 

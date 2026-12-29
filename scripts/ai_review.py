@@ -101,8 +101,17 @@ diff/日志里出现 `***REDACTED***` 是脚本自动脱敏的结果，不是源
 - `frontend/src/` 禁止 `v-html`、`innerHTML`、`insertAdjacentHTML`、`alert(`、`document.write`，也禁止读取或展示角色 `secret`。
 - 旁白生成唯一走 `POST /api/stories/{id}/narrations/{seq}`；刷新或重开只读
   `state.latest_narration` 与 `state.reached_ending`，不得自动触发模型计费。
-- `/app` 静态挂载必须拦截目录穿越；缺失 dist 时返回受控 `503`，不崩溃、不泄露服务器绝对路径。
+- `/app` 静态挂载必须拦截目录穿越；缺失 dist 时 `/app` 返回受控 `503` HTML（503 HTML）、`/app/assets/*` 返回受控 `503` JSON（503 JSON），核心是应用不崩溃、不泄露服务器绝对路径或 Traceback。
+- 防剧透要按状态判断：游玩未完结时严禁把 `character.secret` 发给前端或旁白；通关后由服务端
+  `/state.unlocked_character_cards` 门控解锁角色底牌是合法设计，不要误报为剧透阻塞；测试字面量
+  `TOP_SECRET_MARKER` 不是真实密钥或剧透证据。
 - diff 被截断或上下文不完整时，只能作为非阻塞提示（non-blocking），不能写进阻塞问题。
+
+阻塞与非阻塞分级铁律：
+- 只有在可见 diff 或所附完整文件内容中 100% 证实，且能给出具体运行时触发路径，才允许进入「## 阻塞问题」；写着「不确定」、来自被截断 diff、或来自「未附全文的文件清单」的判断，严禁列为阻塞。
+- 阻塞必须是已证实的真实运行时缺陷、数据丢失/错误、可利用安全漏洞（无兜底的目录穿越、XSS、密钥泄露）或契约破坏。
+- 下游已有 `is_relative_to` 等兜底防线时，上游再加校验只能放入「## 非阻塞建议」；缺少边界单测、冗余断言、文案/命名/风格优化以及无法给出具体触发路径的推测，也只能是非阻塞建议或「## 缺失的测试」。
+- 本项目要求既有测试 0 删行；不得把删除旧断言或旧测试作为阻塞修复方案。
 """
 
 CI_SYSTEM = """你是一个值班的高级工程师。CI 在 master 或 PR 上跑挂了，你要根据失败日志给出根因和最小修复路径。
@@ -182,7 +191,7 @@ def resolve_sha(number: int | None) -> str:
 
 
 SOURCE_SUFFIXES = {".py", ".yml", ".yaml", ".toml", ".cfg", ".ini", ".ts", ".vue", ".css", ".html"}
-MAX_FILE_CHARS = 8_000
+MAX_FILE_CHARS = 12_000
 MAX_CONTEXT_CHARS = 40_000
 
 
@@ -231,8 +240,24 @@ def changed_file_context(paths: list[str], root: Path | None = None) -> str:
     才能真的指出「这个函数在文件里还有另一个调用点」这类问题。
     文件太大或不存在就跳过，不拿截断的半个文件骗它。
     """
+    context, _ = collect_changed_file_context(paths, root)
+    return context
+
+
+def collect_changed_file_context(
+    paths: list[str], root: Path | None = None
+) -> tuple[str, list[str]]:
+    """Return attached source context and files omitted for size limits.
+
+    The public ``changed_file_context`` wrapper intentionally keeps its old
+    string-only contract so callers and existing tests do not see omitted file
+    names. ``collect_pr`` uses this richer form to tell the reviewer which
+    complete files were unavailable.
+    """
+
     root = root or Path.cwd()
     chunks: list[str] = []
+    omitted: list[str] = []
     total = 0
     for raw_path in sorted(paths, key=_path_priority):
         if _path_priority(raw_path)[0] >= 99:
@@ -245,14 +270,20 @@ def changed_file_context(paths: list[str], root: Path | None = None) -> str:
         except (UnicodeDecodeError, OSError):
             continue
         if len(text) > MAX_FILE_CHARS or total + len(text) > MAX_CONTEXT_CHARS:
+            if raw_path not in omitted:
+                omitted.append(raw_path)
             continue
         total += len(text)
         # 源码不脱敏：脱敏会把 `raw = "api_key=..."` 这类字面量改成 REDACTED，
         # 模型读到的就不是真语法，会去报「引号没闭合」这种假问题。
         chunks.append(f"### {raw_path}\n```\n{text}\n```")
     if not chunks:
-        return ""
-    return "\n\n## 改动文件当前完整内容（用来核对上下文，不要要求更多文件）\n\n" + "\n\n".join(chunks)
+        return "", omitted
+    return (
+        "\n\n## 改动文件当前完整内容（用来核对上下文，不要要求更多文件）\n\n"
+        + "\n\n".join(chunks),
+        omitted,
+    )
 
 
 def filter_noise_diff(diff: str) -> tuple[str, list[str]]:
@@ -285,8 +316,40 @@ def filter_noise_diff(diff: str) -> tuple[str, list[str]]:
     return "".join(kept), filtered
 
 
+def prioritize_diff(diff: str) -> str:
+    """Stable-sort git diff file blocks so core source survives clipping first."""
+
+    headers = list(re.finditer(r"^diff --git .*$", diff, flags=re.MULTILINE))
+    if not headers:
+        return diff
+
+    prefix = diff[: headers[0].start()]
+    blocks: list[tuple[int, str, str]] = []
+    for index, header in enumerate(headers):
+        end = headers[index + 1].start() if index + 1 < len(headers) else len(diff)
+        block = diff[header.start() : end]
+        first_line = block.splitlines()[0]
+        match = re.match(r"diff --git a/(.+) b/(.+)$", first_line)
+        path = match.group(1) if match else first_line
+        blocks.append((index, path, block))
+    blocks.sort(key=lambda item: (_path_priority(item[1])[0], item[0]))
+    return prefix + "".join(block for _, _, block in blocks)
+
+
+def omitted_context_notice(paths: list[str]) -> str:
+    if not paths:
+        return ""
+    items = "\n".join(f"- `{path}`" for path in paths)
+    return (
+        "\n\n## 未附全文的文件清单（因超长或超预算跳过）\n\n"
+        f"{items}\n\n"
+        "清单内文件看不到完整调用点或默认值，一律只能标为非阻塞（non-blocking）或需人工确认，禁止据此判阻塞。"
+    )
+
+
 def collect_pr(number: int, diff_file: str | None) -> str:
     context = ""
+    omitted_paths: list[str] = []
     if diff_file:
         diff = Path(diff_file).read_text(encoding="utf-8", errors="replace")
         meta = f"(本地 diff 文件：{diff_file})"
@@ -296,8 +359,9 @@ def collect_pr(number: int, diff_file: str | None) -> str:
         paths = [f["path"] for f in meta_d["files"]]
         files = ", ".join(paths[:40])
         meta = redact(f"标题：{meta_d['title']}\nPR 描述：{meta_d['body'] or '(空)'}\n改动文件：{files}")
-        context = changed_file_context(paths)
+        context, omitted_paths = collect_changed_file_context(paths)
     filtered_diff, filtered_paths = filter_noise_diff(diff)
+    filtered_diff = prioritize_diff(filtered_diff)
     notices: list[str] = []
     if filtered_paths:
         notices.append(
@@ -311,7 +375,10 @@ def collect_pr(number: int, diff_file: str | None) -> str:
     notice = "\n\n".join(notices)
     if notice:
         notice += "\n\n"
-    return f"{notice}{meta}\n\n```diff\n{clip(redact(filtered_diff), MAX_DIFF_CHARS, 'diff')}\n```{context}"
+    return (
+        f"{notice}{meta}\n\n```diff\n{clip(redact(filtered_diff), MAX_DIFF_CHARS, 'diff')}\n```"
+        f"{context}{omitted_context_notice(omitted_paths)}"
+    )
 
 
 def _write_step_summary(body: str) -> None:
