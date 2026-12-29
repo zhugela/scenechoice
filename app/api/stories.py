@@ -103,6 +103,7 @@ def _summary(story: Story) -> StorySummary:
     "",
     response_model=StoryCreatedResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_story_create)],
     summary="Generate and persist a complete story",
     responses={
         400: {"model": ApiResponse, "description": "Story model rejected the request"},
@@ -126,7 +127,6 @@ async def create_story(
     planner: StoryPlanner = Depends(get_story_planner),
     session: Session = Depends(get_db_session),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-    _: None = Depends(rate_limit_story_create),
 ) -> StoryCreatedResponse | JSONResponse:
     # FastAPI injects a string (or None) for real requests. The isinstance guard
     # keeps direct calls from tests, which leave the dependency default in

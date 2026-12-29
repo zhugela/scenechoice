@@ -39,10 +39,9 @@ class SlidingWindowRateLimiter:
                 window.popleft()
             if not window:
                 self._windows.pop(key, None)
-                window = deque()
-                self._windows[key] = window
             if len(window) >= limit:
                 retry_after = max(1, math.ceil(window[0] + window_seconds - now))
                 return RateLimitDecision(False, retry_after)
             window.append(now)
+            self._windows[key] = window
             return RateLimitDecision(True, 0)

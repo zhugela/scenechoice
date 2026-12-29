@@ -164,6 +164,43 @@ def test_invalid_byok_is_rejected_without_echo(monkeypatch, bad_key: str) -> Non
     assert bad_key not in response.text
 
 
+@pytest.mark.parametrize("bad_key", ["\r\n", "\t", " " * 260 + "k"])
+def test_raw_control_or_leading_whitespace_overlength_byok_is_rejected(
+    monkeypatch, bad_key: str
+) -> None:
+    monkeypatch.setenv("SCENECHOICE_DEEPSEEK_API_KEY", "server-key-that-must-not-be-used")
+    monkeypatch.setenv("SCENECHOICE_RATE_LIMIT_ENABLED", "false")
+    get_settings.cache_clear()
+    with TestClient(create_app()) as client:
+        response = client.post(
+            "/api/story-plans/preview",
+            json={"inspiration": "一个足够长的故事灵感", "episode_count": 3},
+            headers={"X-DeepSeek-API-Key": bad_key},
+        )
+    assert response.status_code == 422
+    assert bad_key not in response.text
+
+
+def test_story_create_rate_limit_runs_before_missing_key(monkeypatch, session_factory) -> None:
+    monkeypatch.setenv("SCENECHOICE_RATE_LIMIT_STORY_CREATE", "1")
+    monkeypatch.setenv("SCENECHOICE_RATE_LIMIT_ENABLED", "true")
+    monkeypatch.delenv("SCENECHOICE_DEEPSEEK_API_KEY", raising=False)
+    get_settings.cache_clear()
+    app = create_app()
+
+    def override_session() -> Generator[Session, None, None]:
+        with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db_session] = override_session
+    with TestClient(app) as client:
+        payload = {"inspiration": "一个足够长的故事灵感", "episode_count": 3}
+        assert client.post("/api/stories", json=payload).status_code == 503
+        limited = client.post("/api/stories", json=payload)
+    assert limited.status_code == 429
+    assert limited.json()["code"] == 42901
+
+
 def test_non_ascii_byok_is_rejected_without_echo() -> None:
     from fastapi import HTTPException
     from app.dependencies import resolve_deepseek_api_key

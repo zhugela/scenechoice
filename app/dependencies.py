@@ -22,16 +22,18 @@ DEEPSEEK_API_KEY_HEADER = "X-DeepSeek-API-Key"
 def resolve_deepseek_api_key(header_value: str | None) -> str:
     """Resolve one request's optional key without persisting or logging it."""
     request_value = header_value if isinstance(header_value, str) else None
-    if request_value is not None and request_value.strip():
-        if (
-            len(request_value.strip()) > 256
-            or any(ord(character) < 0x20 or ord(character) >= 0x7F for character in request_value)
+    if request_value is not None:
+        if len(request_value) > 256 or any(
+            ord(character) < 0x20 or ord(character) >= 0x7F
+            for character in request_value
         ):
             raise HTTPException(
                 status_code=422,
                 detail="invalid X-DeepSeek-API-Key header",
             )
-        return request_value.strip()
+        stripped = request_value.strip()
+        if stripped:
+            return stripped
 
     settings = get_settings()
     configured = settings.deepseek_api_key
