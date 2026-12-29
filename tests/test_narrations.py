@@ -818,6 +818,33 @@ def test_unconfigured_narration_client_returns_uncached_50301() -> None:
             assert response.headers.get("Cache-Control") == "no-store"
 
 
+def test_unconfigured_narration_client_saved_turn_is_uncached_and_writes_nothing(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """The real dependency failure must keep a saved, uncached turn write-free."""
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    app = create_app()
+
+    def override_session() -> Generator[Session, None, None]:
+        with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db_session] = override_session
+    try:
+        # Deliberately do not override get_narration_client: the missing-key
+        # branch must come from the real dependency used by the route.
+        with TestClient(app) as client:
+            response = client.post(_url(public_id, sequence))
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 503
+    assert response.json()["code"] == 50301
+    assert response.headers.get("Cache-Control") == "no-store"
+    assert _narration_count(session_factory) == 0
+
+
 @pytest.mark.parametrize("method", ["PUT", "DELETE"])
 def test_narration_method_not_allowed_is_not_cached(
     api_client: TestClient,

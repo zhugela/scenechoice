@@ -116,3 +116,10 @@ def test_ui_guards_incomplete_stories_and_empty_api_responses() -> None:
     assert guard in render
     assert render.index(guard) < render.index("storyState.reached_ending")
     assert "if (!response.ok || !body || body.code !== 0)" in body
+
+
+def test_ui_links_to_the_new_vertical_app() -> None:
+    with TestClient(create_app()) as client:
+        body = client.get("/ui").text
+
+    assert '<a class="new-ui-link" href="/app/">新版竖屏界面（/app）</a>' in body
