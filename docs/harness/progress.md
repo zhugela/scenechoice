@@ -18,6 +18,14 @@
 
 ## 会话记录
 
+### Session 035（M4-6 Review Round 1 海报边界修复）
+
+- 日期：2026-12-29（基于 `m4/dev` `dd0b4333ae3e051c77455f92130bb7bde0e4c23c`）
+- 修复：海报摘要收紧为最多 4 行；指标区动态计算可用高度，最多 6 条且每条进度条严格位于 `1040` 上界内；完成文案与品牌落款固定在 `1096/1152`，避免任何重叠或画布溢出。
+- 下载加固：`toBlob` 回调收到空 Blob 时回退 `toDataURL`；临时链接挂载到文档后点击并移除，对象 URL 延迟 1 秒释放。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **307 passed, 3 warnings**；`compileall -q app tests scripts` 通过；前端安全禁用词扫描 0 命中。
+- 约束：仅修改 `frontend/src/utils/endingPoster.ts` 与本记录；禁改清单无差异，既有测试无删除，未调用真实模型、未 push。
+
 ### Session 034（M4-6 · 结局图鉴、角色底牌、台词氛围与海报导出）
 
 - 日期：2026-12-29（基于 `m4/dev` `d7fcd948e1f5417445d108a71e899ab44fdd61c1`）

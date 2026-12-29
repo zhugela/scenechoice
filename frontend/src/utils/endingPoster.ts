@@ -90,13 +90,24 @@ function drawPoster(input: EndingPosterInput): HTMLCanvasElement | null {
 
   context.fillStyle = "#d4dde0";
   context.font = "26px sans-serif";
-  cursorY = drawWrappedText(context, input.endingSummary, 58, cursorY + 30, 634, 40, 6);
+  cursorY = drawWrappedText(context, input.endingSummary, 58, cursorY + 30, 634, 36, 4);
 
   context.fillStyle = "#f7f4ec";
   context.font = "600 28px sans-serif";
   context.fillText("最终指标", 58, Math.max(cursorY + 64, 710));
-  let metricY = Math.max(cursorY + 112, 770);
-  for (const metric of input.metrics.slice(0, 6)) {
+  const metricStart = Math.max(cursorY + 112, 770);
+  const metricBottom = 1040;
+  const metrics = input.metrics.slice(0, 6);
+  const minimumMetricPitch = 42;
+  const visibleMetricCount = Math.min(
+    metrics.length,
+    Math.max(0, Math.floor((metricBottom - metricStart) / minimumMetricPitch)),
+  );
+  const metricPitch = visibleMetricCount
+    ? Math.min(64, (metricBottom - metricStart) / visibleMetricCount)
+    : 0;
+  metrics.slice(0, visibleMetricCount).forEach((metric, index) => {
+    const metricY = metricStart + index * metricPitch;
     const value = Math.max(0, Math.min(100, metric.value));
     context.fillStyle = "#d4dde0";
     context.font = "24px sans-serif";
@@ -106,34 +117,42 @@ function drawPoster(input: EndingPosterInput): HTMLCanvasElement | null {
     context.fillRect(58, metricY + 14, 634, 12);
     context.fillStyle = "#f5d58a";
     context.fillRect(58, metricY + 14, 634 * (value / 100), 12);
-    metricY += 64;
-  }
+  });
 
   context.fillStyle = "#f5d58a";
   context.font = "600 28px sans-serif";
-  context.fillText(`共完成 ${input.completedEpisodes} 集 · 已达成结局`, 58, 1080);
+  context.fillText(`共完成 ${input.completedEpisodes} 集 · 已达成结局`, 58, 1096);
   context.fillStyle = "#b8c4c7";
   context.font = "22px sans-serif";
-  context.fillText("幕择 SceneChoice", 58, 1148);
+  context.fillText("幕择 SceneChoice", 58, 1152);
   return canvas;
 }
 
 function downloadCanvas(canvas: HTMLCanvasElement): Promise<void> {
   return new Promise((resolve, reject) => {
-    const download = (blob: Blob): void => {
-      const url = URL.createObjectURL(blob);
+    const downloadHref = (href: string, objectUrl = false): void => {
       const link = document.createElement("a");
-      link.href = url;
+      link.href = href;
       link.download = "scenechoice-ending.png";
+      document.body?.appendChild(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      if (objectUrl) {
+        window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      }
       resolve();
+    };
+    const downloadBlob = (blob: Blob): void => {
+      downloadHref(URL.createObjectURL(blob), true);
+    };
+    const downloadDataUrl = (): void => {
+      downloadHref(canvas.toDataURL("image/png"));
     };
     if (canvas.toBlob) {
       canvas.toBlob((blob) => {
         try {
-          if (blob) download(blob);
-          else reject(new Error("canvas export failed"));
+          if (blob) downloadBlob(blob);
+          else downloadDataUrl();
         } catch (error) {
           reject(error);
         }
@@ -141,12 +160,7 @@ function downloadCanvas(canvas: HTMLCanvasElement): Promise<void> {
       return;
     }
     try {
-      const dataUrl = canvas.toDataURL("image/png");
-      const link = document.createElement("a");
-      link.href = dataUrl;
-      link.download = "scenechoice-ending.png";
-      link.click();
-      resolve();
+      downloadDataUrl();
     } catch (error) {
       reject(error);
     }
