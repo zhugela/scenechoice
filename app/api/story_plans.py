@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.clients.deepseek import DeepSeekClientError
-from app.dependencies import get_story_planner
+from app.dependencies import get_story_planner, rate_limit_story_create
 from app.errors import AppError, STORY_PLAN_INVALID
 from app.schemas.response import ApiResponse
 from app.schemas.story_blueprint import (
@@ -110,6 +110,7 @@ def check_story_plan(request: CheckStoryPlanRequest) -> CheckStoryPlanResponse:
 )
 async def preview_story_plan(
     request: CreateStoryPlanRequest,
+    _: None = Depends(rate_limit_story_create),
     planner: StoryPlanner = Depends(get_story_planner),
 ) -> StoryPlanPreviewResponse:
     try:

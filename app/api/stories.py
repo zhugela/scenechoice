@@ -5,7 +5,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.clients.deepseek import DeepSeekClientError
-from app.dependencies import get_db_session, get_story_planner
+from app.dependencies import (
+    get_db_session,
+    get_story_planner,
+    rate_limit_preset_start,
+    rate_limit_story_create,
+)
 from app.errors import (
     AppError,
     IDEMPOTENCY_IN_PROGRESS,
@@ -121,6 +126,7 @@ async def create_story(
     planner: StoryPlanner = Depends(get_story_planner),
     session: Session = Depends(get_db_session),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    _: None = Depends(rate_limit_story_create),
 ) -> StoryCreatedResponse | JSONResponse:
     # FastAPI injects a string (or None) for real requests. The isinstance guard
     # keeps direct calls from tests, which leave the dependency default in
@@ -284,6 +290,7 @@ def get_story_presets() -> StoryPresetListResponse:
 )
 def start_story_preset(
     preset_id: str,
+    _: None = Depends(rate_limit_preset_start),
     session: Session = Depends(get_db_session),
 ) -> StoryCreatedResponse:
     try:

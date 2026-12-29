@@ -7,9 +7,11 @@ from app.errors import AppError
 from app.schemas.response import ApiResponse
 
 
-def error_response(*, status_code: int, code: int, message: str) -> JSONResponse:
+def error_response(
+    *, status_code: int, code: int, message: str, headers: dict[str, str] | None = None
+) -> JSONResponse:
     payload = ApiResponse.error(message=message, code=code)
-    return JSONResponse(status_code=status_code, content=payload.model_dump())
+    return JSONResponse(status_code=status_code, content=payload.model_dump(), headers=headers)
 
 
 async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
@@ -17,6 +19,7 @@ async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
         status_code=exc.status_code,
         code=exc.code,
         message=exc.message,
+        headers=exc.headers,
     )
 
 

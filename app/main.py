@@ -21,6 +21,7 @@ from app.exception_handlers import (
 )
 from app.middleware import add_request_context
 from app.schemas.response import ApiResponse
+from app.services.rate_limit import SlidingWindowRateLimiter
 
 
 DEFAULT_FRONTEND_DIST_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
@@ -95,6 +96,7 @@ def _guess_asset_media_type(file_path: Path) -> str | None:
 def create_app(frontend_dist_dir: Path | None = None) -> FastAPI:
     settings = get_settings()
     application = FastAPI(title=settings.app_name, debug=settings.debug)
+    application.state.rate_limiter = SlidingWindowRateLimiter()
 
     application.middleware("http")(add_request_context)
     origins = settings.cors_origin_list()
@@ -104,7 +106,12 @@ def create_app(frontend_dist_dir: Path | None = None) -> FastAPI:
             allow_origins=origins,
             allow_credentials=False,
             allow_methods=["GET", "POST", "OPTIONS"],
-            allow_headers=["Content-Type", "Idempotency-Key", "X-Request-Id"],
+            allow_headers=[
+                "Content-Type",
+                "Idempotency-Key",
+                "X-Request-Id",
+                "X-DeepSeek-API-Key",
+            ],
             expose_headers=["X-Request-Id"],
         )
     application.add_exception_handler(AppError, handle_app_error)
