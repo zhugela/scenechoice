@@ -221,7 +221,10 @@ def _is_noise_path(raw_path: str) -> bool:
 
 
 def _path_priority(raw_path: str) -> tuple[int, str]:
-    normalized = raw_path.replace("\\", "/")
+    normalized = raw_path.replace("\\", "/").strip()
+    if normalized.startswith(("a/", "b/")):
+        normalized = normalized[2:]
+    normalized = normalized.lstrip("./")
     if _is_noise_path(normalized):
         return (99, normalized)
     if normalized.startswith(("app/", "frontend/src/", "frontend/vite.config.", "scripts/", ".github/workflows/", "Dockerfile")):

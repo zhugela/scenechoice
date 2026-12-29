@@ -18,6 +18,13 @@
 
 ## 会话记录
 
+### Session 037（M4-7 Review Round 1 测试隔离修复）
+
+- 日期：2026-12-29（基于 `m4/dev` `1fb85736c619aa618b3fe85252532638f5bd865b`）
+- 修复：新增 AI Review 回归测试改用 `monkeypatch.setattr` 隔离 `MAX_DIFF_CHARS` 与 `MAX_CONTEXT_CHARS`，避免 module-scoped fixture 常量污染后续测试；`_path_priority` 与噪声判定统一剥离 `a/`、`b/` 前缀。
+- 验证：`pytest -q tests/test_ai_review.py` → **30 passed**；`pytest -q` → **310 passed, 3 warnings**；`compileall -q app tests scripts` 通过。
+- 约束：仅改 `scripts/ai_review.py`、`tests/test_ai_review.py`、本记录；app/frontend/alembic/requirements.txt 无差异，既有测试删除 0 行，未调用真实模型、未 push。
+
 ### Session 036（M4-7 · AI Review 三层降噪与分级校准）
 
 - 日期：2026-12-29（基于 `m4/dev` `42bb7c0797322b14bbff394472321221a2250693`）

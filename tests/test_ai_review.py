@@ -476,7 +476,9 @@ def test_filter_noise_diff_leaves_non_git_short_diff_unchanged(ai_review):
     assert ai_review.filter_noise_diff(raw) == (raw, [])
 
 
-def test_prioritize_diff_keeps_core_hunks_before_docs_and_preserves_short_diff(ai_review, tmp_path):
+def test_prioritize_diff_keeps_core_hunks_before_docs_and_preserves_short_diff(
+    ai_review, tmp_path, monkeypatch
+):
     diff = "\n".join(
         [
             "diff --git a/docs/notes.md b/docs/notes.md",
@@ -492,10 +494,12 @@ def test_prioritize_diff_keeps_core_hunks_before_docs_and_preserves_short_diff(a
     assert prioritized.index("app/main.py") < prioritized.index("scripts/tool.py")
     assert prioritized.index("scripts/tool.py") < prioritized.index("docs/notes.md")
     assert ai_review.prioritize_diff('+"x" * 200\n') == '+"x" * 200\n'
+    assert ai_review._path_priority("a/frontend/src/App.vue")[0] == 0
+    assert ai_review._path_priority("b/docs/notes.md")[0] == 2
 
     path = tmp_path / "priority.diff"
     path.write_text(diff, encoding="utf-8")
-    ai_review.MAX_DIFF_CHARS = 240
+    monkeypatch.setattr(ai_review, "MAX_DIFF_CHARS", 240)
     context = ai_review.collect_pr(0, str(path))
     assert "CORE_SOURCE" in context
     assert "本次 diff 已截断" in context
@@ -508,7 +512,7 @@ def test_collect_pr_reports_omitted_full_files_without_changing_default_context(
     (tmp_path / "huge.py").write_text("x = 1\n" * 3000, encoding="utf-8")
     (tmp_path / "over_budget.py").write_text("y = 2\n" * 20, encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    ai_review.MAX_CONTEXT_CHARS = 40
+    monkeypatch.setattr(ai_review, "MAX_CONTEXT_CHARS", 40)
 
     default_context = ai_review.changed_file_context(
         ["kept.py", "huge.py", "over_budget.py"], tmp_path
