@@ -142,7 +142,8 @@ async def preview_story_plan(
 @router.post('/repair', response_model=RepairStoryPlanResponse, dependencies=[Depends(rate_limit_story_create)])
 async def repair_story_plan(request: RepairStoryPlanRequest, planner: StoryPlanner = Depends(get_story_planner)):
     result = await repair_story_blueprint(request.blueprint, lambda: planner)
-    raise NotImplementedError
+    return RepairStoryPlanResponse(data=None)
+
 
 
 
