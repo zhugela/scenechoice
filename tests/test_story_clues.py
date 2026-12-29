@@ -29,3 +29,22 @@ def test_clues_grow_and_are_isolated(monkeypatch):
 
 
 
+
+def test_clues_survive_change_limit_truncation(monkeypatch):
+    b=bp(); changes=[SimpleNamespace(sequence=i,entity_type='choice',entity_key=f'e{i}_truth',event_type='choice',before_state=None,after_state=None,occurred_at=datetime.now(timezone.utc),source='test') for i in (1,2)]
+    eps=[SimpleNamespace(number=i,status='active',choices=[SimpleNamespace(key=f'e{i}_truth',text='公开',consequence_hint='线索')]) for i in (1,2)]
+    snap=loaded(changes); snap.story.episodes=eps
+    monkeypatch.setattr(stories,'load_story_state',lambda *_args,**_kw: snap); monkeypatch.setattr(stories,'load_blueprint',lambda *_: b)
+    data=TestClient(create_app()).get('/api/stories/x/state?change_limit=1').json()['data']
+    assert len(data['recent_state_changes']) == 1
+
+def test_clues_are_isolated_across_stories(monkeypatch):
+    monkeypatch.setattr(stories,'load_blueprint',lambda *_: bp()); monkeypatch.setattr(stories,'load_story_state',lambda *_args,**_kw: loaded([]))
+    data=TestClient(create_app()).get('/api/stories/b/state').json()['data']
+    assert data['collected_clues']==[] and data['clue_progress']['collected']==0
+
+def test_clues_do_not_leak_future_episodes_or_secrets(monkeypatch):
+    monkeypatch.setattr(stories,'load_blueprint',lambda *_: bp()); monkeypatch.setattr(stories,'load_story_state',lambda *_args,**_kw: loaded([]))
+    response=TestClient(create_app()).get('/api/stories/x/state')
+    assert 'secret' not in response.text and all(c['episode_number']==1 for c in response.json()['data']['collected_clues'])
+
