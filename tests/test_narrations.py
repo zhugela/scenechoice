@@ -858,7 +858,10 @@ def test_middleware_applies_route_headers_when_partial_match_omits_scope_route()
     }
 
     async def partial_405(_request: Request) -> Response:
-        return Response(status_code=405)
+        return Response(
+            status_code=405,
+            headers={"Cache-Control": "public, max-age=60"},
+        )
 
     included_resp = asyncio.run(add_request_context(Request(scope), partial_405))
     assert included_resp.status_code == 405

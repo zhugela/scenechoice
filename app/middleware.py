@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 def _apply_headers(response: Response, route: object) -> None:
     for header_name, header_value in getattr(route, "response_headers", {}).items():
-        response.headers.setdefault(header_name, header_value)
+        response.headers[header_name] = header_value
 
 
 def _apply_route_response_headers(request: Request, response: Response) -> None:
