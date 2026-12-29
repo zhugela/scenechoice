@@ -1,5 +1,6 @@
 import mimetypes
 from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -59,14 +60,13 @@ _APP_UNAVAILABLE_HTML = """<!doctype html>
 
 
 def _is_safe_asset_path(asset_path: str) -> tuple[str, ...] | None:
-    if not asset_path or "\x00" in asset_path or "\\" in asset_path:
-        return None
-    parts = PurePosixPath(asset_path).parts
-    if not parts:
-        return None
-    for part in parts:
-        if part in ("", ".", "..", "/") or ":" in part:
+    for candidate in (asset_path, unquote(asset_path)):
+        if not candidate or "\x00" in candidate or "\\" in candidate:
             return None
+        for part in PurePosixPath(candidate).parts:
+            if part in ("", ".", "..", "/") or ":" in part:
+                return None
+    parts = PurePosixPath(asset_path).parts
     return parts
 
 

@@ -32,6 +32,7 @@ async function submit() {
 
 onMounted(async () => {
   const focus = store.homeFocus;
+  store.homeFocus = null;
   if (!focus) return;
   await nextTick();
   requestAnimationFrame(() => {
@@ -41,7 +42,6 @@ onMounted(async () => {
     } else {
       listPanel.value?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    store.homeFocus = null;
   });
 });
 </script>

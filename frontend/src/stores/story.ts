@@ -115,6 +115,7 @@ export const useStoryStore = defineStore("story", {
       return episodes.length > 0 && episodes.every((episode) => episode.status === "completed");
     },
     needsNarration(state): boolean {
+      if (state.narrating || state.playing) return false;
       const storyState = state.storyState;
       if (!storyState || storyState.status === "ready" || storyState.last_sequence <= 0) return false;
       if (!state.narration) return true;

@@ -49,7 +49,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(
       response.status,
       body?.code ?? response.status,
-      body?.message ?? response.statusText ?? "请求失败",
+      body?.message || response.statusText || "请求失败",
     );
   }
   return body.data;

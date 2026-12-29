@@ -166,3 +166,31 @@ def test_favicon_is_available_and_root_redirect_is_preserved(tmp_path: Path) -> 
         assert "<svg" in favicon.text
     assert root.status_code in (302, 307)
     assert root.headers["location"] == "/ui"
+
+
+def test_asset_double_encoded_traversal_is_blocked_with_404(tmp_path: Path) -> None:
+    dist_dir = _make_fake_dist(tmp_path)
+    (tmp_path / "outside.txt").write_text("TOP_SECRET_MARKER", encoding="utf-8")
+
+    with TestClient(create_app(frontend_dist_dir=dist_dir)) as client:
+        app_probe = client.get("/app/assets/%252e%252e/%252e%252e/app/main.py")
+        outside_probe = client.get("/app/assets/%252e%252e/%252e%252e/outside.txt")
+
+    for response in (app_probe, outside_probe):
+        assert response.status_code == 404
+        assert "create_app" not in response.text
+        assert "TOP_SECRET_MARKER" not in response.text
+
+
+def test_missing_dist_asset_503_contract_is_controlled_json(tmp_path: Path) -> None:
+    missing_dist = tmp_path / "missing-dist"
+
+    with TestClient(create_app(frontend_dist_dir=missing_dist)) as client:
+        response = client.get("/app/assets/app.js")
+
+    assert response.status_code == 503
+    payload = response.json()
+    assert payload["code"] == 503
+    assert payload["message"]
+    assert str(missing_dist) not in response.text
+    assert "Traceback" not in response.text

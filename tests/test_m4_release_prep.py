@@ -178,3 +178,41 @@ def test_frontend_ending_and_manual_narration_contracts() -> None:
     assert "步事件" not in ending
     assert "completedEpisodes" in ending
     assert "共完成 {{ completedEpisodes }} 集" in ending
+
+
+def test_run_local_check_only_works_from_outside_repository(tmp_path: Path) -> None:
+    import shutil
+
+    shell = shutil.which("powershell") or shutil.which("pwsh")
+    if not shell:
+        import pytest
+
+        pytest.skip("PowerShell is not installed in this environment")
+
+    script = (ROOT / "scripts/run_local.ps1").read_text(encoding="utf-8")
+    assert "Restore-ProbeEnvironment" in script
+    assert "SCENECHOICE_DATABASE_URL" in script
+
+    result = subprocess.run(
+        [
+            shell,
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(ROOT / "scripts/run_local.ps1"),
+            "-CheckOnly",
+            "-Port",
+            "8020",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "http://127.0.0.1:8020/app/" in output
+    assert "http://127.0.0.1:8020/ui" in output
+    assert "CHECK_ONLY_PASS" in output

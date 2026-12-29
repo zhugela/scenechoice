@@ -85,7 +85,22 @@ function Resolve-PyvenvFallback {
     return $null
 }
 
+function Restore-ProbeEnvironment {
+    if ($PreviousDatabaseUrl) {
+        $env:SCENECHOICE_DATABASE_URL = $PreviousDatabaseUrl
+    } else {
+        Remove-Item Env:SCENECHOICE_DATABASE_URL -ErrorAction SilentlyContinue
+    }
+    Remove-Item -LiteralPath $ProbeDatabase -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath ($ProbeDatabase + "-wal") -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath ($ProbeDatabase + "-shm") -Force -ErrorAction SilentlyContinue
+}
+
+$RootLocationPushed = $false
 try {
+    Push-Location $Root
+    $RootLocationPushed = $true
+
     $SelectedPython = Test-PythonCandidate $VenvPython
     $PythonMode = "venv"
 
@@ -111,13 +126,15 @@ try {
         $PythonMode = "PATH python"
     }
 
+    Restore-ProbeEnvironment
+
     if (!$SelectedPython) {
         throw "No usable Python interpreter found. The venv probe and pyvenv.cfg/PATH fallbacks failed."
     }
 
     Write-Host ("Python: {0} ({1})" -f $SelectedPython, $PythonMode)
-    Write-Host ("新版前端: http://{0}:{1}/app/" -f $BindHost, $Port)
-    Write-Host ("旧版入口: http://{0}:{1}/ui" -f $BindHost, $Port)
+    Write-Host ("New UI: http://{0}:{1}/app/" -f $BindHost, $Port)
+    Write-Host ("Legacy UI: http://{0}:{1}/ui" -f $BindHost, $Port)
 
     if ($BuildFrontend) {
         Push-Location (Join-Path $Root "frontend")
@@ -136,32 +153,23 @@ try {
         exit 0
     }
 
-    Push-Location $Root
-    try {
-        & $SelectedPython -m alembic upgrade head
-        if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-        }
-        & $SelectedPython -m uvicorn app.main:app --host $BindHost --port $Port
+    & $SelectedPython -m alembic upgrade head
+    if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
-    } finally {
-        Pop-Location
     }
+    & $SelectedPython -m uvicorn app.main:app --host $BindHost --port $Port
+    exit $LASTEXITCODE
 } catch {
     Write-Error $_.Exception.Message
     exit 1
 } finally {
-    if ($PreviousDatabaseUrl) {
-        $env:SCENECHOICE_DATABASE_URL = $PreviousDatabaseUrl
-    } else {
-        Remove-Item Env:SCENECHOICE_DATABASE_URL -ErrorAction SilentlyContinue
-    }
+    Restore-ProbeEnvironment
     if ($OriginalPythonPath) {
         $env:PYTHONPATH = $OriginalPythonPath
     } else {
         Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
     }
-    Remove-Item -LiteralPath $ProbeDatabase -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath ($ProbeDatabase + "-wal") -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath ($ProbeDatabase + "-shm") -Force -ErrorAction SilentlyContinue
+    if ($RootLocationPushed) {
+        Pop-Location
+    }
 }

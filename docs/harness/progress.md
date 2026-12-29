@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：302 passed, 3 warnings）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：305 passed, 3 warnings）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
@@ -17,6 +17,14 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 033（M4-5 Review Round 1 修复 + DeepSeek AI Review 收口）
+
+- 日期：2026-12-29（基于 `m4/dev` `87ef0422b6cc513def46dbdc44e9bb78c6702c9c`）
+- 修复：`run_local.ps1` 在仓库根目录执行探针，探针后立即恢复 `SCENECHOICE_DATABASE_URL` 并清理临时库；`needsNarration` 在推进/生成期间隐藏入口；`CreateView` 立即消费一次性 `homeFocus`；提示改为 ASCII 以兼容 Windows PowerShell 5.1。
+- AI Review 收口：`_is_safe_asset_path` 增加二次 URL 解码穿越校验；新增双重编码穿越与缺失 dist 受控 JSON 回归；前端 API 对空 `statusText` 使用 `||` 回落。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **305 passed, 3 warnings**；发布专项 → **28 passed**；`compileall -q app tests scripts` 通过；仓库根与外部临时目录运行 `run_local.ps1 -CheckOnly` 均返回 `CHECK_ONLY_PASS`。
+- 约束：既有测试删除 0 行；禁改文件无差异；未调用真实模型、未 push；M4 状态继续按 R14 保持 blocked。
 
 ### Session 032（M4-5 · 实跑体验痛点与本地启动修复）
 
