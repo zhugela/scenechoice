@@ -10,6 +10,7 @@ import type {
   StoryState,
   StorySummary,
 } from "@/types";
+import { syncStoryUrl } from "@/utils/shareLink";
 
 export type GenerationStage = {
   key: string;
@@ -51,13 +52,6 @@ function errorText(error: unknown): string {
 
 function requiresUserApiKey(error: unknown): boolean {
   return error instanceof ApiError && error.code === 50301;
-}
-
-function syncStoryHash(publicId: string | null): void {
-  if (typeof window === "undefined") return;
-  const base = `${window.location.pathname}${window.location.search}`;
-  const target = publicId ? `${base}${STORY_HASH_PREFIX}${encodeURIComponent(publicId)}` : base;
-  window.history.replaceState(null, "", target);
 }
 
 export function readStoryIdFromHash(): string | null {
@@ -254,7 +248,7 @@ export const useStoryStore = defineStore("story", {
         this.narration = state.latest_narration;
         this.playing = false;
         this.narrating = false;
-        syncStoryHash(publicId);
+        syncStoryUrl(publicId);
       } catch (error) {
         if (requestSeq !== viewSeq) return;
         this.lastFailedAction = { kind: "open", publicId };
@@ -440,7 +434,7 @@ export const useStoryStore = defineStore("story", {
       this.narration = null;
       this.error = null;
       this.lastFailedAction = null;
-      syncStoryHash(null);
+      syncStoryUrl(null);
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0 });
       }

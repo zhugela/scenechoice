@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from "vue";
 
 import BlueprintCheckerDialog from "@/components/BlueprintCheckerDialog.vue";
 import { useStoryStore } from "@/stores/story";
+import { buildPresetShareUrl, copyShareUrl } from "@/utils/shareLink";
 
 const store = useStoryStore();
 const inspiration = ref("");
@@ -11,6 +12,7 @@ const listPanel = ref<HTMLElement | null>(null);
 const inspirationInput = ref<HTMLTextAreaElement | null>(null);
 const busy = computed(() => store.creating || store.opening || store.startingPresetId !== null);
 const checkerOpen = ref(false);
+const presetShareStatus = ref<Record<string, string>>({});
 const presetFallbacks: Record<string, { mood: string; accent: string }> = {
   midnight_echo: { mood: "暗夜回声", accent: "#75e6c1" },
   promotion_eve: { mood: "悬疑压迫", accent: "#f5c98a" },
@@ -24,6 +26,9 @@ function presetStyle(preset: { id: string; accent_color?: string }): Record<stri
     ? preset.accent_color!
     : presetFallbacks[preset.id]?.accent ?? "#75e6c1";
   return { "--preset-accent": accent, "--preset-glow": `${accent}44` };
+}
+async function copyPresetShare(presetId: string): Promise<void> {
+  presetShareStatus.value = { ...presetShareStatus.value, [presetId]: await copyShareUrl(buildPresetShareUrl(presetId)) };
 }
 const STORY_STATUS_LABELS: Record<string, string> = { ready: "待开局", in_progress: "进行中", completed: "已完结", abandoned: "已放弃" };
 function storyStatusText(status: string): string { return STORY_STATUS_LABELS[status] ?? status; }
@@ -84,14 +89,16 @@ onMounted(async () => {
         <span>3 秒入戏</span>
       </div>
       <div class="preset-grid">
-        <button
+        <article
           v-for="preset in store.presets"
           :key="preset.id"
           class="preset-card"
           :style="presetStyle(preset)"
-          type="button"
-          :disabled="busy"
-          @click="store.startPreset(preset.id)"
+          role="button"
+          tabindex="0"
+          :aria-disabled="busy"
+          @click="!busy && store.startPreset(preset.id)"
+          @keydown.enter.prevent="!busy && store.startPreset(preset.id)"
         >
           <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
           <span class="preset-mood">{{ presetMood(preset) }}</span>
@@ -99,7 +106,9 @@ onMounted(async () => {
           <p>{{ preset.tagline }}</p>
           <p>{{ preset.logline }}</p>
           <span class="preset-play">{{ store.startingPresetId === preset.id ? "正在入戏…" : "直接开演 →" }}</span>
-        </button>
+          <button class="ghost preset-share-button" type="button" :disabled="busy" @click.stop="copyPresetShare(preset.id)">复制分享链接</button>
+          <span v-if="presetShareStatus[preset.id]" class="muted preset-share-status" role="status">{{ presetShareStatus[preset.id] }}</span>
+        </article>
       </div>
     </section>
 

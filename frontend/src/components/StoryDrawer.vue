@@ -6,6 +6,7 @@ import BranchRoadmapSvg from "@/components/BranchRoadmapSvg.vue";
 import CharacterAvatar from "@/components/CharacterAvatar.vue";
 import type { CheckStoryPlanData, CollectedClue, ReachedEnding, StoryBlueprint, StoryState } from "@/types";
 import { buildChronicle } from "@/utils/chronicle";
+import { buildStoryShareUrl, copyShareUrl } from "@/utils/shareLink";
 
 const props = defineProps<{
   open: boolean;
@@ -18,6 +19,7 @@ const checkerResult = ref<CheckStoryPlanData | null>(null);
 const checkerLoading = ref(false);
 const checkerError = ref("");
 const exportStatus = ref("");
+const shareStatus = ref("");
 
 const chronicle = computed(() => buildChronicle(props.storyState.recent_state_changes, props.blueprint));
 const currentEpisode = computed(() => {
@@ -78,6 +80,9 @@ async function exportStory(): Promise<void> {
     }
     exportStatus.value = "导出暂时失败，请稍后重试。";
   }
+}
+async function copyStoryShare(): Promise<void> {
+  shareStatus.value = await copyShareUrl(buildStoryShareUrl(props.storyState.public_id));
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -180,8 +185,10 @@ onBeforeUnmount(() => {
       </section>
 
       <section class="drawer-section drawer-export">
+        <button class="ghost" type="button" @click="copyStoryShare">复制分享链接</button>
         <button class="ghost" type="button" @click="exportStory">导出剧本 JSON</button>
         <span v-if="exportStatus" class="muted" role="status">{{ exportStatus }}</span>
+        <span v-if="shareStatus" class="muted" role="status">{{ shareStatus }}</span>
       </section>
 
       <section class="drawer-section">

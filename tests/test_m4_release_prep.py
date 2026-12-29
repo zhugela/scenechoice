@@ -464,3 +464,28 @@ def test_clue_bag_and_ai_repair_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_share_link_and_launch_route_contracts() -> None:
+    src = ROOT / "frontend/src"
+    share = (src / "utils/shareLink.ts").read_text(encoding="utf-8")
+    app = (src / "App.vue").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    assert "buildStoryShareUrl" in share and "buildPresetShareUrl" in share and "readLaunchTarget" in share
+    assert "history.replaceState" in share and "?story=" in share and "?preset=" in share
+    assert "copyShareUrl" in share and "clipboard" in share and "alert(" not in share
+    assert "readLaunchTarget" in app and "syncStoryUrl(null)" in app
+    assert "syncStoryUrl(publicId)" in store and "syncStoryUrl(null)" in store
+    assert "复制分享链接" in ending and "buildStoryShareUrl" in ending
+    assert "复制分享链接" in drawer and "buildStoryShareUrl" in drawer
+    assert "复制分享链接" in create and "buildPresetShareUrl" in create and "click.stop" in create
+    assert "<article" in create and "class=\"preset-card\"" in create
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

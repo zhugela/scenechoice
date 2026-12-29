@@ -44,3 +44,10 @@
 - SVG 路线图的不可达结局与死路节点可点击定位 JSON 片段，并展示中文修复提示。
 - 新增 `blueprintRepair`，仅修复请求携带用户 Key，404 时温和降级提示，成功后自动回填 JSON、重跑体检并展示前后统计。
 - 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（497 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
+
+## 前端打磨：分享链接与 URL 直达（2026-12-29）
+
+- 新增分享 URL 工具，支持 `?story=` 和 `?preset=` 生成、读取、清理与剪贴板温和降级。
+- 应用启动可直达存档或预置剧，成功进入游玩页同步 `?story=`，返回列表或无效参数会清理 URL。
+- 结局卡、剧本抽屉和预置剧海报卡新增复制分享链接反馈，预置卡改为非按钮容器避免嵌套按钮。
+- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（498 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。

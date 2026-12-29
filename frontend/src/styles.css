@@ -219,3 +219,8 @@ textarea { min-height: 130px; resize: vertical; margin-bottom: 12px; }
 .roadmap-clickable { cursor: pointer; }
 .roadmap-clickable:focus { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .clue-toast { animation: none; } }
+.preset-card { cursor: pointer; }
+.preset-share-button { position: relative; z-index: 1; min-height: 36px; margin-top: 3px; padding: 5px 9px; font-size: 12px; }
+.preset-share-status { position: relative; z-index: 1; font-size: 11px; }
+.share-button { grid-column: 1 / -1; }
+.share-status { margin: 8px 0 0; text-align: center; }
