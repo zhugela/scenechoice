@@ -48,6 +48,7 @@ from app.schemas.stories import (
     StoryPresetListResponse,
     StoryPresetSummary,
     UnlockedCharacterCard,
+    StoryExportData, StoryExportResponse,
 )
 from app.schemas.story_check import (
     CheckStoryPlanData,
@@ -325,6 +326,7 @@ def get_story_presets() -> StoryPresetListResponse:
                     logline=preset.blueprint.logline,
                     episode_count=preset.blueprint.episode_count,
                     tagline=preset.tagline,
+                    mood=preset.mood, accent_color=preset.accent_color,
                 )
                 for preset in list_story_presets()
             ]
@@ -354,6 +356,32 @@ def start_story_preset(
         ) from exc
     story = save_blueprint(session, preset.blueprint)
     return StoryCreatedResponse(data=StoryCreatedData(**_summary(story).model_dump()))
+
+
+@router.get(
+    "/{public_id}/export",
+    response_model=StoryExportResponse,
+    responses={404: {"model": ApiResponse}, 409: {"model": ApiResponse}, 500: {"model": ApiResponse}},
+)
+def export_story(public_id: str, session: Session = Depends(get_db_session)) -> StoryExportResponse:
+    try:
+        blueprint = load_blueprint(session, public_id)
+    except BlueprintVersionError as exc:
+        raise AppError(f"this story archive uses blueprint version {exc.stored}; this server supports version {exc.supported}", code=STORY_VERSION_UNSUPPORTED, status_code=409) from exc
+    except BlueprintCorruptedError as exc:
+        raise AppError("this story archive is corrupted and cannot be opened", code=STORY_ARCHIVE_CORRUPTED, status_code=500) from exc
+    if blueprint is None:
+        raise AppError("story not found", code=STORY_NOT_FOUND, status_code=404)
+    loaded = load_story_state(session, public_id, change_limit=1)
+    payload = blueprint.model_dump(mode="json")
+    for character in payload.get("characters", []): character.pop("secret", None)
+    status_value = loaded.story.status if loaded else "active"
+    ending = None
+    cards = None
+    if loaded and status_value == "completed" and loaded.reached_ending:
+        ending = ReachedEnding(ending_key=loaded.reached_ending.key, title=loaded.reached_ending.title, summary=loaded.reached_ending.summary, category=loaded.reached_ending.category)
+        cards = [UnlockedCharacterCard(id=c.key, name=c.name, role=c.role, goal=c.goal, hidden_truth=c.secret) for c in (loaded.unlocked_characters or [])]
+    return StoryExportResponse(data=StoryExportData(public_id=public_id, status=status_value, blueprint=payload, ending=ending, unlocked_character_cards=cards))
 
 
 @router.get(
