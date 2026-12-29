@@ -496,6 +496,8 @@ def test_prioritize_diff_keeps_core_hunks_before_docs_and_preserves_short_diff(
     assert ai_review.prioritize_diff('+"x" * 200\n') == '+"x" * 200\n'
     assert ai_review._path_priority("a/frontend/src/App.vue")[0] == 0
     assert ai_review._path_priority("b/docs/notes.md")[0] == 2
+    assert ai_review._path_priority(".github/workflows/ci.yml")[0] == 0
+    assert ai_review._path_priority("a/.github/workflows/ci.yml")[0] == 0
 
     path = tmp_path / "priority.diff"
     path.write_text(diff, encoding="utf-8")

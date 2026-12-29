@@ -18,6 +18,13 @@
 
 ## 会话记录
 
+### Session 038（M4-7 Review Round 2 `.github` 路径优先级修复）
+
+- 日期：2026-12-29（基于 `m4/dev` `f64830798d780521b11d47e896c5fb4564fcc26e`）
+- 修复：`_path_priority` 使用精准的 `./` 与 `/` 前缀剥离，保留隐藏目录 `.github/`；新增普通与 `a/.github/` 路径优先级 0 回归断言。
+- 验证：`pytest -q` → **310 passed, 3 warnings**；`compileall -q app tests scripts` 通过。
+- 约束：仅改 AI Review 脚本、其测试与本记录；相对 `42bb7c0` 禁改目录 0 diff，既有测试删除 0 行，未调用真实模型、未 push。
+
 ### Session 037（M4-7 Review Round 1 测试隔离修复）
 
 - 日期：2026-12-29（基于 `m4/dev` `1fb85736c619aa618b3fe85252532638f5bd865b`）
