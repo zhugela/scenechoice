@@ -1,6 +1,12 @@
 export interface NarrationSegment {
   kind: "text" | "dialogue";
   text: string;
+  speakerName?: string;
+}
+
+export interface NarrationDialogueBeat {
+  segments: NarrationSegment[];
+  speaker: { id: string; name: string; role: string } | null;
 }
 
 const QUOTE_PAIRS: Record<string, string> = {
@@ -97,4 +103,30 @@ export function splitNarrationBeats(text: string): NarrationSegment[][] {
   }
   flush();
   return beats;
+}
+
+export function identifyDialogueSpeaker(
+  text: string,
+  characters: { id: string; name: string; role: string }[],
+): { id: string; name: string; role: string } | null {
+  const match = text.match(/^\s*([^：:]{1,24})[：:]/);
+  if (!match) return null;
+  const name = match[1].trim();
+  return characters.find((character) => character.name === name) ?? null;
+}
+
+export function splitNarrationDialogueBeats(
+  text: string,
+  characters: { id: string; name: string; role: string }[] = [],
+): NarrationDialogueBeat[] {
+  return splitNarrationBeats(text).map((segments) => {
+    const fullText = segments.map((segment) => segment.text).join("");
+    const speaker = identifyDialogueSpeaker(fullText, characters);
+    return {
+      speaker,
+      segments: speaker
+        ? segments.map((segment) => ({ ...segment, speakerName: speaker.name }))
+        : segments,
+    };
+  });
 }

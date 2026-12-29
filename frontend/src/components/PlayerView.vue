@@ -3,15 +3,18 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import EndingCard from "@/components/EndingCard.vue";
 import CharacterAvatar from "@/components/CharacterAvatar.vue";
+import EpisodeIntertitle from "@/components/EpisodeIntertitle.vue";
 import StoryDrawer from "@/components/StoryDrawer.vue";
+import TensionBar from "@/components/TensionBar.vue";
 import { useStoryStore } from "@/stores/story";
 import { latestChoiceEcho } from "@/utils/chronicle";
-import { splitNarrationBeats, splitNarrationSegments } from "@/utils/narrationFormat";
+import { splitNarrationBeats, splitNarrationDialogueBeats, splitNarrationSegments } from "@/utils/narrationFormat";
 import { playSoundCue } from "@/utils/soundCue";
 
 const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
 const drawerOpen = ref(false);
+const intertitleEpisode = ref<number | null>(null);
 type Theme = "dark" | "light";
 const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean; soundEnabled: boolean }>();
 const emit = defineEmits<{
@@ -49,8 +52,13 @@ const atmosphereClass = computed(() => {
 });
 const narrationSegments = computed(() => splitNarrationSegments(store.narration?.text ?? ""));
 const narrationBeats = computed(() => {
-  const beats = splitNarrationBeats(store.narration?.text ?? "");
-  return beats.length > 0 ? beats : (narrationSegments.value.length > 0 ? [narrationSegments.value] : []);
+  const beats = splitNarrationDialogueBeats(store.narration?.text ?? "", store.blueprint?.characters ?? []);
+  const rawBeats = splitNarrationBeats(store.narration?.text ?? "");
+  return beats.length > 0
+    ? beats
+    : rawBeats.length > 0
+      ? rawBeats.map((segments) => ({ segments, speaker: null }))
+      : (narrationSegments.value.length > 0 ? [{ segments: narrationSegments.value, speaker: null }] : []);
 });
 const choiceEcho = computed(() => latestChoiceEcho(store.storyState?.recent_state_changes, store.blueprint));
 const episodeProgress = computed(() => {
@@ -87,7 +95,13 @@ onBeforeUnmount(() => {
 });
 watch(() => store.publicId, () => {
   drawerOpen.value = false;
+  intertitleEpisode.value = null;
   requestAnimationFrame(restorePosition);
+});
+watch(() => episode.value?.number, (number, previous) => {
+  if (number === undefined || previous === undefined || number === previous) return;
+  intertitleEpisode.value = number;
+  playSoundCue("intertitle", props.soundEnabled);
 });
 watch(() => store.narration?.sequence, (sequence, previous) => {
   if (sequence === undefined || previous === undefined || sequence === previous) return;
@@ -126,6 +140,12 @@ function choose(choiceKey: string): void {
     </div>
 
     <main class="reading-stage">
+      <EpisodeIntertitle
+        v-if="intertitleEpisode !== null"
+        :episode-number="intertitleEpisode"
+        :title="episode?.objective"
+        @skip="intertitleEpisode = null"
+      />
       <div v-if="(store.storyState?.status === 'ready' || (store.storyState?.last_sequence ?? 0) === 0) && !store.narration && !store.narrating && !store.reachedEnding && !store.finished" class="opening-prologue">
         <span class="eyebrow">第一幕 · 开场引子</span>
         <h2>{{ store.blueprint?.title }}</h2>
@@ -149,9 +169,20 @@ function choose(choiceKey: string): void {
           <div class="meta">旁白 · 回合锚点 {{ store.narration.sequence }}</div>
           <div class="narration-body">
             <p v-for="(beat, beatIndex) in narrationBeats" :key="`${store.narration.sequence}-beat-${beatIndex}`" class="narration-beat" :style="{ '--beat-index': beatIndex }">
-              <template v-for="(segment, index) in beat" :key="`${segment.kind}-${beatIndex}-${index}`">
-                <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
-                <span v-else>{{ segment.text }}</span>
+              <span v-if="beat.speaker" class="dialogue-row">
+                <CharacterAvatar :id="beat.speaker.id" :name="beat.speaker.name" size="sm" />
+                <span class="dialogue-bubble">
+                  <template v-for="(segment, index) in beat.segments" :key="`${segment.kind}-${beatIndex}-${index}`">
+                    <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
+                    <span v-else>{{ segment.text }}</span>
+                  </template>
+                </span>
+              </span>
+              <template v-else>
+                <template v-for="(segment, index) in beat.segments" :key="`${segment.kind}-${beatIndex}-${index}`">
+                  <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
+                  <span v-else>{{ segment.text }}</span>
+                </template>
               </template>
             </p>
           </div>
@@ -190,6 +221,7 @@ function choose(choiceKey: string): void {
       </section>
 
       <section v-else class="choices" aria-label="本集选项">
+        <TensionBar :active="!store.playing && !store.narrating && (episode?.choices.length ?? 0) > 0" :reset-key="`${episode?.number ?? 0}-${store.storyState?.last_sequence ?? 0}`" />
         <button v-for="choice in episode?.choices ?? []" :key="choice.id" class="choice" type="button" :disabled="store.playing || store.narrating" @click="choose(choice.id)">
           <span class="choice-text">{{ choice.text }}</span>
           <small v-if="choice.intent">{{ choice.intent }}</small>

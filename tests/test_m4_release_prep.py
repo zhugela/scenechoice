@@ -414,3 +414,25 @@ def test_theatre_atmosphere_and_checker_roadmap_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_performance_upgrade_contracts() -> None:
+    src = ROOT / "frontend/src"
+    intertitle = (src / "components/EpisodeIntertitle.vue").read_text(encoding="utf-8")
+    tension = (src / "components/TensionBar.vue").read_text(encoding="utf-8")
+    narration = (src / "utils/narrationFormat.ts").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "EpisodeIntertitle" in player and "intertitleEpisode" in player and "intertitle" in intertitle
+    assert "clearTimer" in intertitle and "prefers-reduced-motion" in styles
+    assert "TensionBar" in player and "15" in tension and "clearInterval" in tension
+    assert "对方正在等你回答" in tension and "resetKey" in tension
+    assert "splitNarrationDialogueBeats" in narration and "identifyDialogueSpeaker" in narration
+    assert "dialogue-bubble" in player and "CharacterAvatar" in player
+    assert "playSoundCue(\"intertitle\"" in player
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

@@ -30,3 +30,10 @@
 - 体检结果新增 SVG 分支路线图，未完结抽屉使用防剧透占位，首页蓝图体检展示完整路线信息。
 - 剧本抽屉新增服务端 JSON 导出，接口 404 时回落到当前公开蓝图下载。
 - 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（492 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
+
+## 演出感升级：幕卡、对白气泡与抉择张力（2026-12-29）
+
+- 新增集数转场幕卡，支持点击跳过、自动收场、故事切换清理和 reduced-motion 适配，并扩展低音电影提示音。
+- 旁白按公开角色名识别对白，匹配时渲染角色头像气泡，其他文本继续使用原有安全引号高亮。
+- 选项区增加 15 秒纯视觉倒计时丝线，超时只提示「对方正在等你回答」，不会自动选择。
+- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（493 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。

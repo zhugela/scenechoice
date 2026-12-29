@@ -16,7 +16,7 @@ export function saveSoundEnabled(enabled: boolean): void {
   }
 }
 
-export function playSoundCue(kind: "choice" | "scene" | "ending", enabled: boolean): void {
+export function playSoundCue(kind: "choice" | "scene" | "ending" | "intertitle", enabled: boolean): void {
   if (!enabled || typeof window === "undefined") return;
   try {
     const AudioContextCtor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -24,7 +24,7 @@ export function playSoundCue(kind: "choice" | "scene" | "ending", enabled: boole
     const context = new AudioContextCtor();
     const oscillator = context.createOscillator();
     const gain = context.createGain();
-    const base = kind === "ending" ? 440 : kind === "scene" ? 330 : 260;
+    const base = kind === "ending" ? 440 : kind === "intertitle" ? 180 : kind === "scene" ? 330 : 260;
     oscillator.frequency.value = base;
     oscillator.type = "sine";
     gain.gain.setValueAtTime(0.0001, context.currentTime);
