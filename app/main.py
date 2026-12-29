@@ -4,6 +4,7 @@ from urllib.parse import unquote
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException
 
@@ -96,6 +97,16 @@ def create_app(frontend_dist_dir: Path | None = None) -> FastAPI:
     application = FastAPI(title=settings.app_name, debug=settings.debug)
 
     application.middleware("http")(add_request_context)
+    origins = settings.cors_origin_list()
+    if origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["Content-Type", "Idempotency-Key", "X-Request-Id"],
+            expose_headers=["X-Request-Id"],
+        )
     application.add_exception_handler(AppError, handle_app_error)
     application.add_exception_handler(HTTPException, handle_http_error)
     application.add_exception_handler(RequestValidationError, handle_validation_error)

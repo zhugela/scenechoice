@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,26 @@ class Settings(BaseSettings):
     story_planning_max_attempts: int = Field(default=3, ge=1, le=5)
     story_planning_retry_base_seconds: float = Field(default=0.5, ge=0, le=10)
     story_planning_retry_max_seconds: float = Field(default=8.0, ge=0, le=60)
+    cors_origins: str = Field(
+        default="http://localhost:5173,http://127.0.0.1:5173"
+    )
+
+    @field_validator("cors_origins")
+    @classmethod
+    def reject_cors_wildcard(cls, value: str) -> str:
+        if any("*" in item.strip() for item in value.split(",")):
+            raise ValueError("SCENECHOICE_CORS_ORIGINS does not support '*'")
+        return value
+
+    def cors_origin_list(self) -> list[str]:
+        origins: list[str] = []
+        seen: set[str] = set()
+        for raw_origin in self.cors_origins.split(","):
+            origin = raw_origin.strip().rstrip("/")
+            if origin and origin not in seen:
+                origins.append(origin)
+                seen.add(origin)
+        return origins
 
     model_config = SettingsConfigDict(
         env_file=".env",

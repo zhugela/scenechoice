@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**450 passed, 3 warnings**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**458 passed, 2 warnings**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,16 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 044（后端 CORS 白名单支持 SCENECHOICE_CORS_ORIGINS + 后端分支统一更名 backend/* · backend/control 合流）
+
+- 2026-12-29 基于最新 `origin/master`（`7541898`，PR #20/#21 已合入）完成 `backend/dev`（`fcadde5`）→ `backend/review` 只读审查（PASS，零阻塞项）→ `backend/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `backend/control` 并完成 4 个后端本地分支统一更名（`pipeline/* -> backend/*`）。
+- **改动摘要（仅 5 文件，禁改清单零改动，既有测试 0 删行，0 付费模型调用，0 新迁移）**：
+  - `app/config.py` & `.env.example`：新增 `Settings.cors_origins`（默认 `"http://localhost:5173,http://127.0.0.1:5173"`，对应 `SCENECHOICE_CORS_ORIGINS`）、规范化去重 `cors_origin_list()`，并在 `field_validator` 中显式拒绝任何包含 `*` 的配置；置空时关闭 CORS。
+  - `app/main.py`：`create_app()` 仅在 `settings.cors_origin_list()` 非空时于 `add_request_context` 外层挂载严格 `CORSMiddleware`（`allow_origins=origins`、`allow_credentials=False`、`allow_methods=["GET", "POST", "OPTIONS"]`、`allow_headers=["Content-Type", "Idempotency-Key", "X-Request-Id"]`、`expose_headers=["X-Request-Id"]`），完整兼容 `OPTIONS` 预检、旁白 `405`/`503` `Cache-Control: no-store`、`X-Request-ID` 与既有 `/app`、`/ui` 路由。
+  - `tests/conftest.py`：在 `isolate_test_environment` 纯追加 `"SCENECHOICE_CORS_ORIGINS"` 环境变量隔离。
+  - `tests/test_cors.py`：新建 7 个测试函数（8 条展开用例）覆盖默认双源预检/健康/POST、生产源规范化与替换默认、恶意源拒绝、置空关闭、通配符拒绝及旁白 `503/50301` 与 `405` 中间件兼容回归。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base 7541898`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`458 passed, 2 warnings`**）全部退出码 0；变异 M1（改为 `allow_origins=["*"]` → `5 failed`）与 M2（移除 `Idempotency-Key` 允许头 → `1 failed`）均精准击红并精确还原。
 
 ### Session 043（PR #20/#21 合体同步）
 
