@@ -5,7 +5,7 @@ import EndingCard from "@/components/EndingCard.vue";
 import StoryDrawer from "@/components/StoryDrawer.vue";
 import { useStoryStore } from "@/stores/story";
 import { latestChoiceEcho } from "@/utils/chronicle";
-import { splitNarrationSegments } from "@/utils/narrationFormat";
+import { splitNarrationBeats, splitNarrationSegments } from "@/utils/narrationFormat";
 
 const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
@@ -44,6 +44,10 @@ const atmosphereClass = computed(() => {
   return "";
 });
 const narrationSegments = computed(() => splitNarrationSegments(store.narration?.text ?? ""));
+const narrationBeats = computed(() => {
+  const beats = splitNarrationBeats(store.narration?.text ?? "");
+  return beats.length > 0 ? beats : (narrationSegments.value.length > 0 ? [narrationSegments.value] : []);
+});
 const choiceEcho = computed(() => latestChoiceEcho(store.storyState?.recent_state_changes, store.blueprint));
 const episodeProgress = computed(() => {
   const total = store.blueprint?.episode_count ?? store.storyState?.episodes.length ?? 0;
@@ -108,11 +112,16 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
     </div>
 
     <main class="reading-stage">
-      <div class="stage-meta">{{ store.blueprint?.genre }} · {{ store.blueprint?.theme }}</div>
-      <p class="stage-logline">{{ store.blueprint?.logline }}</p>
-
-      <div v-if="episode && !store.reachedEnding && !store.finished" class="objective-strip">
-        第 {{ episode.number }} 集 · {{ episode.objective }}
+      <div v-if="(store.storyState?.status === 'ready' || (store.storyState?.last_sequence ?? 0) === 0) && !store.narration && !store.narrating && !store.reachedEnding && !store.finished" class="opening-prologue">
+        <span class="eyebrow">第一幕 · 开场引子</span>
+        <h2>{{ store.blueprint?.title }}</h2>
+        <p class="opening-atmosphere">{{ store.blueprint?.genre }} · {{ store.blueprint?.theme }}</p>
+        <p class="opening-logline">{{ store.blueprint?.logline }}</p>
+        <div v-if="store.blueprint?.characters?.length" class="opening-cast" aria-label="出场人物">
+          <span v-for="character in store.blueprint.characters.slice(0, 4)" :key="character.id" class="cast-tag">
+            {{ character.name }} · {{ character.role }}
+          </span>
+        </div>
       </div>
 
       <div v-if="choiceEcho" class="choice-echo">
@@ -124,10 +133,12 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
         <article v-else-if="store.narration" class="narration">
           <div class="meta">旁白 · 回合锚点 {{ store.narration.sequence }}</div>
           <div class="narration-body">
-            <template v-for="(segment, index) in narrationSegments" :key="`${segment.kind}-${index}`">
-              <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
-              <span v-else>{{ segment.text }}</span>
-            </template>
+            <p v-for="(beat, beatIndex) in narrationBeats" :key="`${store.narration.sequence}-beat-${beatIndex}`" class="narration-beat" :style="{ '--beat-index': beatIndex }">
+              <template v-for="(segment, index) in beat" :key="`${segment.kind}-${beatIndex}-${index}`">
+                <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
+                <span v-else>{{ segment.text }}</span>
+              </template>
+            </p>
           </div>
         </article>
       </section>
@@ -164,7 +175,7 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
       <section v-else class="choices" aria-label="本集选项">
         <button v-for="choice in episode?.choices ?? []" :key="choice.id" class="choice" type="button" :disabled="store.playing || store.narrating" @click="store.play(choice.id)">
           <span class="choice-text">{{ choice.text }}</span>
-          <small>{{ choice.consequence_hint || choice.intent }}</small>
+          <small v-if="choice.intent">{{ choice.intent }}</small>
         </button>
         <div v-if="store.playing" class="muted">推进中…（规则算数，不进模型）</div>
       </section>
