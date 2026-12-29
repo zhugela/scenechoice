@@ -36,6 +36,26 @@ class StoryDetailData(BaseModel):
     blueprint: StoryBlueprint
 
 
+class StoryPresetSummary(BaseModel):
+    id: str
+    title: str
+    genre: str
+    theme: str
+    logline: str
+    episode_count: int
+    tagline: str
+
+
+class StoryPresetListData(BaseModel):
+    items: list[StoryPresetSummary]
+
+
+class StoryPresetListResponse(BaseModel):
+    code: int = 0
+    message: str = "ok"
+    data: StoryPresetListData
+
+
 class MetricState(BaseModel):
     metric_id: str
     current_value: int = Field(ge=0, le=100)

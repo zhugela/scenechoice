@@ -845,6 +845,96 @@ def test_unconfigured_narration_client_saved_turn_is_uncached_and_writes_nothing
     assert _narration_count(session_factory) == 0
 
 
+def test_first_narration_has_no_previous_recap_but_later_turns_retain_cached_context(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    first_text = VALID_NARRATION + "第一前情"
+    second_text = VALID_NARRATION + "第二前情"
+    third_text = VALID_NARRATION + "第三前情"
+    fake_client.outputs = [first_text, second_text, third_text]
+    public_id = _create_story(session_factory)
+
+    first_sequence = _advance(session_factory, public_id, "e1_truth")
+    second_sequence = _advance(session_factory, public_id, "e2_truth")
+    third_sequence = _advance(session_factory, public_id, "e3_truth")
+    for sequence in (first_sequence, second_sequence, third_sequence):
+        response = api_client.post(_url(public_id, sequence))
+        assert response.status_code == 200
+
+    prompts = ["\n".join(message["content"] for message in call) for call in fake_client.calls]
+    assert "前情回顾" not in prompts[0]
+    assert "前情回顾" in prompts[1]
+    assert first_text in prompts[1]
+    assert second_text not in prompts[1]
+    assert prompts[2].index(first_text) < prompts[2].index(second_text)
+    assert third_text not in prompts[2]
+    for prompt in prompts:
+        assert "保存了完整录音" not in prompt
+        assert "50" not in prompt
+
+
+def test_previous_narration_context_is_trimmed_and_limited_to_recent_three(
+    session_factory: sessionmaker[Session],
+) -> None:
+    public_id = _create_story(session_factory)
+    _advance(session_factory, public_id, "e1_truth")
+    _advance(session_factory, public_id, "e2_truth")
+    _advance(session_factory, public_id, "e3_truth")
+    sequences = _choice_sequences(session_factory, public_id)
+    long_text = "长" * 500
+    with session_factory() as session:
+        story_id = session.scalar(select(Story.id).where(Story.public_id == public_id))
+        assert story_id is not None
+        session.add_all(
+            [
+                Narration(story_id=story_id, sequence=sequence, text=text, model="test")
+                for sequence, text in zip(
+                    (1, 2, 3, 4, 5), ("一", "二", long_text, "四", "五"), strict=True
+                )
+            ]
+        )
+        session.commit()
+
+    with session_factory() as session:
+        context = load_context(session, public_id, sequences[2])
+
+    assert context is not None
+    assert [item.sequence for item in context.previous_narrations] == [3, 4, 5]
+    assert context.previous_narrations[0].text == "长" * 449 + "…"
+
+
+def test_previous_narrations_never_cross_story_boundaries(
+    session_factory: sessionmaker[Session],
+) -> None:
+    first_id = _create_story(session_factory)
+    second_id = _create_story(session_factory)
+    _advance(session_factory, first_id, "e1_truth")
+    _advance(session_factory, second_id, "e1_truth")
+    first_anchor = _choice_sequences(session_factory, first_id)[0]
+    second_anchor = _choice_sequences(session_factory, second_id)[0]
+    with session_factory() as session:
+        first_story_id = session.scalar(select(Story.id).where(Story.public_id == first_id))
+        second_story_id = session.scalar(select(Story.id).where(Story.public_id == second_id))
+        assert first_story_id is not None and second_story_id is not None
+        session.add_all(
+            [
+                Narration(story_id=first_story_id, sequence=first_anchor, text="甲存档旁白", model="test"),
+                Narration(story_id=second_story_id, sequence=second_anchor, text="乙存档旁白", model="test"),
+            ]
+        )
+        session.commit()
+    _advance(session_factory, first_id, "e2_truth")
+    second_anchor_round_two = _choice_sequences(session_factory, first_id)[1]
+
+    with session_factory() as session:
+        context = load_context(session, first_id, second_anchor_round_two)
+
+    assert context is not None
+    assert [item.text for item in context.previous_narrations] == ["甲存档旁白"]
+
+
 @pytest.mark.parametrize("method", ["PUT", "DELETE"])
 def test_narration_method_not_allowed_is_not_cached(
     api_client: TestClient,

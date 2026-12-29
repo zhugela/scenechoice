@@ -19,6 +19,9 @@ class AppError(Exception):
 # The story archive does not exist.
 STORY_NOT_FOUND = 40401
 
+# The requested official story preset does not exist.
+STORY_PRESET_NOT_FOUND = 40403
+
 # The requested sequence has no narratable player event: it is out of range,
 # belongs to another story, or is a generated/system event (for example the
 # ``story_created`` row written at import).

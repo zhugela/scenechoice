@@ -13,6 +13,7 @@ from app.errors import (
     STORY_FORK_POINT_INVALID,
     STORY_ARCHIVE_CORRUPTED,
     STORY_NOT_FOUND,
+    STORY_PRESET_NOT_FOUND,
     STORY_PLAN_INVALID,
     STORY_VERSION_UNSUPPORTED,
 )
@@ -38,6 +39,9 @@ from app.schemas.stories import (
     StoryStateData,
     StoryStateResponse,
     StorySummary,
+    StoryPresetListData,
+    StoryPresetListResponse,
+    StoryPresetSummary,
     UnlockedCharacterCard,
 )
 from app.services.idempotency import (
@@ -61,6 +65,7 @@ from app.services.story_fork import (
     StoryForkSourceNotFound,
     fork_story,
 )
+from app.services.presets import StoryPresetNotFoundError, get_story_preset, list_story_presets
 from app.services.story_store import (
     BlueprintCorruptedError,
     BlueprintStorageError,
@@ -244,6 +249,53 @@ def get_stories(
             limit=limit,
         )
     )
+
+
+@router.get(
+    "/presets",
+    response_model=StoryPresetListResponse,
+    summary="List official story presets",
+)
+def get_story_presets() -> StoryPresetListResponse:
+    return StoryPresetListResponse(
+        data=StoryPresetListData(
+            items=[
+                StoryPresetSummary(
+                    id=preset.id,
+                    title=preset.blueprint.title,
+                    genre=preset.blueprint.genre,
+                    theme=preset.blueprint.theme,
+                    logline=preset.blueprint.logline,
+                    episode_count=preset.blueprint.episode_count,
+                    tagline=preset.tagline,
+                )
+                for preset in list_story_presets()
+            ]
+        )
+    )
+
+
+@router.post(
+    "/presets/{preset_id}/start",
+    response_model=StoryCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Start an official story preset",
+    responses={404: {"model": ApiResponse, "description": "Story preset not found"}},
+)
+def start_story_preset(
+    preset_id: str,
+    session: Session = Depends(get_db_session),
+) -> StoryCreatedResponse:
+    try:
+        preset = get_story_preset(preset_id)
+    except StoryPresetNotFoundError as exc:
+        raise AppError(
+            "story preset not found",
+            code=STORY_PRESET_NOT_FOUND,
+            status_code=404,
+        ) from exc
+    story = save_blueprint(session, preset.blueprint)
+    return StoryCreatedResponse(data=StoryCreatedData(**_summary(story).model_dump()))
 
 
 @router.get(

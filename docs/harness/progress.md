@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**458 passed, 2 warnings**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**470 passed, 2 warnings**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,15 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 045（P0 后端沉浸体验升级：前情旁白记忆防失忆 + 3 部官方预置剧本接口 · backend/control 合流）
+
+- 2026-12-29 基于最新 `origin/master`（`01e090a`，PR #22 已合入）完成 `backend/dev`（`5185814`）→ `backend/review` 只读审查（PASS，零阻塞项）→ `backend/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `backend/control`。
+- **改动摘要（仅 8 文件，禁改清单零改动，既有测试 0 删行，0 付费模型调用，0 新迁移）**：
+  - `app/services/narrator.py` & `app/prompts/narration.py`：新增 `PreviousNarration` 与向后兼容字段 `NarrationContext.previous_narrations`；`load_context` 仅在同一存档内读取早于当前回合锚点的最近最多 3 条已缓存旁白，按时间正序排列并做 450 字符安全截断；`build_messages` 在第 2 集起拼入「前情回顾」段落（第 1 集为空时不输出），依然严禁把 `character.secret` 或原始数值送进 prompt。
+  - `app/services/presets.py`、`app/errors.py`、`app/schemas/stories.py`、`app/api/stories.py`：内置 3 部手工精调高冲突 3 集官方预置剧本（`midnight_echo`《深夜回声》、`promotion_eve`《晋升答辩前夜》、`last_subway`《末班地铁 23:58》），全部通过 `BlueprintValidator` 与全路径仿真校验（零死路、零假结局）；新增 `STORY_PRESET_NOT_FOUND = 40403`；在 `GET /{public_id}` 之前注册 `GET /api/stories/presets` 与 `POST /api/stories/presets/{preset_id}/start`（零模型调用秒开新存档，未知预置返回 `404/40403`）。
+  - `tests/test_presets.py` & `tests/test_narrations.py`：新增 12 条展开用例覆盖 3 部预置剧全路径可玩性门槛、预置列表防路径劫持、预置开档玩到结局并解锁角色底牌、未知预置 `40403` 零写入，以及第 1/2/3 集前情记忆注入、450 字符截断、最近 3 条上限、跨存档隔离与零 `secret`/数值泄露。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base 01e090a`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`470 passed, 2 warnings`**）全部退出码 0；变异 M1（撤回 `previous_narrations` 注入 → `3 failed`）与 M2（把 `GET /presets` 移到 `GET /{public_id}` 后 → `1 failed`）均精准击红并精确还原。
 
 ### Session 044（后端 CORS 白名单支持 SCENECHOICE_CORS_ORIGINS + 后端分支统一更名 backend/* · backend/control 合流）
 
