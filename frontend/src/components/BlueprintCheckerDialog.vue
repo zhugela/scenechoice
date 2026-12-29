@@ -1,0 +1,86 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+
+import { api } from "@/api";
+import type { CheckStoryPlanData, PathStep, StoryBlueprint } from "@/types";
+
+const props = defineProps<{ open: boolean }>();
+const emit = defineEmits<{ (event: "close"): void }>();
+const rawJson = ref("");
+const result = ref<CheckStoryPlanData | null>(null);
+const error = ref("");
+const loading = ref(false);
+
+function close(): void { emit("close"); }
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") close();
+}
+function formatPath(path: PathStep[]): string {
+  return path.map((step) => `第 ${step.episode_number} 集：${step.choice_text}`).join(" → ");
+}
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+async function runCheck(): Promise<void> {
+  error.value = "";
+  result.value = null;
+  if (!rawJson.value.trim()) {
+    error.value = "请先粘贴 StoryBlueprint JSON。";
+    return;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson.value);
+  } catch {
+    error.value = "JSON 格式不正确，请检查引号、逗号和括号。";
+    return;
+  }
+  if (!isPlainObject(parsed)) {
+    error.value = "请输入一个 StoryBlueprint 对象。";
+    return;
+  }
+  loading.value = true;
+  try {
+    result.value = await api.checkBlueprint(parsed as unknown as StoryBlueprint);
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : "体检暂时失败，请稍后重试。";
+  } finally {
+    loading.value = false;
+  }
+}
+watch(() => rawJson.value, () => { if (error.value) error.value = ""; });
+watch(() => props.open, (open) => {
+  if (typeof document !== "undefined") document.body.style.overflow = open ? "hidden" : "";
+}, { immediate: true });
+onMounted(() => document.addEventListener("keydown", onKeydown));
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onKeydown);
+  document.body.style.overflow = "";
+});
+</script>
+
+<template>
+  <div v-if="open" class="checker-layer" role="presentation" @click.self="close">
+    <section class="checker-dialog" role="dialog" aria-modal="true" aria-label="蓝图体检">
+      <header class="checker-dialog-head">
+        <div><span class="eyebrow">工具</span><h2>蓝图体检</h2></div>
+        <button class="ghost" type="button" aria-label="关闭蓝图体检" @click="close">×</button>
+      </header>
+      <p class="checker-dialog-copy">粘贴 StoryBlueprint JSON，检查全路径可玩性、死路和结局可达性。</p>
+      <textarea v-model="rawJson" class="checker-json" aria-label="StoryBlueprint JSON" placeholder="在这里粘贴 JSON…" />
+      <button class="primary checker-submit" type="button" :disabled="loading" @click="runCheck">{{ loading ? "仿真中…" : "运行全路径仿真" }}</button>
+      <p v-if="error" class="checker-error" role="status">{{ error }}</p>
+      <template v-if="result">
+        <div class="checker-badge" :class="result.is_structurally_valid && result.is_playable_complete && result.dead_end_count === 0 && result.unreachable_ending_ids.length === 0 ? 'checker-ok' : 'checker-warn'">
+          {{ result.is_structurally_valid && result.is_playable_complete && result.dead_end_count === 0 && result.unreachable_ending_ids.length === 0 ? "0 死路 · 全结局可达" : "发现需要留意的路径" }}
+        </div>
+        <div class="checker-stats"><span>总路径 {{ result.total_paths }} 条</span><span>死路 {{ result.dead_end_count }} 条</span><span>不可达结局 {{ result.unreachable_ending_ids.length }} 个</span></div>
+        <div v-if="result.validator_issues.length" class="checker-result-block"><h3>静态校验问题</h3><ul><li v-for="issue in result.validator_issues" :key="issue">{{ issue }}</li></ul></div>
+        <div v-if="result.dead_end_samples.length" class="checker-result-block"><h3>死路样本</h3><ol><li v-for="(sample, index) in result.dead_end_samples" :key="index">{{ formatPath(sample.sample_path) || "未形成选择路径" }}</li></ol></div>
+        <div class="checker-result-block"><h3>可达结局</h3><p v-if="!result.reachable_endings.length" class="muted">暂无可达结局。</p><ul v-else><li v-for="ending in result.reachable_endings" :key="ending.ending_id"><strong>{{ ending.ending_id }}</strong> · 命中 {{ Math.round(ending.hit_rate * 100) }}%（{{ ending.hit_count }} 次）<br /><span class="muted">{{ formatPath(ending.sample_path) }}</span></li></ul></div>
+        <div v-if="result.unreachable_ending_ids.length" class="checker-result-block"><h3>不可达假结局</h3><p>{{ result.unreachable_ending_ids.join("、") }}</p></div>
+        <div v-if="Object.keys(result.metric_coverage).length" class="checker-result-block"><h3>指标覆盖区间</h3><ul><li v-for="(range, id) in result.metric_coverage" :key="id">{{ id }}：{{ range.min_reached }} ~ {{ range.max_reached }}（跨度 {{ range.span }}）</li></ul></div>
+      </template>
+    </section>
+  </div>
+</template>

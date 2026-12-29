@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import type { EndingBlueprint, ReachedEnding, UnlockedCharacterCard } from "@/types";
+import { api } from "@/api";
+import type { CheckStoryPlanData, EndingBlueprint, PathStep, ReachedEnding, StoryBlueprint, UnlockedCharacterCard } from "@/types";
 import { exportEndingPoster } from "@/utils/endingPoster";
 
 const props = defineProps<{
@@ -11,6 +12,7 @@ const props = defineProps<{
   metrics: { name: string; value: number }[];
   storyTitle: string;
   genre: string;
+  blueprint?: StoryBlueprint | null;
   unlockedCharacterCards?: UnlockedCharacterCard[] | null;
   episodeCount?: number;
   forking?: boolean;
@@ -37,6 +39,10 @@ const unlockedCount = computed(
 const characterCardsOpen = ref(false);
 const posterStatus = ref("");
 const selectedForkEpisode = ref(1);
+const routeOpen = ref(false);
+const routeLoading = ref(false);
+const routeError = ref("");
+const routeResult = ref<CheckStoryPlanData | null>(null);
 const forkEpisodes = computed(() => {
   const count = props.episodeCount ?? props.completedEpisodes;
   return Array.from({ length: Math.max(0, count - 1) }, (_, index) => index + 2);
@@ -61,8 +67,34 @@ function requestFork(fromEpisode: number): void {
   emit("fork", fromEpisode);
 }
 
+function formatPath(path: PathStep[]): string {
+  return path.map((step) => `第 ${step.episode_number} 集：${step.choice_text}`).join(" → ");
+}
+
+async function toggleHiddenRoutes(): Promise<void> {
+  routeOpen.value = !routeOpen.value;
+  if (!routeOpen.value || routeResult.value || !props.blueprint) return;
+  routeLoading.value = true;
+  routeError.value = "";
+  try {
+    routeResult.value = await api.checkBlueprint(props.blueprint);
+  } catch (error) {
+    routeError.value = error instanceof Error ? error.message : "路线体检暂时失败，请稍后重试。";
+  } finally {
+    routeLoading.value = false;
+  }
+}
+
 function isAchieved(item: EndingBlueprint): boolean {
   return item.id === props.ending.ending_key;
+}
+
+function endingForRoute(endingId: string): EndingBlueprint | null {
+  return props.endings.find((item) => item.id === endingId) ?? null;
+}
+
+function routeIsAchieved(endingId: string): boolean {
+  return endingId === props.ending.ending_key;
 }
 
 async function savePoster(): Promise<void> {
@@ -78,10 +110,13 @@ async function savePoster(): Promise<void> {
 }
 
 watch(
-  () => [props.ending.ending_key, props.unlockedCharacterCards],
+  () => [props.ending.ending_key, props.unlockedCharacterCards, props.blueprint],
   () => {
     characterCardsOpen.value = false;
     posterStatus.value = "";
+    routeOpen.value = false;
+    routeResult.value = null;
+    routeError.value = "";
   },
 );
 </script>
@@ -116,6 +151,27 @@ watch(
           </article>
         </div>
       </div>
+      <section v-if="blueprint" class="hidden-route-section" aria-label="隐藏结局路线">
+        <button class="ghost reveal-button" type="button" :aria-expanded="routeOpen" @click="toggleHiddenRoutes">
+          🧭 查看隐藏结局最短路线
+        </button>
+        <p v-if="routeError" class="checker-error" role="status">{{ routeError }}</p>
+        <div v-if="routeOpen && routeLoading" class="muted route-loading">路线体检中…</div>
+        <div v-if="routeOpen && routeResult" class="hidden-route-list">
+          <article v-for="route in routeResult.reachable_endings" :key="route.ending_id" class="hidden-route-card">
+            <div class="hidden-route-head">
+              <strong>{{ endingForRoute(route.ending_id)?.title ?? route.ending_id }}</strong>
+              <span>{{ routeIsAchieved(route.ending_id) ? "已达成" : "待探索" }}</span>
+            </div>
+            <p class="muted">命中 {{ Math.round(route.hit_rate * 100) }}% · {{ route.hit_count }} 次</p>
+            <p class="route-path">{{ formatPath(route.sample_path) }}</p>
+            <button v-if="!routeIsAchieved(route.ending_id) && forkEpisodes.includes(2)" class="ghost fork-route-button" type="button" :disabled="forking" @click="requestFork(2)">
+              从第 2 集分叉试这条线
+            </button>
+          </article>
+          <p v-if="!routeResult.reachable_endings.length" class="muted">没有可展示的可达结局路线。</p>
+        </div>
+      </section>
       <div v-if="unlockedCharacterCards && unlockedCharacterCards.length > 0" class="character-cards">
         <button
           class="ghost reveal-button"

@@ -338,3 +338,34 @@ def test_puzzle3_api_key_storage_dialog_and_model_header_scope() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_checker_ui_and_hidden_route_contracts() -> None:
+    src = ROOT / "frontend/src"
+    types = (src / "types.ts").read_text(encoding="utf-8")
+    api = (src / "api.ts").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    dialog_path = src / "components/BlueprintCheckerDialog.vue"
+    dialog = dialog_path.read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    assert dialog_path.exists()
+    for needle in ("PathStep", "DeadEndSample", "ReachableEndingSummary", "MetricCoverageSummary", "CheckStoryPlanData"):
+        assert needle in types
+    assert "checkBlueprint" in api and "/api/story-plans/check" in api
+    check_start = api.index("checkBlueprint:")
+    check_chunk = api[check_start:]
+    assert "modelHeaders()" not in check_chunk and '"X-DeepSeek-API-Key"' not in check_chunk
+    for needle in ("全路径体检", "运行全路径体检", "metric_coverage", "dead_end_count", "unreachable_ending_ids"):
+        assert needle in drawer
+    for needle in ("查看隐藏结局最短路线", "sample_path", "hit_rate", "从第 2 集分叉试这条线", "checkBlueprint"):
+        assert needle in ending
+    for needle in ("JSON.parse", "运行全路径仿真", "validator_issues", "dead_end_samples", "metric_coverage", "Escape", "overflow"):
+        assert needle in dialog
+    assert "蓝图体检" in create
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
