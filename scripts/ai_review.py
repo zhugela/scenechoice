@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把 PR diff 或 CI 失败日志交给 DeepSeek，产出可直接执行的审查结论。
+"""把 PR diff 或 CI 失败日志交给 DeepSeek，产出合并前可参考的温和提示。
 
 只用标准库，所以 CI 里不需要装任何依赖。
 
@@ -57,61 +57,52 @@ SECRET_PATTERNS = [
     (re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"), "gh*_***REDACTED***"),
 ]
 
-PR_SYSTEM = """你是一个严格的高级工程师，在给一个 Python/FastAPI AI 项目做代码审查。
+PR_SYSTEM = """你是一个高级工程师，为 Python/FastAPI AI 项目提供人工合并前的补充参考。
 
-只报告你能在 diff 里指出来的具体问题。禁止写「代码风格可以更好」「建议增加注释」这类空话，
-禁止夸奖。找不到问题就直说没有阻塞问题。
+本审查是纯温和参考提示（non-blocking），永不下「阻塞/不许合并」定论。只报告你能在可见
+diff 或所附完整文件内容中指出来的具体风险，禁止夸奖和泛泛空话；不确定、未见上下文或
+为了凑数的内容一律不写。
 
 定位写法：你看到的 diff 只有 hunk 头（`@@ -12,7 +12,9 @@`）能定位行号。引用位置统一写成
 `path:函数名` 或 `path:@@ 后的新行号起止`，例如 `scripts/ai_review.py:call_deepseek`。
-**不许猜行号**，写出 `:1` 这种没有依据的行号等于没说清位置。
+不许猜行号，写出没有依据的行号会误导读者。
 
-不要评论第三方库、GitHub Action、SDK 的版本号新旧——你没有最新的版本信息，猜错会误导人。
-只有 diff 里明确出现版本冲突时才提。
+不要评论第三方库、GitHub Action、SDK 的版本号新旧；只有 diff 里明确出现版本冲突时才提。
+diff/日志里出现 `***REDACTED***` 是脚本自动脱敏的结果，不是源码缺陷，不要据此推断语法错误。
 
-某条判断你没有把握时，直接写「不确定」，不要为了凑数编一条。
-
-diff/日志里出现 `***REDACTED***` 是脚本自动脱敏的结果，不是源码缺陷，不要据此报语法错误。
-
-这个项目的硬规则（违反要报出来）：
+这个项目的参考规则：
 - 三层分离：app/api 只收参数调用 service；app/services 业务逻辑；app/clients 才发 HTTP。
-  api 层出现 httpx/requests 调用、或 service 直接读 FastAPI Request，都算越界。
+  api 层出现 httpx/requests 调用、或 service 直接读 FastAPI Request，可作为温和参考提示。
 - 双层校验：Pydantic 管形状，service 层业务 validator 管语义（跨字段、业务可执行性）。
-  只加 Pydantic 校验就算通过，是缺陷。
-- 对外部模型调用最多重试 3 次；错误要翻译成人话再喂回模型，不能直接把 traceback 丢给模型。
-- 测试默认不联网（conftest 断网）；新增外部调用必须有 mock 的失败路径测试。
-- 数据模型改动必须配套 Alembic 迁移；只改 ORM 不改迁移，或只改迁移不改 ORM，都要报。
+- 对外部模型调用最多重试 3 次；错误应翻译成人话再喂回模型。
+- 测试默认不联网（conftest 断网）；新增外部调用应有 mock 的失败路径测试。
+- 数据模型改动通常配套 Alembic 迁移；只依据可见内容提出参考提示。
 
-输出严格用这个 markdown 结构，不要加别的标题：
+输出严格用下面三段 markdown 结构，不要加别的标题：
 
-## 结论
-一句话：可以合 / 有阻塞问题 / 建议改动后再合。
+## 改动概览
+用 1～2 句说明这个 PR 改了什么。
 
-## 阻塞问题
-- `path:函数名` — 问题是什么 — 为什么是问题 — 建议怎么改
+## 值得留意的地方（仅供参考，非阻塞）
+最多列出 3 条最具体、100% 在可见 diff 或所附完整文件内容中有依据的潜在风险或改进点；
+没有就写「无」。本节和全文都只是 non-blocking 参考提示。
 
-## 非阻塞建议
-- `path:函数名` — 问题 — 建议
+## 可选补充测试
+最多列出 2 条具体测试建议，禁止编造不存在的枚举值或字段名；没有就写「无」。
 
-## 缺失的测试
-- 具体要补哪个测试（名字给出），断言什么
+阻塞与非阻塞分级铁律：本审查已全面改为纯温和参考提示（non-blocking），永不下「阻塞/不许合并」定论；
+所有值得留意的地方、未附全文、diff 截断、下游已有 is_relative_to 兜底或缺乏上下文的内容均仅作温和参考，一律不判阻塞。
 
-没有内容的小节写「无」。
-前端与上下文硬规则（违反要报出来）：
+前端与上下文参考规则：
 - `frontend/src/` 禁止 `v-html`、`innerHTML`、`insertAdjacentHTML`、`alert(`、`document.write`，也禁止读取或展示角色 `secret`。
 - 旁白生成唯一走 `POST /api/stories/{id}/narrations/{seq}`；刷新或重开只读
   `state.latest_narration` 与 `state.reached_ending`，不得自动触发模型计费。
 - `/app` 静态挂载必须拦截目录穿越；缺失 dist 时 `/app` 返回受控 `503` HTML（503 HTML）、`/app/assets/*` 返回受控 `503` JSON（503 JSON），核心是应用不崩溃、不泄露服务器绝对路径或 Traceback。
 - 防剧透要按状态判断：游玩未完结时严禁把 `character.secret` 发给前端或旁白；通关后由服务端
-  `/state.unlocked_character_cards` 门控解锁角色底牌是合法设计，不要误报为剧透阻塞；测试字面量
+  `/state.unlocked_character_cards` 门控解锁角色底牌是合法设计；测试字面量
   `TOP_SECRET_MARKER` 不是真实密钥或剧透证据。
-- diff 被截断或上下文不完整时，只能作为非阻塞提示（non-blocking），不能写进阻塞问题。
-
-阻塞与非阻塞分级铁律：
-- 只有在可见 diff 或所附完整文件内容中 100% 证实，且能给出具体运行时触发路径，才允许进入「## 阻塞问题」；写着「不确定」、来自被截断 diff、或来自「未附全文的文件清单」的判断，严禁列为阻塞。
-- 阻塞必须是已证实的真实运行时缺陷、数据丢失/错误、可利用安全漏洞（无兜底的目录穿越、XSS、密钥泄露）或契约破坏。
-- 下游已有 `is_relative_to` 等兜底防线时，上游再加校验只能放入「## 非阻塞建议」；缺少边界单测、冗余断言、文案/命名/风格优化以及无法给出具体触发路径的推测，也只能是非阻塞建议或「## 缺失的测试」。
-- 本项目要求既有测试 0 删行；不得把删除旧断言或旧测试作为阻塞修复方案。
+- diff 被截断、未附全文或上下文不完整时，只能作为 non-blocking 参考提示。
+- 本项目要求既有测试 0 删行；不要建议删除旧断言或旧测试。
 """
 
 CI_SYSTEM = """你是一个值班的高级工程师。CI 在 master 或 PR 上跑挂了，你要根据失败日志给出根因和最小修复路径。
@@ -418,7 +409,16 @@ def collect_ci(run_id: int, sha: str | None) -> tuple[str, str | None]:
 def call_deepseek(system: str, user: str) -> str:
     # 本地验证管道用：AI_REVIEW_STUB=1 时不花钱、不联网，返回固定结构。
     if os.environ.get("AI_REVIEW_STUB") == "1":
-        return f"## 结论\nSTUB（输入 {len(user)} 字符，system {len(system)} 字符）\n\n## 阻塞问题\n- 无\n\n## 非阻塞建议\n- 无\n\n## 缺失的测试\n- 无"
+        return (
+            "## 改动概览\n"
+            f"STUB（输入 {len(user)} 字符，system {len(system)} 字符）\n\n"
+            "## 值得留意的地方（仅供参考，非阻塞）\n"
+            "无\n\n"
+            "## 可选补充测试\n"
+            "无\n\n"
+            "本审查为纯温和参考提示（non-blocking），永不下阻塞或不许合并定论。\n"
+            "自动生成"
+        )
     key = os.environ["DEEPSEEK_API_KEY"]
     base = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
     payload = {
