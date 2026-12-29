@@ -112,4 +112,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ blueprint }),
     }),
+  checkStory: (publicId: string) =>
+    request<CheckStoryPlanData>(`/api/stories/${encodeURIComponent(publicId)}/check`),
 };

@@ -17,4 +17,9 @@
 - 新增 `POST /api/story-plans/check` 的前端类型与确定性请求封装，剧本抽屉可运行全路径体检并展示完整性、死路、不可达结局和指标覆盖区间。
 - 新增蓝图 JSON 体检弹层，前端先做 JSON 对象校验后再请求，支持 Esc、遮罩关闭和滚动锁定。
 - 通关结局页新增按需缓存的隐藏结局最短路线，展示命中率与样本路径，并可从第 2 集分叉重玩。未完结时体检区不输出结局标题和选择样本。
-- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（490 passed, 3 warnings）均通过。
+- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（491 passed, 3 warnings）均通过。
+
+## 方案 1 增量：存档级体检接口（2026-12-29）
+
+- 抽屉与通关页改用 `GET /api/stories/{public_id}/check`，首页外部 JSON 体检继续使用 `POST /api/story-plans/check`。
+- 存档切换和结局切换会清空路线缓存，体检 GET 请求不携带模型密钥请求头。

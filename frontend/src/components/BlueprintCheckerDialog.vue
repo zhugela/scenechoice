@@ -13,7 +13,7 @@ const loading = ref(false);
 
 function close(): void { emit("close"); }
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") close();
+  if (event.key === "Escape" && props.open) close();
 }
 function formatPath(path: PathStep[]): string {
   return path.map((step) => `第 ${step.episode_number} 集：${step.choice_text}`).join(" → ");

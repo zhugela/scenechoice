@@ -13,6 +13,7 @@ const props = defineProps<{
   storyTitle: string;
   genre: string;
   blueprint?: StoryBlueprint | null;
+  publicId: string;
   unlockedCharacterCards?: UnlockedCharacterCard[] | null;
   episodeCount?: number;
   forking?: boolean;
@@ -77,7 +78,7 @@ async function toggleHiddenRoutes(): Promise<void> {
   routeLoading.value = true;
   routeError.value = "";
   try {
-    routeResult.value = await api.checkBlueprint(props.blueprint);
+    routeResult.value = await api.checkStory(props.publicId);
   } catch (error) {
     routeError.value = error instanceof Error ? error.message : "路线体检暂时失败，请稍后重试。";
   } finally {
@@ -110,7 +111,7 @@ async function savePoster(): Promise<void> {
 }
 
 watch(
-  () => [props.ending.ending_key, props.unlockedCharacterCards, props.blueprint],
+  () => [props.publicId, props.ending.ending_key, props.unlockedCharacterCards, props.blueprint],
   () => {
     characterCardsOpen.value = false;
     posterStatus.value = "";

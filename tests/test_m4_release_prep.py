@@ -358,7 +358,7 @@ def test_checker_ui_and_hidden_route_contracts() -> None:
     assert "modelHeaders()" not in check_chunk and '"X-DeepSeek-API-Key"' not in check_chunk
     for needle in ("全路径体检", "运行全路径体检", "metric_coverage", "dead_end_count", "unreachable_ending_ids"):
         assert needle in drawer
-    for needle in ("查看隐藏结局最短路线", "sample_path", "hit_rate", "从第 2 集分叉试这条线", "checkBlueprint"):
+    for needle in ("查看隐藏结局最短路线", "sample_path", "hit_rate", "从第 2 集分叉试这条线", "checkStory"):
         assert needle in ending
     for needle in ("JSON.parse", "运行全路径仿真", "validator_issues", "dead_end_samples", "metric_coverage", "Escape", "overflow"):
         assert needle in dialog
@@ -369,3 +369,18 @@ def test_checker_ui_and_hidden_route_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_story_check_get_contract_has_no_model_key_header() -> None:
+    src = ROOT / "frontend/src"
+    api = (src / "api.ts").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    dialog = (src / "components/BlueprintCheckerDialog.vue").read_text(encoding="utf-8")
+    assert "checkStory" in api and "/api/stories/${encodeURIComponent(publicId)}/check" in api
+    check_start = api.index("checkStory:")
+    assert "modelHeaders()" not in api[check_start:]
+    assert '"X-DeepSeek-API-Key"' not in api[check_start:]
+    assert "api.checkStory(props.storyState.public_id)" in drawer
+    assert "api.checkStory(props.publicId)" in ending
+    assert "event.key === \"Escape\" && props.open" in dialog

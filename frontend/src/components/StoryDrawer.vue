@@ -36,7 +36,7 @@ async function runChecker(): Promise<void> {
   checkerLoading.value = true;
   checkerError.value = "";
   try {
-    checkerResult.value = await api.checkBlueprint(props.blueprint);
+    checkerResult.value = await api.checkStory(props.storyState.public_id);
   } catch (error) {
     checkerError.value = error instanceof Error ? error.message : "体检暂时失败，请稍后重试。";
   } finally {
@@ -52,10 +52,10 @@ watch(() => props.open, (open) => {
   if (typeof document === "undefined") return;
   document.body.style.overflow = open ? "hidden" : "";
 });
-watch(() => props.blueprint, () => {
+watch(() => props.storyState.public_id, () => {
   checkerResult.value = null;
   checkerError.value = "";
-}, { deep: false });
+});
 
 onMounted(() => document.addEventListener("keydown", onKeydown));
 onBeforeUnmount(() => {

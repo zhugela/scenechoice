@@ -161,6 +161,7 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
         :story-title="store.blueprint?.title ?? ''"
         :genre="store.blueprint?.genre ?? ''"
         :blueprint="store.blueprint"
+        :public-id="store.publicId ?? ''"
         :episode-count="store.blueprint?.episode_count ?? completedEpisodes"
         :forking="store.forking"
         :unlocked-character-cards="store.storyState?.unlocked_character_cards ?? null"
