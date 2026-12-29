@@ -51,6 +51,9 @@ async function copyPresetShare(presetId: string): Promise<void> {
   presetShareStatus.value = { ...presetShareStatus.value, [presetId]: await copyShareUrl(buildPresetShareUrl(presetId)) };
 }
 const STORY_STATUS_LABELS: Record<string, string> = { ready: "待开局", in_progress: "进行中", completed: "已完结", abandoned: "已放弃" };
+const inspirationTemplates = ["悬疑 · 暴雨孤岛", "职场 · 晋升前夜", "科幻 · 末班循环", "都市 · 遗产博弈"];
+const inspirationCopies = ["暴雨封锁孤岛，唯一的求救信号却来自已经失踪三天的自己。", "晋升名单公布前夜，我发现老板的秘密竟写着我的名字。", "末班列车每次抵达同一站，我却是车上唯一记得上一圈的人。", "继承遗产的条件是找出家族里最想让我消失的人。"];
+function applyInspiration(index: number): void { if (busy.value) return; inspiration.value = inspirationCopies[index]; inspirationInput.value?.focus(); }
 function storyStatusText(status: string): string { return STORY_STATUS_LABELS[status] ?? status; }
 async function submit() {
   const text = inspiration.value.trim();
@@ -88,6 +91,9 @@ onMounted(async () => {
     <section class="inspiration-card">
       <label for="inspiration">你的灵感</label>
       <textarea id="inspiration" ref="inspirationInput" v-model="inspiration" maxlength="500" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" :disabled="busy" />
+      <div class="inspiration-capsules" aria-label="灵感模板">
+        <button v-for="(template, index) in inspirationTemplates" :key="template" class="inspiration-capsule" type="button" :disabled="busy" @click="applyInspiration(index)">{{ template }}</button>
+      </div>
       <div class="create-bar">
         <div class="episode-switch" role="group" aria-label="剧集长度">
           <button type="button" :class="{ selected: episodeCount === 3 }" :disabled="busy" @click="episodeCount = 3">3 集短剧</button>
@@ -174,5 +180,5 @@ onMounted(async () => {
       </div>
     </section>
   </main>
-  <BlueprintCheckerDialog :open="checkerOpen" @close="checkerOpen = false" />
+  <BlueprintCheckerDialog :open="checkerOpen" :current-blueprint="store.blueprint" @close="checkerOpen = false" />
 </template>

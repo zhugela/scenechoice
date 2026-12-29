@@ -7,7 +7,7 @@ import type { CheckStoryPlanData, PathStep, StoryBlueprint } from "@/types";
 import type { RoadmapIssue } from "@/components/BranchRoadmapSvg.vue";
 import { repairBlueprint } from "@/utils/blueprintRepair";
 
-const props = defineProps<{ open: boolean }>();
+const props = defineProps<{ open: boolean; currentBlueprint?: StoryBlueprint | null }>();
 const emit = defineEmits<{ (event: "close"): void }>();
 const rawJson = ref("");
 const result = ref<CheckStoryPlanData | null>(null);
@@ -20,6 +20,9 @@ const repairSummary = ref("");
 const selectedIssue = ref<RoadmapIssue | null>(null);
 const jsonEditor = ref<HTMLTextAreaElement | null>(null);
 const canRepair = computed(() => Boolean(result.value && (result.value.dead_end_count > 0 || result.value.unreachable_ending_ids.length > 0 || result.value.validator_issues.length > 0)));
+function formatJson(): void { try { rawJson.value = JSON.stringify(JSON.parse(rawJson.value), null, 2); error.value = ""; } catch { error.value = "JSON 格式不正确，请检查引号、逗号和括号。"; } }
+function clearChecker(): void { rawJson.value = ""; result.value = null; checkedBlueprint.value = null; error.value = ""; repairError.value = ""; repairSummary.value = ""; selectedIssue.value = null; }
+function importCurrentBlueprint(): void { if (!props.currentBlueprint) return; rawJson.value = JSON.stringify(props.currentBlueprint, null, 2); result.value = null; error.value = ""; repairError.value = ""; repairSummary.value = ""; selectedIssue.value = null; }
 
 function close(): void { emit("close"); }
 function onKeydown(event: KeyboardEvent): void {
@@ -112,6 +115,7 @@ onBeforeUnmount(() => {
         <button class="ghost" type="button" aria-label="关闭蓝图体检" @click="close">×</button>
       </header>
       <p class="checker-dialog-copy">粘贴 StoryBlueprint JSON，检查全路径可玩性、死路和结局可达性。</p>
+      <div class="checker-toolbar"><button class="ghost" type="button" @click="formatJson">格式化 JSON</button><button class="ghost" type="button" @click="clearChecker">清空</button><button v-if="props.currentBlueprint" class="ghost" type="button" @click="importCurrentBlueprint">从当前存档导入</button></div>
       <textarea ref="jsonEditor" v-model="rawJson" class="checker-json" aria-label="StoryBlueprint JSON" placeholder="在这里粘贴 JSON…" />
       <button class="primary checker-submit" type="button" :disabled="loading" @click="runCheck">{{ loading ? "仿真中…" : "运行全路径仿真" }}</button>
       <p v-if="error" class="checker-error" role="status">{{ error }}</p>

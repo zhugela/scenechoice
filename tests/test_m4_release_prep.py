@@ -529,3 +529,23 @@ def test_o2_keyboard_shortcuts_and_pace_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o3_inspiration_capsules_and_checker_tools_contracts() -> None:
+    src = ROOT / "frontend/src"
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    dialog = (src / "components/BlueprintCheckerDialog.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    for label in ("悬疑 · 暴雨孤岛", "职场 · 晋升前夜", "科幻 · 末班循环", "都市 · 遗产博弈"):
+        assert label in create
+    assert "applyInspiration" in create and "inspirationInput.value?.focus()" in create
+    assert "格式化 JSON" in dialog and "JSON.stringify(JSON.parse(rawJson.value), null, 2)" in dialog
+    assert "清空" in dialog and "clearChecker" in dialog
+    assert "从当前存档导入" in dialog and "currentBlueprint" in dialog
+    assert "inspiration-capsule" in styles and "checker-toolbar" in styles
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
