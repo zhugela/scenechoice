@@ -89,7 +89,7 @@ def test_list_endpoint_returns_three_presets_without_path_parameter_hijack(
         "last_subway",
     ]
     assert all(
-        set(item) == {"id", "title", "genre", "theme", "logline", "episode_count", "tagline"}
+        set(item) == {"id", "title", "genre", "theme", "logline", "episode_count", "tagline", "mood", "accent_color"}
         for item in body["data"]["items"]
     )
 
