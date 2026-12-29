@@ -643,3 +643,17 @@ def test_o9_streaming_narration_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o10_safe_area_focus_and_back_to_top_contracts() -> None:
+    src = ROOT / "frontend/src"
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    assert "env(safe-area-inset-bottom)" in styles and ":focus-visible" in styles
+    assert "回到顶部" in player and "scrollY > 320" in player and "prefers-reduced-motion" in player
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

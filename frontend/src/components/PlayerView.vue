@@ -14,6 +14,7 @@ import { playSoundCue } from "@/utils/soundCue";
 
 const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
+const showTopButton = ref(false);
 const drawerOpen = ref(false);
 const intertitleEpisode = ref<number | null>(null);
 const clueToast = ref("");
@@ -92,6 +93,7 @@ function savePosition() {
   localStorage.setItem(positionKey.value, String(window.scrollY));
 }
 function onScroll() {
+  showTopButton.value = window.scrollY > 320;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(savePosition, 200);
 }
@@ -161,6 +163,7 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <section class="player-view" :class="atmosphereClass" :style="{ '--beat-delay': props.pace === 'normal' ? '160ms' : props.pace === 'fast' ? '50ms' : '0ms' }">
     <div v-if="clueToast" class="clue-toast" role="status">{{ clueToast }}</div>
+    <button v-if="showTopButton" class="back-to-top" type="button" aria-label="回到顶部" @click="window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })">↑</button>
     <header class="play-topbar">
       <button class="ghost play-back" type="button" title="回到列表" @click="store.backToList()">←</button>
       <div class="play-heading">
