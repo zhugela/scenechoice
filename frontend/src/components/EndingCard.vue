@@ -113,6 +113,7 @@ async function savePoster(): Promise<void> {
     endingSummary: props.ending.summary,
     metrics: props.metrics,
     completedEpisodes: props.completedEpisodes,
+    clueProgress: props.clueProgress,
   });
 }
 async function copyStoryShare(): Promise<void> {

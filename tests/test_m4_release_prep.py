@@ -565,3 +565,18 @@ def test_o4_ending_share_text_and_theatre_achievement_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o5_recap_and_ending_poster_clue_contracts() -> None:
+    src = ROOT / "frontend/src"
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    poster = (src / "utils/endingPoster.ts").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    assert "前情提要" in player and "aria-expanded" in player and "buildChronicle" in player
+    assert "伏笔回收" in poster and "clueProgress" in poster and "clueProgress: props.clueProgress" in ending
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

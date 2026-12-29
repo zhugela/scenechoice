@@ -11,6 +11,7 @@ export interface EndingPosterInput {
   endingSummary: string;
   metrics: EndingPosterMetric[];
   completedEpisodes: number;
+  clueProgress?: { collected: number; total: number } | null;
 }
 
 const WIDTH = 750;
@@ -122,6 +123,7 @@ function drawPoster(input: EndingPosterInput): HTMLCanvasElement | null {
   context.fillStyle = "#f5d58a";
   context.font = "600 28px sans-serif";
   context.fillText(`共完成 ${input.completedEpisodes} 集 · 已达成结局`, 58, 1096);
+  if (input.clueProgress && input.clueProgress.total > 0) context.fillText(`伏笔回收 ${input.clueProgress.collected} / ${input.clueProgress.total}`, 58, 1128);
   context.fillStyle = "#b8c4c7";
   context.font = "22px sans-serif";
   context.fillText("幕择 SceneChoice", 58, 1152);

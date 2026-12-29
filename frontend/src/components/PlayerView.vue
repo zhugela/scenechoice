@@ -8,7 +8,7 @@ import StoryDrawer from "@/components/StoryDrawer.vue";
 import TensionBar from "@/components/TensionBar.vue";
 import { useStoryStore } from "@/stores/story";
 import type { CollectedClue } from "@/types";
-import { latestChoiceEcho } from "@/utils/chronicle";
+import { buildChronicle, latestChoiceEcho } from "@/utils/chronicle";
 import { splitNarrationBeats, splitNarrationDialogueBeats, splitNarrationSegments } from "@/utils/narrationFormat";
 import { playSoundCue } from "@/utils/soundCue";
 
@@ -76,6 +76,8 @@ const narrationBeats = computed(() => {
       : (narrationSegments.value.length > 0 ? [{ segments: narrationSegments.value, speaker: null }] : []);
 });
 const choiceEcho = computed(() => latestChoiceEcho(store.storyState?.recent_state_changes, store.blueprint));
+const chronicle = computed(() => buildChronicle(store.storyState?.recent_state_changes, store.blueprint));
+const recapOpen = ref(false);
 const episodeProgress = computed(() => {
   const total = store.blueprint?.episode_count ?? store.storyState?.episodes.length ?? 0;
   const current = episode.value?.number ?? completedEpisodes.value + 1;
@@ -113,12 +115,14 @@ onBeforeUnmount(() => {
   if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
 });
 watch(() => store.publicId, () => {
+  recapOpen.value = false;
   drawerOpen.value = false;
   intertitleEpisode.value = null;
   clueToast.value = "";
   knownClueCount = store.storyState?.collected_clues?.length ?? 0;
   requestAnimationFrame(restorePosition);
 });
+watch(() => episodeProgress.value.current, () => { recapOpen.value = false; });
 watch(() => store.storyState?.collected_clues?.length ?? 0, (count) => {
   if (count > knownClueCount) {
     const clue = store.storyState?.collected_clues?.[count - 1];
@@ -179,6 +183,10 @@ function onKeydown(event: KeyboardEvent): void {
     </div>
 
     <main class="reading-stage">
+      <div v-if="episodeProgress.current >= 2 && chronicle.length > 0 && !store.reachedEnding" class="recap-wrap">
+        <button class="recap-toggle" type="button" :aria-expanded="recapOpen" @click="recapOpen = !recapOpen">前情提要 · 已历 {{ chronicle.length }} 幕</button>
+        <ol v-if="recapOpen" class="recap-list"><li v-for="entry in chronicle" :key="entry.sequence">第 {{ entry.episodeNumber }} 集 · {{ entry.choiceText }}</li></ol>
+      </div>
       <EpisodeIntertitle
         v-if="intertitleEpisode !== null"
         :episode-number="intertitleEpisode"
