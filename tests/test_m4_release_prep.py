@@ -247,3 +247,32 @@ def test_run_local_check_only_works_from_outside_repository(tmp_path: Path) -> N
     assert "http://127.0.0.1:8020/app/" in output
     assert "http://127.0.0.1:8020/ui" in output
     assert "CHECK_ONLY_PASS" in output
+
+
+def test_m5_1_frontend_minimal_theater_contracts() -> None:
+    src = ROOT / "frontend/src"
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    chronicle = (src / "utils/chronicle.ts").read_text(encoding="utf-8")
+    api = (src / "api.ts").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    types = (src / "types.ts").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+
+    assert "buildChronicle" in chronicle and "latestChoiceEcho" in chronicle
+    assert drawer.strip() and "Escape" in drawer
+    assert "forkStory" in api and "/fork" in api
+    assert "forkFromEpisode" in store and "forking" in store
+    assert "ForkStoryOutcome" in types and "CharacterPublicBlueprint" in types and "StoryStateChange" in types
+    assert "写一句灵感，演完一部互动短剧。" in create
+    assert "3 集短剧" in create and "5 集长剧" in create and "开拍" in create
+    assert "StoryDrawer" in player and "progress-thread" in player and "2px" in styles
+    assert "分叉重玩" in ending and "fromEpisode" in ending
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

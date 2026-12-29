@@ -1,5 +1,6 @@
 import type {
   ApiEnvelope,
+  ForkStoryOutcome,
   NarrationData,
   PlayOutcome,
   StoryDetail,
@@ -76,4 +77,9 @@ export const api = {
       `/api/stories/${encodeURIComponent(publicId)}/narrations/${sequence}`,
       { method: "POST" },
     ),
+  forkStory: (publicId: string, fromEpisode: number) =>
+    request<ForkStoryOutcome>(`/api/stories/${encodeURIComponent(publicId)}/fork`, {
+      method: "POST",
+      body: JSON.stringify({ from_episode: fromEpisode }),
+    }),
 };

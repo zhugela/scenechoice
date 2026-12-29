@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**449 passed, 2 warnings**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**450 passed, 3 warnings**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,17 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 043（PR #20/#21 合体同步）
+
+- 2026-12-29：`m4/dev` 合并 `origin/master` `b385b5e`，仅 `docs/harness/progress.md` 发生文本冲突；完整保留 PR #20 的分叉接口、剧本路径校验、测试与 Session 记录，以及 PR #21 的暗夜剧场前端与分叉重玩接入。
+- 合体后的验证：`pytest -q` → **450 passed, 3 warnings**；`compileall` 与 `harness_gc --check-links --check-features` 均通过；R14 `blocked` 状态保持不变。
+
+### Session 040（M5-1 暗夜剧场极简前端与分叉重玩）
+
+- 2026-12-29 基于 `a648e13` 完成纯前端重构：单栏沉浸阅读、简洁首页、响应式进度丝线、剧本抽屉、角色公开档案、选择编年史与上一幕回显。
+- 补齐 `CharacterPublicBlueprint`、`StoryStateChange`、`ForkStoryOutcome` 类型，新增 `/fork` API 与 `forkFromEpisode` 异步隔离动作；结局卡支持从第 N 集分叉重玩，并保留结局图鉴、角色底牌和海报导出契约。
+- 验证：`npm run typecheck`、`npm run build`、`python -m compileall -q app tests scripts`、`python scripts/harness_gc.py --check-links --check-features` 均通过；全量 `pytest -q` → **430 passed, 3 warnings**；`frontend/src` 六项安全禁用词扫描 0 命中。
 
 ### Session 042（真产品拼图 2：互动剧全路径仿真校验器 Playable-Path Checker + POST /api/story-plans/check · pipeline/control 合流）
 

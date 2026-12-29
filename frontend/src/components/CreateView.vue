@@ -8,18 +8,8 @@ const inspiration = ref("");
 const episodeCount = ref<3 | 5>(3);
 const listPanel = ref<HTMLElement | null>(null);
 const inspirationInput = ref<HTMLTextAreaElement | null>(null);
-
-const STORY_STATUS_LABELS: Record<string, string> = {
-  ready: "待开局",
-  in_progress: "进行中",
-  completed: "已完结",
-  abandoned: "已放弃",
-};
-
-function storyStatusText(status: string): string {
-  return STORY_STATUS_LABELS[status] ?? status;
-}
-
+const STORY_STATUS_LABELS: Record<string, string> = { ready: "待开局", in_progress: "进行中", completed: "已完结", abandoned: "已放弃" };
+function storyStatusText(status: string): string { return STORY_STATUS_LABELS[status] ?? status; }
 async function submit() {
   const text = inspiration.value.trim();
   if (text.length < 5) {
@@ -29,7 +19,6 @@ async function submit() {
   }
   await store.createStory(text, episodeCount.value);
 }
-
 onMounted(async () => {
   const focus = store.homeFocus;
   store.homeFocus = null;
@@ -47,61 +36,40 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="panel">
-    <h2>新建故事</h2>
-    <textarea
-      v-model="inspiration"
-      ref="inspirationInput"
-      maxlength="500"
-      placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑"
-      :disabled="store.creating || store.opening"
-    />
-    <div class="create-actions">
-      <select
-        v-model.number="episodeCount"
-        class="episode-select"
-        aria-label="集数选择"
-        :disabled="store.creating || store.opening"
-      >
-        <option :value="3">3 集</option>
-        <option :value="5">5 集</option>
-      </select>
-      <button
-        class="primary"
-        type="button"
-        :disabled="store.creating || store.opening"
-        @click="submit()"
-      >
-        {{ store.creating ? "生成中…" : "生成故事（调用一次模型）" }}
-      </button>
-    </div>
+  <main class="home-view">
+    <section class="home-hero">
+      <div class="brand-kicker">幕择 · SCENECHOICE</div>
+      <h2>写一句灵感，演完一部互动短剧。</h2>
+      <p>规则决定走向与结局，AI 只负责把这一幕写活。</p>
+    </section>
 
-    <ol v-if="store.creating || store.stages.some((stage) => stage.state !== 'pending')" class="stages">
-      <li v-for="stage in store.stages" :key="stage.key" :class="stage.state">
-        <span>{{ stage.state === "done" ? "✓" : stage.state === "active" ? "…" : "·" }}</span>
-        <span>{{ stage.label }}</span>
-      </li>
-    </ol>
-  </section>
-
-  <section ref="listPanel" class="panel">
-    <h2>已有存档</h2>
-    <div v-if="store.loadingList" class="muted">加载中…</div>
-    <div v-else-if="store.stories.length === 0" class="muted">还没有存档。</div>
-    <div v-else class="story-list">
-      <button
-        v-for="story in store.stories"
-        :key="story.public_id"
-        class="story-item"
-        type="button"
-        :disabled="store.creating || store.opening"
-        @click="store.openStory(story.public_id)"
-      >
-        <div class="t">{{ story.title }}</div>
-        <div class="m">
-          {{ story.genre }} · {{ story.episode_count }} 集 · {{ storyStatusText(story.status) }}
+    <section class="inspiration-card">
+      <label for="inspiration">你的灵感</label>
+      <textarea id="inspiration" ref="inspirationInput" v-model="inspiration" maxlength="500" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" :disabled="store.creating || store.opening" />
+      <div class="create-bar">
+        <div class="episode-switch" role="group" aria-label="剧集长度">
+          <button type="button" :class="{ selected: episodeCount === 3 }" :disabled="store.creating || store.opening" @click="episodeCount = 3">3 集短剧</button>
+          <button type="button" :class="{ selected: episodeCount === 5 }" :disabled="store.creating || store.opening" @click="episodeCount = 5">5 集长剧</button>
         </div>
-      </button>
-    </div>
-  </section>
+        <button class="shoot-button" type="button" :disabled="store.creating || store.opening" @click="submit()">{{ store.creating ? "生成中…" : "开拍 →" }}</button>
+      </div>
+      <p class="muted model-note">会调用一次模型生成蓝图，之后每次选择由规则推进。</p>
+      <ol v-if="store.creating || store.stages.some((stage) => stage.state !== 'pending')" class="stages">
+        <li v-for="stage in store.stages" :key="stage.key" :class="stage.state"><span>{{ stage.state === "done" ? "✓" : stage.state === "active" ? "…" : "·" }}</span><span>{{ stage.label }}</span></li>
+      </ol>
+    </section>
+
+    <section ref="listPanel" class="archive-section">
+      <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部</span></div>
+      <div v-if="store.loadingList" class="muted">加载中…</div>
+      <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>
+      <div v-else class="story-list">
+        <button v-for="story in store.stories" :key="story.public_id" class="story-item" type="button" :disabled="store.creating || store.opening" @click="store.openStory(story.public_id)">
+          <span class="story-status-dot" :class="story.status"></span>
+          <span class="story-copy"><strong>{{ story.title }}</strong><small>{{ story.genre }} · {{ story.episode_count }} 集 · {{ storyStatusText(story.status) }}</small></span>
+          <span class="story-arrow">→</span>
+        </button>
+      </div>
+    </section>
+  </main>
 </template>

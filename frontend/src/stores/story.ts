@@ -81,6 +81,7 @@ export const useStoryStore = defineStore("story", {
     creating: false,
     playing: false,
     narrating: false,
+    forking: false,
     narratedThroughSequence: 0,
     homeFocus: null as HomeFocus | null,
     error: null as string | null,
@@ -188,6 +189,7 @@ export const useStoryStore = defineStore("story", {
       this.lastFailedAction = null;
       this.playing = false;
       this.narrating = false;
+      this.forking = false;
       this.opening = true;
       try {
         const [detail, state] = await Promise.all([
@@ -321,6 +323,31 @@ export const useStoryStore = defineStore("story", {
       }
     },
 
+    async forkFromEpisode(fromEpisode: number) {
+      if (!this.publicId || this.forking) return;
+      const targetId = this.publicId;
+      const activeSeq = viewSeq;
+      this.forking = true;
+      this.error = null;
+      try {
+        const forked = await api.forkStory(targetId, fromEpisode);
+        if (this.publicId !== targetId || activeSeq !== viewSeq) return;
+        await this.openStory(forked.public_id);
+        if (this.publicId === forked.public_id) {
+          void this.loadStories();
+        }
+      } catch (error) {
+        if (this.publicId !== targetId || activeSeq !== viewSeq) return;
+        if (error instanceof ApiError && error.status === 404 && error.code !== 40401) {
+          this.error = "当前服务端尚未启用平行宇宙分叉接口，待后端上线后即可从指定集数重玩。";
+        } else {
+          this.error = `分叉重玩没有开启：${errorText(error)}`;
+        }
+      } finally {
+        if (this.publicId === targetId && activeSeq === viewSeq) this.forking = false;
+      }
+    },
+
     async retryLastFailure() {
       const failed = this.lastFailedAction;
       if (!failed) return;
@@ -345,6 +372,7 @@ export const useStoryStore = defineStore("story", {
       this.opening = false;
       this.playing = false;
       this.narrating = false;
+      this.forking = false;
       this.publicId = null;
       this.blueprint = null;
       this.storyState = null;
