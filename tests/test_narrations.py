@@ -816,3 +816,63 @@ def test_unconfigured_narration_client_returns_uncached_50301() -> None:
             assert response.status_code == 503
             assert response.json()["code"] == 50301
             assert response.headers.get("Cache-Control") == "no-store"
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_narration_method_not_allowed_is_not_cached(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    method: str,
+) -> None:
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    for path in (_url("missing", 1), _url(public_id, sequence)):
+        response = api_client.request(method, path)
+        assert response.status_code == 405
+        assert response.headers.get("Cache-Control") == "no-store"
+
+    # Unrelated routes must not inherit NoStoreRoute's Cache-Control header on 405.
+    unrelated = api_client.request(method, "/health")
+    assert unrelated.status_code == 405
+    assert unrelated.headers.get("Cache-Control") != "no-store"
+
+
+def test_middleware_applies_route_headers_when_partial_match_omits_scope_route() -> None:
+    from fastapi import Request, Response
+    from app.api.narrations import NoStoreRoute
+    from app.middleware import add_request_context
+
+    app = create_app()
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": "PUT",
+        "path": "/api/stories/missing/narrations/1",
+        "raw_path": b"/api/stories/missing/narrations/1",
+        "root_path": "",
+        "scheme": "http",
+        "query_string": b"",
+        "headers": [],
+        "app": app,
+    }
+
+    async def partial_405(_request: Request) -> Response:
+        return Response(status_code=405)
+
+    included_resp = asyncio.run(add_request_context(Request(scope), partial_405))
+    assert included_resp.status_code == 405
+    assert included_resp.headers.get("Cache-Control") == "no-store"
+
+    # Also cover flat route lists (e.g. Starlette Router / older FastAPI) where
+    # app.routes holds APIRoute subclasses directly and scope["route"] is unset.
+    flat_route = NoStoreRoute(
+        "/api/stories/{public_id}/narrations/{sequence}",
+        endpoint=partial_405,
+        methods=["POST"],
+    )
+    flat_app = type("FlatRouterStub", (), {"routes": [flat_route]})()
+    flat_scope = {**scope, "app": flat_app}
+    flat_resp = asyncio.run(add_request_context(Request(flat_scope), partial_405))
+    assert flat_resp.status_code == 405
+    assert flat_resp.headers.get("Cache-Control") == "no-store"

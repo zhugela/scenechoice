@@ -380,3 +380,121 @@ def test_guard_detects_hardcoded_error_code_but_allows_doc_strings(
     assert len(violations) == 1
     assert "40401" in violations[0]
     assert "STORY_NOT_FOUND" in violations[0]
+
+
+def _is_allowed_api_router_alias(asname: str | None) -> bool:
+    if asname is None or asname == "router":
+        return True
+    return asname.endswith("_router") and len(asname) > len("_router")
+
+
+def _resolve_from_module(node: ast.ImportFrom, package_parts: list[str]) -> str:
+    if node.level > 0:
+        trim = node.level - 1
+        if trim > len(package_parts):
+            base_parts: list[str] = []
+        else:
+            base_parts = package_parts[: len(package_parts) - trim]
+        if node.module:
+            base_parts = [*base_parts, *node.module.split(".")]
+        return ".".join(base_parts)
+    return node.module or ""
+
+
+def find_main_api_import_violations(
+    main_file: Path,
+    *,
+    root: Path = PROJECT_ROOT,
+) -> list[str]:
+    """Ensure ``app/main.py`` only imports ``router`` (alias ``router`` or ``*_router``) from ``app.api.*``."""
+    rel = _relative_posix(main_file, root)
+    package_parts = _package_parts_for_file(main_file, root)
+    tree = ast.parse(main_file.read_text(encoding="utf-8"), filename=str(main_file))
+    violations: list[str] = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if _matches_module_prefix(alias.name, "app.api"):
+                    violations.append(
+                        f"{rel}:{node.lineno} directly imports '{alias.name}' "
+                        "(rule: import only 'router' via 'from app.api.<module> import router')"
+                    )
+        elif isinstance(node, ast.ImportFrom):
+            base = _resolve_from_module(node, package_parts)
+            if base == "app":
+                for alias in node.names:
+                    if alias.name in {"api", "*"}:
+                        violations.append(
+                            f"{rel}:{node.lineno} imports '{alias.name}' from 'app' "
+                            "(rule: import only 'router' from concrete 'app.api.<module>')"
+                        )
+            elif base == "app.api":
+                for alias in node.names:
+                    violations.append(
+                        f"{rel}:{node.lineno} imports '{alias.name}' from 'app.api' "
+                        "(rule: import only 'router' from concrete 'app.api.<module>')"
+                    )
+            elif base.startswith("app.api."):
+                for alias in node.names:
+                    if alias.name != "router":
+                        violations.append(
+                            f"{rel}:{node.lineno} imports endpoint/symbol '{alias.name}' from '{base}' "
+                            "(rule: app/main.py may only import 'router' from app.api.*)"
+                        )
+                    elif not _is_allowed_api_router_alias(alias.asname):
+                        violations.append(
+                            f"{rel}:{node.lineno} imports '{base}.router' as '{alias.asname}' "
+                            "(rule: alias must be 'router' or '*_router')"
+                        )
+
+    return violations
+
+
+def test_main_only_imports_routers_from_api_modules() -> None:
+    """``app/main.py`` wires routers only and must never import concrete endpoint handlers."""
+    main_file = APP_ROOT / "main.py"
+    assert main_file.is_file(), "expected app/main.py"
+
+    violations = find_main_api_import_violations(main_file)
+    assert not violations, (
+        "app/main.py must only import router (as router or *_router) from app.api.*:\n"
+        + "\n".join(violations)
+    )
+
+
+def test_guard_detects_non_router_api_imports_in_main(tmp_path: Path) -> None:
+    app_dir = tmp_path / "app"
+    app_dir.mkdir(parents=True)
+    main_file = app_dir / "main.py"
+
+    main_file.write_text(
+        (
+            "from app.api.narrations import router as narrations_router\n"
+            "from app.api.play import router\n"
+            "from .api.stories import router as stories_router\n"
+        ),
+        encoding="utf-8",
+    )
+    assert find_main_api_import_violations(main_file, root=tmp_path) == []
+
+    main_file.write_text(
+        (
+            "from app.api.narrations import get_narration, router as narrations_router\n"
+            "from .api.narrations import NoStoreRoute\n"
+            "from app.api.play import router as play_handler\n"
+            "from app.api.stories import router as _router\n"
+            "from app.api import narrations\n"
+            "import app.api.narrations\n"
+            "from . import api\n"
+            "from app.api.story_plans import *\n"
+        ),
+        encoding="utf-8",
+    )
+    violations = find_main_api_import_violations(main_file, root=tmp_path)
+    assert len(violations) == 8
+    joined = "\n".join(violations)
+    assert "get_narration" in joined
+    assert "NoStoreRoute" in joined
+    assert "play_handler" in joined
+    assert "_router" in joined
