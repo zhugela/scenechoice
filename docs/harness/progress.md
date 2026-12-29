@@ -18,6 +18,17 @@
 
 ## 会话记录
 
+### Session 043（PR #20/#21 合体同步）
+
+- 2026-12-29：`m4/dev` 合并 `origin/master` `b385b5e`，仅 `docs/harness/progress.md` 发生文本冲突；完整保留 PR #20 的分叉接口、剧本路径校验、测试与 Session 记录，以及 PR #21 的暗夜剧场前端与分叉重玩接入。
+- 合体后的验证：`pytest -q` → **450 passed, 3 warnings**；`compileall` 与 `harness_gc --check-links --check-features` 均通过；R14 `blocked` 状态保持不变。
+
+### Session 040（M5-1 暗夜剧场极简前端与分叉重玩）
+
+- 2026-12-29 基于 `a648e13` 完成纯前端重构：单栏沉浸阅读、简洁首页、响应式进度丝线、剧本抽屉、角色公开档案、选择编年史与上一幕回显。
+- 补齐 `CharacterPublicBlueprint`、`StoryStateChange`、`ForkStoryOutcome` 类型，新增 `/fork` API 与 `forkFromEpisode` 异步隔离动作；结局卡支持从第 N 集分叉重玩，并保留结局图鉴、角色底牌和海报导出契约。
+- 验证：`npm run typecheck`、`npm run build`、`python -m compileall -q app tests scripts`、`python scripts/harness_gc.py --check-links --check-features` 均通过；全量 `pytest -q` → **430 passed, 3 warnings**；`frontend/src` 六项安全禁用词扫描 0 命中。
+
 ### Session 042（真产品拼图 2：互动剧全路径仿真校验器 Playable-Path Checker + POST /api/story-plans/check · pipeline/control 合流）
 
 - 2026-12-29 基于 `bec7612` 完成 `pipeline/dev`（`3a956a4`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `pipeline/control` 更新 PR #20。
