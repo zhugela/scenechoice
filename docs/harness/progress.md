@@ -9,14 +9,23 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：330 passed）
-- 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
-- 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`
-- 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**363 passed**）
+- 自动检查：push/PR 走 `.github/workflows/ci.yml`（含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
+- 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
+- 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
 - 当前 blocker：M1 阶段门卡在"个人掌握"这一条，实现与真实评测两条已过
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 030（五路并行闭环收口：M3 加固 + Harness L3/L6 + 独立变异与总集成实测）
+
+- 2026-12-29 严格按「开发分支实现 → `pipeline/review` 独立审查/打回复审 → `pipeline/verify` 集成脚本与变异实测 → 合流进 `pipeline/control`」闭环完成三路并行交付（`pipeline/dev` `a9489b1`、`pipeline/harness` `d7a3d11`、`pipeline/harness-guard` `04f2d99`，三路文件集完全正交零冲突）。
+- **独立变异验收补齐（`sc-m3-04` & `sc-m3-05`，R16）**：在 `pipeline/verify`（`bdbc429`）独立执行 6 项变异（`sc-m3-04` A 删 `no-store` / B `narrate()` 改回 GET / C 删旧 GET `deprecated=True`；`sc-m3-05` A 改走截断 `recent_changes` / B `reached_ending` 置 `None` / C `#ending` 改回 `insertAdjacentHTML`），6/6 精准击红并精确还原（SHA256 核验、零残留、复跑 `271 passed`）。
+- **M3 加固与审查回灌（`pipeline/dev` `813db84` + `a673fc5` + `a9489b1`）**：`app/main.py` 统一为 `/narrations/` 全部成功与错误响应（404/409/422/502/503/50301）加 `Cache-Control: no-store`；`app/services/story_store.py` 核实 `uq_endings_story_key` 唯一约束并加固确定性只读查询；`app/static/index.html` 全页清除 `innerHTML`/`insertAdjacentHTML`、补齐 `render()` 双空守卫与 `api.call` `!body` 判空、`openStory()` 成功后再清 DOM 避免切存档失败撕裂；追加 17 条测试（0 删除行）。
+- **Harness 第 3 层 + 第 6 层（`pipeline/harness-guard` `fa56d06` + `04f2d99`，`sc-infra-04`）**：新增 `tests/test_architecture_guard.py`（8 条 AST 机械护栏）、`scripts/harness_gc.py` + `tests/test_harness_gc.py`（8 条防漂移测试，复审捕获并修复 `lstrip("./")` 点号前缀 bug），升级 `.github/workflows/ci.yml`（`compileall` + 临时 SQLite `alembic check` + `harness_gc.py`），修复 `AGENTS.md` 断链并刷新 `docs/ARCHITECTURE.md` 与 `docs/quality/QUALITY_SCORE.md`。
+- **总集成实测（`pipeline/verify` `9f01367` → 合流 `pipeline/control`）**：`check.ps1`、`init.sh --skip-install`、`scripts/harness_verify.py --base master --check-test-deletions --json`（`ok=true, test_deletions=0, 363 passed, compileall clean, 临时库 alembic check 无差异`）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true, 33 files / 531 refs / broken=0 / errors=0`）全部退出码 0；新增守门变异 V1（注释 `app/main.py` `no-store` → 12 failed）与 V2（`app/schemas/stories.py` 临时导入 `app.models` → `test_architecture_guard.py` 1 failed）均精准击红并零残留还原，终态 **`363 passed, 2 warnings`**。
+- 下一步：推送 `origin/pipeline/control` 并向 `master` 提 PR 交由负责人审阅合并；产品进度层面仍等待负责人完成 M1 学习清单（`sc-m1-03`）与 M2/M3 读懂门口述。
 
 ### Session 029（Harness 工程基建完善 · pipeline/harness）
 

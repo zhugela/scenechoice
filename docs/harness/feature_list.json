@@ -400,9 +400,13 @@
       "evidence": [
         "2026-12-28 全量 259 → 266 passed，编译退出码 0",
         "test_post_persists_once_and_replays_across_turn_sequences 验证一次模型调用、一行旁白、同回合跨序号回放及两种方法的 no-store",
-        "test_ui_requests_narration_with_post 和 test_only_legacy_narration_get_is_deprecated 通过"
+        "test_ui_requests_narration_with_post 和 test_only_legacy_narration_get_is_deprecated 通过",
+        "2026-12-29 独立变异 A（app/api/narrations.py:162 删 Cache-Control: no-store）→ tests/test_narrations.py 1 failed, 31 passed（test_post_persists_once_and_replays_across_turn_sequences 红）；还原后 sha256 0cee6de6fae97635、复跑 32 passed",
+        "2026-12-29 独立变异 B（app/static/index.html:278 narrate() 改回 api.get）→ tests/test_frontend.py 1 failed, 3 passed（test_ui_requests_narration_with_post 红）；还原后 sha256 9d6938bc3d486202、复跑 4 passed",
+        "2026-12-29 独立变异 C（app/api/narrations.py:118 删旧 GET deprecated=True）→ tests/test_narrations.py 1 failed, 31 passed（test_only_legacy_narration_get_is_deprecated 红）；还原后复跑 32 passed；终态 271 passed 零残留",
+        "2026-12-29 加固回灌（pipeline/dev a9489b1 + pipeline/verify V1）：app/main.py 统一为 /narrations/ 全部成功与错误响应（404/409/422/502/503/50301）加 Cache-Control: no-store；变异 V1 注释中间件 → 12 failed，还原复跑 43 passed"
       ],
-      "notes": "独立变异验收待执行。旧 GET 首次请求仍可能写库并产生费用。"
+      "notes": "独立变异验收（A/B/C 三项 + 错误路径 no-store 变异 V1）已于 2026-12-29 全部通过并还原。唯一阻塞仍为负责人完成 docs/learning/read-gate-m3.md 第 4 批读懂门。旧 GET 首次请求仍可能写库并产生费用。"
     },
     {
       "id": "sc-m3-05",
@@ -418,9 +422,13 @@
       ],
       "evidence": [
         "2026-12-28 全量 266 → 271 passed，编译退出码 0，Alembic check 无差异",
-        "test_state_ending_survives_change_limit 与 test_ui_renders_reached_ending_separately_as_text 通过"
+        "test_state_ending_survives_change_limit 与 test_ui_renders_reached_ending_separately_as_text 通过",
+        "2026-12-29 独立变异 A（app/services/story_store.py:423-435 改依赖截断 recent_changes）→ tests/test_play_api.py 1 failed, 21 passed（test_state_ending_survives_change_limit 红）；还原后 sha256 b22dabc89bd82b99、复跑 22 passed",
+        "2026-12-29 独立变异 B（app/api/stories.py:269-278 reached_ending 置 None）→ tests/test_play_api.py 3 failed, 19 passed；还原后 sha256 c151a66b06b14317、复跑 22 passed",
+        "2026-12-29 独立变异 C（app/static/index.html:190-196 #ending 改回 insertAdjacentHTML）→ tests/test_frontend.py 1 failed, 3 passed（test_ui_renders_reached_ending_separately_as_text 红）；还原后复跑 4 passed；终态 271 passed 零残留",
+        "2026-12-29 加固回灌（pipeline/dev a9489b1）：全页零 innerHTML/insertAdjacentHTML、render() 双空守卫、openStory() 成功后再清 DOM 避免切存档失败撕裂、补测高指标无结局事件仍返回 null"
       ],
-      "notes": "独立变异验收待执行。"
+      "notes": "独立变异验收（A/B/C 三项）已于 2026-12-29 全部通过并还原。唯一阻塞仍为负责人完成 docs/learning/read-gate-m3.md 第 5 批读懂门。"
     },
     {
       "id": "sc-infra-03",
@@ -441,6 +449,24 @@
         "2026-12-29 tech-debt-tracker #3 与 #5 已归档至 Closed"
       ],
       "notes": "纯工程基建与测试，按 R14 置 passing。注：主工作树共享 .venv/Scripts/python.exe 在本机带有 Windows Low Mandatory Level 标签，check.ps1/init.sh/harness_verify.py 在探测到临时文件不可写时会自动回退到同 pyvenv.cfg 基础 Python 3.11 + 该 venv 的 site-packages。"
+    },
+    {
+      "id": "sc-infra-04",
+      "priority": 23,
+      "area": "engineering-infra",
+      "title": "Harness 第 3 层机械护栏 + CI 升级 + 第 6 层防漂移脚本与核心文档刷新",
+      "user_visible_behavior": "对外产品行为零变化。架构边界（schemas 禁 import models/services、非 clients 禁出网、play_engine 禁 import story_store、错误码单一来源）由 AST 测试机械守护；CI 接入 compileall、临时 SQLite alembic check 与 harness_gc 断链/特性表门禁；AGENTS.md/ARCHITECTURE.md/QUALITY_SCORE.md 刷新至当前 M0-M3 现状。",
+      "status": "passing",
+      "verification": [
+        "python scripts/harness_verify.py --base master --check-test-deletions --json",
+        "python scripts/harness_gc.py --check-links --check-features --json"
+      ],
+      "evidence": [
+        "2026-12-29 pipeline/review 复审通过（fa56d06 + 04f2d99，修掉 lstrip('./') 点号前缀 bug 并改用 importlib 加载脚本）",
+        "2026-12-29 pipeline/verify 总集成实测（9f01367）：check.ps1、init.sh --skip-install、harness_verify.py（363 passed, test_deletions=0, compileall clean, 临时库 alembic check 无差异）、harness_gc.py（33 files / 531 refs / broken=0 / errors=0）全部退出码 0",
+        "2026-12-29 守门变异 V2（app/schemas/stories.py 临时导入 app.models）→ test_architecture_guard.py 1 failed, 7 passed；还原后 8 passed，终态 363 passed 零残留"
+      ],
+      "notes": "纯机械护栏、CI、防漂移脚本与文档刷新，按 R14 置 passing。"
     }
   ]
 }
