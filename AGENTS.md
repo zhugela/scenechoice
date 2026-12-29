@@ -10,7 +10,7 @@ Do not optimize only for writing more code. Every completed module must eventual
 
 - M0 engineering foundation: complete.
 - M1 story-planning PoC implementation: complete.
-- M1 stage gate: not passed.
+- M1 stage gate: passed on 2026-12-29 (20/20 real evaluation + owner learning review complete).
 - Do not begin M2 until both conditions are met:
   1. a real DeepSeek 20-case evaluation reaches at least 16 structural passes;
   2. the owner completes the personal learning checks in `docs/learning/scenechoice-m1-learning-review.md`.
@@ -45,7 +45,7 @@ Before ending a session:
 | Product scope and spec | `docs/product-specs/index.md` |
 | Plans, milestones, what's next | `docs/PLANS.md`, `docs/exec-plans/active/` |
 | Tech debt and known gaps | `docs/exec-plans/tech-debt-tracker.md` |
-| Quality scorecard | `docs/QUALITY_SCORE.md` |
+| Quality scorecard | `docs/quality/QUALITY_SCORE.md` |
 | Reliability, retry, cost controls | `docs/RELIABILITY.md` |
 | Secrets, privacy, safety | `docs/SECURITY.md` |
 | Core engineering beliefs | `docs/design-docs/core-beliefs.md` |

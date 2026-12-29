@@ -1,7 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, RedirectResponse
-from pathlib import Path
 from starlette.exceptions import HTTPException
 
 from app.config import get_settings
@@ -24,6 +25,7 @@ def create_app() -> FastAPI:
     application = FastAPI(title=settings.app_name, debug=settings.debug)
 
     application.middleware("http")(add_request_context)
+
     application.add_exception_handler(AppError, handle_app_error)
     application.add_exception_handler(HTTPException, handle_http_error)
     application.add_exception_handler(RequestValidationError, handle_validation_error)

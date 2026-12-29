@@ -23,6 +23,7 @@ from app.schemas.stories import (
     EpisodeState,
     LatestNarration,
     MetricState,
+    ReachedEnding,
     StoryCreatedData,
     StoryCreatedResponse,
     StoryDetailData,
@@ -33,6 +34,7 @@ from app.schemas.stories import (
     StoryStateData,
     StoryStateResponse,
     StorySummary,
+    UnlockedCharacterCard,
 )
 from app.services.idempotency import (
     IDEMPOTENCY_KEY_MAX_LENGTH,
@@ -251,6 +253,8 @@ def get_story_state(
     story = loaded.story
     recent_changes = loaded.recent_changes
     latest = loaded.latest_narration
+    ending = loaded.reached_ending
+    unlocked_characters = loaded.unlocked_characters
     return StoryStateResponse(
         data=StoryStateData(
             public_id=story.public_id,
@@ -264,6 +268,16 @@ def get_story_state(
                 for episode in story.episodes
             ],
             last_sequence=recent_changes[0].sequence if recent_changes else 0,
+            reached_ending=(
+                ReachedEnding(
+                    ending_key=ending.key,
+                    title=ending.title,
+                    summary=ending.summary,
+                    category=ending.category,
+                )
+                if ending is not None
+                else None
+            ),
             latest_narration=(
                 LatestNarration(
                     sequence=latest.sequence,
@@ -271,6 +285,20 @@ def get_story_state(
                     model=latest.model,
                 )
                 if latest is not None
+                else None
+            ),
+            unlocked_character_cards=(
+                [
+                    UnlockedCharacterCard(
+                        id=character.key,
+                        name=character.name,
+                        role=character.role,
+                        goal=character.goal,
+                        hidden_truth=character.secret,
+                    )
+                    for character in unlocked_characters
+                ]
+                if unlocked_characters is not None
                 else None
             ),
             recent_state_changes=[

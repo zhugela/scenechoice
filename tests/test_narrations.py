@@ -657,3 +657,449 @@ def test_generation_does_not_retry_permanent_model_error(
     assert response.json()["code"] == 50302
     assert len(fake_client.calls) == 1, "不可重试错误只许问一次"
     assert _narration_count(session_factory) == 0
+
+
+def test_post_persists_once_and_replays_across_turn_sequences(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    public_id = _create_story(session_factory)
+    last = _advance(session_factory, public_id)
+    anchor = _choice_sequences(session_factory, public_id)[0]
+    assert anchor < last
+
+    first = api_client.post(_url(public_id, last))
+    assert first.status_code == 200
+    assert first.headers["Cache-Control"] == "no-store"
+    assert first.json()["data"]["sequence"] == anchor
+    assert first.json()["data"]["text"] == VALID_NARRATION
+    assert _narration_count(session_factory) == 1
+
+    for method, sequence in [("POST", last), ("POST", anchor), ("GET", last)]:
+        replay = api_client.request(method, _url(public_id, sequence))
+        assert replay.status_code == 200
+        assert replay.headers["Cache-Control"] == "no-store"
+        assert replay.json() == first.json()
+    assert len(fake_client.calls) == 1
+    assert _narration_count(session_factory) == 1
+
+
+def test_only_legacy_narration_get_is_deprecated(api_client: TestClient) -> None:
+    paths = api_client.get("/openapi.json").json()["paths"]
+    operations = paths["/api/stories/{public_id}/narrations/{sequence}"]
+    assert operations["get"]["deprecated"] is True
+    assert not operations["post"].get("deprecated", False)
+
+
+def test_post_distinguishes_missing_story_and_event(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    public_id = _create_story(session_factory)
+    for story, code in [("missing", 40401), (public_id, 40402)]:
+        response = api_client.post(_url(story, 999))
+        assert response.status_code == 404
+        assert response.json()["code"] == code
+    assert fake_client.calls == []
+
+
+def test_post_rejects_unsupported_blueprint_version(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    with session_factory() as session:
+        session.execute(
+            text("UPDATE stories SET blueprint_version = 0 WHERE public_id = :id"),
+            {"id": public_id},
+        )
+        session.commit()
+
+    response = api_client.post(_url(public_id, sequence))
+    assert response.status_code == 409
+    assert response.json()["code"] == 40902
+    assert fake_client.calls == []
+
+
+@pytest.mark.parametrize(
+    "outputs, status, code",
+    [
+        ([" "] * 3, 422, 42202),
+        ([DeepSeekClientError("denied", retryable=False, status_code=401)], 503, 50302),
+    ],
+)
+def test_post_model_failures_write_nothing(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+    outputs: list[str | Exception],
+    status: int,
+    code: int,
+) -> None:
+    fake_client.outputs = outputs.copy()
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    response = api_client.post(_url(public_id, sequence))
+    assert response.status_code == status
+    assert response.json()["code"] == code
+    assert len(fake_client.calls) == len(outputs)
+    assert _narration_count(session_factory) == 0
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_narration_lookup_and_validation_errors_are_not_cached(
+    api_client: TestClient, method: str
+) -> None:
+    for path, status in [
+        (_url("missing", 1), 404),
+        ("/api/stories/missing/narrations/invalid", 422),
+    ]:
+        response = api_client.request(method, path)
+        assert response.status_code == status
+        assert response.headers.get("Cache-Control") == "no-store"
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+@pytest.mark.parametrize(
+    "outputs, status",
+    [
+        ([" "] * 3, 422),
+        ([DeepSeekClientError("unavailable", retryable=False, status_code=502)], 502),
+        ([DeepSeekClientError("denied", retryable=False, status_code=401)], 503),
+    ],
+)
+def test_narration_generation_errors_are_not_cached(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+    method: str,
+    outputs: list[str | Exception],
+    status: int,
+) -> None:
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    fake_client.outputs = outputs.copy()
+
+    response = api_client.request(method, _url(public_id, sequence))
+
+    assert response.status_code == status
+    assert response.headers.get("Cache-Control") == "no-store"
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_narration_version_conflict_is_not_cached(
+    api_client: TestClient, session_factory: sessionmaker[Session], method: str
+) -> None:
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    with session_factory() as session:
+        story = session.scalar(select(Story).where(Story.public_id == public_id))
+        story.blueprint_version = 0
+        session.commit()
+
+    response = api_client.request(method, _url(public_id, sequence))
+
+    assert response.status_code == 409
+    assert response.headers.get("Cache-Control") == "no-store"
+
+
+def test_unconfigured_narration_client_returns_uncached_50301() -> None:
+    # conftest isolates the key and .env. Exercise the real client dependency.
+    with TestClient(create_app()) as client:
+        for method in ("POST", "GET"):
+            response = client.request(method, _url("missing", 1))
+            assert response.status_code == 503
+            assert response.json()["code"] == 50301
+            assert response.headers.get("Cache-Control") == "no-store"
+
+
+def test_unconfigured_narration_client_saved_turn_is_uncached_and_writes_nothing(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """The real dependency failure must keep a saved, uncached turn write-free."""
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    app = create_app()
+
+    def override_session() -> Generator[Session, None, None]:
+        with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db_session] = override_session
+    try:
+        # Deliberately do not override get_narration_client: the missing-key
+        # branch must come from the real dependency used by the route.
+        with TestClient(app) as client:
+            response = client.post(_url(public_id, sequence))
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 503
+    assert response.json()["code"] == 50301
+    assert response.headers.get("Cache-Control") == "no-store"
+    assert _narration_count(session_factory) == 0
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_narration_method_not_allowed_is_not_cached(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    method: str,
+) -> None:
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+
+    for path in (_url("missing", 1), _url(public_id, sequence)):
+        response = api_client.request(method, path)
+        assert response.status_code == 405
+        assert response.headers.get("Cache-Control") == "no-store"
+
+    # Unrelated routes must not inherit NoStoreRoute's Cache-Control header on 405.
+    unrelated = api_client.request(method, "/health")
+    assert unrelated.status_code == 405
+    assert unrelated.headers.get("Cache-Control") != "no-store"
+
+
+def test_middleware_applies_route_headers_when_partial_match_omits_scope_route() -> None:
+    from fastapi import Request, Response
+    from app.api.narrations import NoStoreRoute
+    from app.middleware import add_request_context
+
+    app = create_app()
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": "PUT",
+        "path": "/api/stories/missing/narrations/1",
+        "raw_path": b"/api/stories/missing/narrations/1",
+        "root_path": "",
+        "scheme": "http",
+        "query_string": b"",
+        "headers": [],
+        "app": app,
+    }
+
+    async def partial_405(_request: Request) -> Response:
+        return Response(
+            status_code=405,
+            headers={"Cache-Control": "public, max-age=60"},
+        )
+
+    included_resp = asyncio.run(add_request_context(Request(scope), partial_405))
+    assert included_resp.status_code == 405
+    assert included_resp.headers.get("Cache-Control") == "no-store"
+
+    # Also cover flat route lists (e.g. Starlette Router / older FastAPI) where
+    # app.routes holds APIRoute subclasses directly and scope["route"] is unset.
+    flat_route = NoStoreRoute(
+        "/api/stories/{public_id}/narrations/{sequence}",
+        endpoint=partial_405,
+        methods=["POST"],
+    )
+    flat_app = type("FlatRouterStub", (), {"routes": [flat_route]})()
+    flat_scope = {**scope, "app": flat_app}
+    flat_resp = asyncio.run(add_request_context(Request(flat_scope), partial_405))
+    assert flat_resp.status_code == 405
+    assert flat_resp.headers.get("Cache-Control") == "no-store"
+
+
+def test_same_prefix_story_routes_do_not_get_no_store_on_405(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+) -> None:
+    public_id = _create_story(session_factory)
+
+    for path in (f"/api/stories/{public_id}", f"/api/stories/{public_id}/state"):
+        response = api_client.put(path)
+        assert response.status_code == 405
+        assert "no-store" not in response.headers.get("Cache-Control", "")
+
+
+def test_openapi_operation_ids_are_unique_across_all_endpoints(
+    api_client: TestClient,
+) -> None:
+    schema = api_client.get("/openapi.json").json()
+    http_methods = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+    seen: dict[str, str] = {}
+
+    for path, path_item in schema["paths"].items():
+        for method, operation in path_item.items():
+            if method.lower() not in http_methods or not isinstance(operation, dict):
+                continue
+            operation_id = operation.get("operationId")
+            assert isinstance(operation_id, str) and operation_id, (
+                f"missing operationId for {method.upper()} {path}"
+            )
+            location = f"{method.upper()} {path}"
+            assert operation_id not in seen, (
+                f"duplicate operationId {operation_id!r} on {location} and {seen[operation_id]}"
+            )
+            seen[operation_id] = location
+
+    narration_ops = schema["paths"]["/api/stories/{public_id}/narrations/{sequence}"]
+    assert narration_ops["post"]["operationId"] != narration_ops["get"]["operationId"]
+
+
+def test_middleware_partial_match_ignores_coarse_mounts_and_inconsistent_leaves() -> None:
+    from fastapi import Request, Response
+    from fastapi.routing import APIRoute
+    from starlette.routing import Mount, Route
+    from app.api.narrations import NoStoreRoute
+    from app.middleware import add_request_context
+
+    async def dummy(_request: Request) -> Response:
+        return Response(status_code=405)
+
+    class CustomMount(Mount):
+        response_headers = {"Cache-Control": "no-store"}
+
+    mounted_app = type(
+        "MountedStub",
+        (),
+        {
+            "routes": [
+                CustomMount(
+                    "/api",
+                    routes=[
+                        NoStoreRoute("/secret", endpoint=dummy, methods=["POST"]),
+                        Route("/public", endpoint=dummy, methods=["GET"]),
+                    ],
+                ),
+                NoStoreRoute("/mixed", endpoint=dummy, methods=["POST"]),
+                APIRoute("/mixed", endpoint=dummy, methods=["GET"]),
+            ]
+        },
+    )()
+
+    def _make_scope(path: str) -> dict:
+        return {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "PUT",
+            "path": path,
+            "raw_path": path.encode("ascii"),
+            "root_path": "",
+            "scheme": "http",
+            "query_string": b"",
+            "headers": [],
+            "app": mounted_app,
+        }
+
+    # Exact leaf under Mount gets NoStoreRoute's header on 405.
+    secret_resp = asyncio.run(add_request_context(Request(_make_scope("/api/secret")), dummy))
+    assert secret_resp.headers.get("Cache-Control") == "no-store"
+
+    # Sibling route and unmatched subpath under coarse Mount must NOT inherit no-store.
+    for non_secret_path in ("/api/public", "/api/unmatched"):
+        resp = asyncio.run(
+            add_request_context(Request(_make_scope(non_secret_path)), dummy)
+        )
+        assert "no-store" not in resp.headers.get("Cache-Control", "")
+
+    # Mixed path where leaf operations do not agree on response_headers must not apply no-store on 405.
+    mixed_resp = asyncio.run(add_request_context(Request(_make_scope("/mixed")), dummy))
+    assert "no-store" not in mixed_resp.headers.get("Cache-Control", "")
+
+
+@pytest.mark.parametrize("nostore_first", [True, False])
+def test_real_fastapi_mixed_route_405_is_order_independent(
+    nostore_first: bool,
+) -> None:
+    from fastapi import APIRouter, FastAPI
+    from app.api.narrations import NoStoreRoute
+    from app.middleware import add_request_context
+
+    nostore_router = APIRouter(route_class=NoStoreRoute)
+
+    @nostore_router.post("/mixed")
+    async def post_mixed() -> dict[str, str]:
+        return {"method": "POST"}
+
+    normal_router = APIRouter()
+
+    @normal_router.get("/mixed")
+    async def get_mixed() -> dict[str, str]:
+        return {"method": "GET"}
+
+    app = FastAPI()
+    app.middleware("http")(add_request_context)
+    routers = (
+        (nostore_router, normal_router)
+        if nostore_first
+        else (normal_router, nostore_router)
+    )
+    for router in routers:
+        app.include_router(router)
+
+    with TestClient(app) as client:
+        post_resp = client.post("/mixed")
+        assert post_resp.status_code == 200
+        assert post_resp.headers.get("Cache-Control") == "no-store"
+
+        get_resp = client.get("/mixed")
+        assert get_resp.status_code == 200
+        assert "no-store" not in get_resp.headers.get("Cache-Control", "")
+
+        put_resp = client.put("/mixed")
+        assert put_resp.status_code == 405
+        assert "no-store" not in put_resp.headers.get("Cache-Control", "")
+
+
+def test_real_fastapi_mount_preserves_subapp_405_headers_without_404_bleed() -> None:
+    from fastapi import APIRouter, FastAPI
+    from app.api.narrations import NoStoreRoute
+    from app.middleware import add_request_context
+
+    sub_app = FastAPI()
+    sub_nostore = APIRouter(route_class=NoStoreRoute)
+
+    @sub_nostore.post("/items/{item_id}")
+    async def create_sub_item(item_id: str) -> dict[str, str]:
+        return {"item_id": item_id}
+
+    sub_public = APIRouter()
+
+    @sub_public.get("/public")
+    async def read_sub_public() -> dict[str, str]:
+        return {"ok": "true"}
+
+    sub_app.include_router(sub_nostore)
+    sub_app.include_router(sub_public)
+
+    top_nostore = APIRouter(route_class=NoStoreRoute)
+
+    @top_nostore.post("/{slug}")
+    async def create_top_slug(slug: str) -> dict[str, str]:
+        return {"slug": slug}
+
+    app = FastAPI()
+    app.middleware("http")(add_request_context)
+    app.mount("/sub", sub_app)
+    app.include_router(top_nostore)
+
+    with TestClient(app) as client:
+        sub_405 = client.put("/sub/items/42")
+        assert sub_405.status_code == 405
+        assert sub_405.headers.get("Cache-Control") == "no-store"
+
+        sub_public_405 = client.put("/sub/public")
+        assert sub_public_405.status_code == 405
+        assert "no-store" not in sub_public_405.headers.get("Cache-Control", "")
+
+        # Must NOT match top-level POST /{slug} via post-Mount mutated root_path.
+        sub_404 = client.get("/sub/unmatched")
+        assert sub_404.status_code == 404
+        assert "no-store" not in sub_404.headers.get("Cache-Control", "")
+
+        top_post = client.post("/hello")
+        assert top_post.status_code == 200
+        assert top_post.headers.get("Cache-Control") == "no-store"
+
+        top_405 = client.put("/hello")
+        assert top_405.status_code == 405
+        assert top_405.headers.get("Cache-Control") == "no-store"

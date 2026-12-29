@@ -379,6 +379,8 @@ class StoryStateSnapshot:
     story: Story
     recent_changes: list[StoryStateChange]
     latest_narration: Narration | None
+    reached_ending: Ending | None = None
+    unlocked_characters: list[Character] | None = None
 
 
 def load_story_state(
@@ -419,10 +421,40 @@ def load_story_state(
         .order_by(Narration.sequence.desc())
         .limit(1)
     )
+    # The final status change can push the ending event outside change_limit.
+    ending_key = (
+        select(StoryStateChange.entity_key)
+        .where(
+            StoryStateChange.story_id == story.id,
+            StoryStateChange.event_type == StateChangeEventType.ENDING_REACHED,
+        )
+        .order_by(StoryStateChange.sequence.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    # uq_endings_story_key makes this lookup unique. Only replay the recorded
+    # event; never infer or persist an ending from current metrics on a read.
+    reached_ending = session.scalar(
+        select(Ending)
+        .where(Ending.story_id == story.id, Ending.key == ending_key)
+        .order_by(Ending.id.desc())
+        .limit(1)
+    )
+    unlocked_characters = None
+    if story.status == StoryStatus.COMPLETED.value and reached_ending is not None:
+        unlocked_characters = list(
+            session.scalars(
+                select(Character)
+                .where(Character.story_id == story.id)
+                .order_by(Character.position.asc(), Character.id.asc())
+            )
+        )
     return StoryStateSnapshot(
         story=story,
         recent_changes=recent_changes,
         latest_narration=latest_narration,
+        reached_ending=reached_ending,
+        unlocked_characters=unlocked_characters,
     )
 
 

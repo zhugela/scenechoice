@@ -9,14 +9,104 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-11-22：210 passed）
-- 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
-- 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
-- 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
-- 当前 blocker：M1 阶段门卡在"个人掌握"这一条，实现与真实评测两条已过
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**390 passed**）
+- 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
+- 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
+- 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
+- 当前阶段门：M1 已于 2026-12-29 通过；`sc-m1-03` 六项学习检查与六题口述验收完成，`sc-m1-04` 已置 `passing`
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 035（第一炮后端契约：/state 通关门控解锁角色底牌 unlocked_character_cards · pipeline/control 合流）
+
+- 2026-12-29 基于 `7729d1b` 完成 `pipeline/dev`（`3476d93`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 4 文件，禁改清单零改动，既有测试 0 删行，无需新迁移）**：
+  - `app/schemas/stories.py`：新增 `UnlockedCharacterCard(id, name, role, goal, hidden_truth)` 及 `StoryStateData.unlocked_character_cards: list[UnlockedCharacterCard] | None = None`（零导入 ORM 模型）。
+  - `app/services/story_store.py`：`StoryStateSnapshot` 新增可选字段 `unlocked_characters`，`load_story_state` 仅在 `status == completed` 且 `reached_ending is not None` 双条件同时成立时，按 `Character.story_id == story.id` 与 `(position, id)` 确定性只读查询角色表；未完结或单边异常态严格返回 `None` 不查询不泄露。
+  - `app/api/stories.py`：`get_story_state` 将已解锁角色映射为 `UnlockedCharacterCard`（`secret -> hidden_truth`），未解锁时返回 `None`。
+  - `tests/test_play_api.py`：纯追加 5 条测试覆盖 `ready`/`in_progress` 隐藏 `secret`、通关有序揭晓底牌、跨存档隔离，以及两种单边异常边界（`completed` 无 `reached_ending`、有 `ENDING_REACHED` 但非 `completed`）。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`390 passed, 2 warnings`**）全部退出码 0；变异 M1（移除防剧透门控 → 4 failed）与 M2（完结态恒返回 `None` → 2 failed）均精准击红并精确还原。
+
+### Session 034（实跑可用性小改进：/ui 新版入口引导 + 503 no-store 回归 · pipeline/control 合流）
+
+- 2026-12-29 基于 `7eee7aa` 完成 `pipeline/dev`（`9543cdc`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 3 文件，禁改清单零改动，既有测试 0 删行）**：
+  - `app/static/index.html`：顶栏 `<header>` 新增纯静态 `<a class="new-ui-link" href="/app/">新版竖屏界面（/app）</a>` 入口与协调样式（零 `innerHTML`/`insertAdjacentHTML`，不破坏 `GET / -> /ui` 与既有交互逻辑）。
+  - `tests/test_frontend.py`：纯追加 `test_ui_links_to_the_new_vertical_app` 守住 `/ui` 到 `/app/` 的入口链接。
+  - `tests/test_narrations.py`：纯追加 `test_unconfigured_narration_client_saved_turn_is_uncached_and_writes_nothing`，在不覆写 `get_narration_client` 的真实依赖路径下验证已落库存档未缓存回合 `POST` 返回 `503/50301`、携带 `Cache-Control: no-store` 且 `narrations` 零写入。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`385 passed, 2 warnings`**）全部退出码 0；变异 M1（临时删除 `/app/` 链接 → 1 failed）与 M2（临时置空 `NoStoreRoute.response_headers` → 1 failed）均精准击红并精确还原。
+
+### Session 033（Harness L3/L6 防漂移加固与 CI 超时护栏升级 · pipeline/control 合流）
+
+- 2026-12-29 基于 `524af3b` 完成 `pipeline/dev`（`f7501df`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 3 文件，禁改清单零改动，既有测试 0 删行）**：
+  - `.github/workflows/ci.yml`：为 `jobs.test` 增加 `timeout-minutes: 10` 超时护栏。
+  - `scripts/harness_gc.py`：兼容 M4 根目录合法项（`KNOWN_ROOT_FILES` 加入 Dockerfile、`EXPECTED_ROOT_ENTRIES` 加入 frontend、`IGNORED_ARTIFACT_PREFIXES` 加入 `frontend/dist`）；加固 `check_feature_list` 对非法 UTF-8、`U+FFFD` 替换字符、非法控制字符（除 CR/LF/Tab）以及非法 JSON（含尾随垃圾）的行列与码点报错阻断。
+  - `tests/test_harness_gc.py`：纯追加 6 个测试函数（9 条用例）覆盖 M4 白名单、`frontend/dist` 忽略、JSON 尾随垃圾行列报错、UTF-8 与控制字符拦截。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base 524af3b --forbid app/ alembic/ requirements.txt scripts/ai_review.py --check-test-deletions --json`（`ok=true`, `test_deletions=0`, `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`383 passed, 2 warnings`**）全部退出码 0；变异 M1（撤回 Dockerfile/frontend 白名单 → 1 failed）与 M2（撤回 `U+FFFD`/控制字符拦截 → 3 failed）均精准击红并精确还原。
+
+### Session 032（PR #18 中间件叶子路由收口 + M1 阶段门文档同步 · pipeline/dev）
+
+- 2026-12-29 基于 `5900b1d` 完成极小收口提交（既有测试 0 删行，禁改清单零改动）。
+- **PR #18 审查阻塞项清零（`a724480` + `f04dad5`，经 `pipeline/review` B1/B2 拦截修复后复审 PASS + `pipeline/verify` 变异 M1/M2 实测 PASS）**：加固 `app/middleware.py` 的 `_apply_route_response_headers`，在 `call_next` 前快照顶层初始 `scope`、拦截真实 FastAPI 405 `scope["route"]` 快速路径短路、穿透 `Mount`/`Host`/`_IncludedRouter` 容器仅对一致叶子路由应用响应头且阻断 `404` 跨前缀泄漏；为 `app/api/narrations.py` 的 `POST` 与弃用 `GET` 显式声明唯一 `operation_id`；在 `tests/test_narrations.py` 纯追加同前缀 `PUT /api/stories/{public_id}` 与 `/state` 405 反向守门测试、全应用 OpenAPI `operationId` 唯一性测试、以及真实 `FastAPI` + `Mount` 双向注册顺序与 405/404 隔离测试（全量 **`374 passed`**，0 删行）。
+- **M1 阶段门文档合并漂移清零**：对齐 `2d2e922`（`sc-m1-03`/`sc-m1-04` 已于 2026-12-29 置 `passing`），同步刷新 `docs/quality/QUALITY_SCORE.md`（非代码域「负责人个人掌握」由 D 调为 C：M1 已过、剩余 M2/M3 10 项读懂门待过）、`docs/harness/session-handoff.md`、`docs/PLANS.md` 与 `docs/exec-plans/active/index.md`。
+
+### Session 031（M1 负责人学习验收与阶段门放行）
+
+- 负责人完成 M1 自测第 5、6 题脱稿回答：三次重试用于限制成本/延迟并避免死循环，连续失败返回明确生成失败错误且不保存残缺蓝图；固定 20 题真实 DeepSeek 评测按结构验收规则为 20/20（门槛 16/20）。
+- 更新 `docs/learning/scenechoice-m1-learning-review.md` 与 `docs/learning/m1-gate-self-test.md`：六项学习检查、六题口述答辩全部记录为通过。
+- 更新 `docs/harness/feature_list.json`：`sc-m1-03`、`sc-m1-04` 置 `passing`，证据写入；更新 M1 审计结论与 `AGENTS.md` Current Stage。
+- 本轮未修改产品代码、测试或依赖；下一步可按任务书启动 M2 单功能流程，但已有 M2/M3 功能仍需各自读懂门后才能置 `passing`。
+
+### Session 031（PR #18 架构解耦回灌 + Harness 第 6 层熵减清零 · pipeline/dev）
+
+- 2026-12-29 基线 `b4c0355`（`363 passed`），严格遵守禁改清单（`alembic/`、`requirements.txt`、`app/models/`、`app/schemas/story_blueprint.py`、`app/services/blueprint_validator.py`、`app/services/play_engine.py`、`app/services/narrator.py` 零改动）与测试零删行（`test_deletions=0`）。
+- **PR #18 架构解耦回灌**：
+  - `app/api/narrations.py` 定义 `NoStoreRoute(APIRoute)`（`response_headers = {"Cache-Control": "no-store"}`），设置 `router = APIRouter(..., route_class=NoStoreRoute)`，并在 `get_narration` docstring 写明 `POST`（生成或回放）与兼容弃用 `GET` 共享校验与错误码契约。
+  - `app/middleware.py` 在 `add_request_context` 中通用读取命中路由的 `response_headers` 并以 `setdefault` 注入响应头；当 `request.scope.get("route")` 为 `None`（如 `405 Method Not Allowed` 的 `Match.PARTIAL` 路径）时自动回退扫描 `app.routes` 匹配路由，全仓零 `/narrations` 路径硬编码。
+  - `app/main.py` 移除 `from app.api.narrations import get_narration`，简化回 `application.middleware("http")(add_request_context)` 纯净装配。
+  - 追加 5 条测试（既有测试 0 删行）：`tests/test_narrations.py` 验证 `PUT`/`DELETE` 返回 `405` 时仍携带 `Cache-Control: no-store`（非旁白路由 405 不受污染）及 `scope["route"]` 缺失回退扫描；`tests/test_architecture_guard.py` 新增 AST 机械护栏（及 8 项合成违规自测）守护 `app/main.py` 从 `app.api.*` 只允许导入 `router`（别名 `router` 或 `*_router`）。
+- **Harness 第 6 层熵减清零**：
+  - 将 4 份 `status == passing` 功能的计划文件（`PLAN-m2-batch10-hardening.md`、`PLAN-m2-batch11-commit-boundary.md`、`PLAN-m2-batch12-sqlite-settings.md`、`PLAN-batch17-ai-review-upsert.md`）通过 `git mv` 归档至 `docs/exec-plans/completed/`。
+  - 刷新 `docs/exec-plans/active/index.md`（7/7 完整索引剩余 `blocked` 计划）与 `docs/exec-plans/completed/index.md`（完整列出全部 7 份历史与归档计划）。
+  - 刷新 `docs/harness/session-handoff.md`（更新至 2026-12-29 M0–M3 + 六层 Harness 状态与验收命令）与 `docs/generated/db-schema.md`（基于 `Base.metadata` 与 `20261115_0001`–`20261123_0004` 真实反映全部 9 张业务表的列、主键、外键、唯一约束与检查约束）。
+- **实测验证**：`powershell -File docs/harness/check.ps1`、`scripts/harness_verify.py --base b4c0355 --forbid ... --check-test-deletions`（`368 passed, 2 warnings`，`test_deletions=0`，临时 SQLite `alembic upgrade head && alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features`（`broken=0`、`errors=0`、`archivable_plans=0`、`active_index_drift=false`）全部退出码 0。
+- 修复提交 `d02f90d` 将路由响应头从 `setdefault` 改为强制赋值；冲突头变异命中失败后还原。
+- 复验：`powershell -File docs/harness/check.ps1` 为 `368 passed, 2 warnings`，compileall 通过；`harness_verify.py --base b4c0355 --check-test-deletions --json` 为 `ok=true`、测试删行 0、临时 SQLite Alembic check 无差异；`harness_gc.py --check-links --check-features --json` 为 `ok=true`、broken=0、errors=0。
+- 两条变异均按 R16 击红并还原：`setdefault` 变异使冲突头测试失败；移除 `route_class=NoStoreRoute` 使 405 no-store 测试失败。当前可合流 `pipeline/control`。
+
+### Session 030（五路并行闭环收口：M3 加固 + Harness L3/L6 + 独立变异与总集成实测）
+
+- 2026-12-29 严格按「开发分支实现 → `pipeline/review` 独立审查/打回复审 → `pipeline/verify` 集成脚本与变异实测 → 合流进 `pipeline/control`」闭环完成三路并行交付（`pipeline/dev` `a9489b1`、`pipeline/harness` `d7a3d11`、`pipeline/harness-guard` `04f2d99`，三路文件集完全正交零冲突）。
+- **独立变异验收补齐（`sc-m3-04` & `sc-m3-05`，R16）**：在 `pipeline/verify`（`bdbc429`）独立执行 6 项变异（`sc-m3-04` A 删 `no-store` / B `narrate()` 改回 GET / C 删旧 GET `deprecated=True`；`sc-m3-05` A 改走截断 `recent_changes` / B `reached_ending` 置 `None` / C `#ending` 改回 `insertAdjacentHTML`），6/6 精准击红并精确还原（SHA256 核验、零残留、复跑 `271 passed`）。
+- **M3 加固与审查回灌（`pipeline/dev` `813db84` + `a673fc5` + `a9489b1`）**：`app/main.py` 统一为 `/narrations/` 全部成功与错误响应（404/409/422/502/503/50301）加 `Cache-Control: no-store`；`app/services/story_store.py` 核实 `uq_endings_story_key` 唯一约束并加固确定性只读查询；`app/static/index.html` 全页清除 `innerHTML`/`insertAdjacentHTML`、补齐 `render()` 双空守卫与 `api.call` `!body` 判空、`openStory()` 成功后再清 DOM 避免切存档失败撕裂；追加 17 条测试（0 删除行）。
+- **Harness 第 3 层 + 第 6 层（`pipeline/harness-guard` `fa56d06` + `04f2d99`，`sc-infra-04`）**：新增 `tests/test_architecture_guard.py`（8 条 AST 机械护栏）、`scripts/harness_gc.py` + `tests/test_harness_gc.py`（8 条防漂移测试，复审捕获并修复 `lstrip("./")` 点号前缀 bug），升级 `.github/workflows/ci.yml`（`compileall` + 临时 SQLite `alembic check` + `harness_gc.py`），修复 `AGENTS.md` 断链并刷新 `docs/ARCHITECTURE.md` 与 `docs/quality/QUALITY_SCORE.md`。
+- **总集成实测（`pipeline/verify` `9f01367` → 合流 `pipeline/control`）**：`check.ps1`、`init.sh --skip-install`、`scripts/harness_verify.py --base master --check-test-deletions --json`（`ok=true, test_deletions=0, 363 passed, compileall clean, 临时库 alembic check 无差异`）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true, 33 files / 531 refs / broken=0 / errors=0`）全部退出码 0；新增守门变异 V1（注释 `app/main.py` `no-store` → 12 failed）与 V2（`app/schemas/stories.py` 临时导入 `app.models` → `test_architecture_guard.py` 1 failed）均精准击红并零残留还原，终态 **`363 passed, 2 warnings`**。
+- 下一步：推送 `origin/pipeline/control` 并向 `master` 提 PR 交由负责人审阅合并；产品进度层面可按 M2 任务书推进，但先保持 M2/M3 既有功能的 `blocked` 读懂门状态。
+
+### Session 029（Harness 工程基建完善 · pipeline/harness）
+
+- 2026-12-29 仅修改允许边界内的 harness/scripts/tests/tech-debt 文件，`app/` 与既有测试断言零修改（`--forbid app/ --check-test-deletions` 通过）。
+- 修复 `docs/harness/check.ps1` 仓库根三层定位 bug（由退回 `docs/` 修正为退回仓库根），补齐 `pytest` 退出码校验，并支持按「本地 `.venv` → git 主工作树 `.venv`（含 Windows 低完整性 `.venv` 自动回退 `pyvenv.cfg` 基础 Python + `site-packages`）→ `PATH` python」自动解析解释器；`powershell -File docs/harness/check.ps1` 实跑退出码 0。
+- 升级 `docs/harness/init.sh` 支持 `--skip-install` 与 `SKIP_INSTALL=1`（解决 `tech-debt-tracker` #5），统一纯 LF 换行并支持主工作树 `.venv` 回退；`bash -n docs/harness/init.sh` 退出码 0，`--skip-install` 与 `SKIP_INSTALL=1` 实跑均通过。
+- 新增 `scripts/harness_verify.py`（纯标准库，支持 `--base`、`--forbid`、`--check-test-deletions`、`pytest -q`、`compileall -q app tests scripts`、临时 SQLite 库 `alembic upgrade head && alembic check`、`--json`）与 `tests/test_harness_verify.py`（10 条单测覆盖路径边界、真实 git 仓库跟踪/未跟踪禁改与删行检测、pytest/compileall/alembic 判定与 CLI JSON 输出）。
+- 新增 `tests/test_blueprint_fixtures.py`（49 条测试，解决 `tech-debt-tracker` #3）：覆盖 5 集 4 角色 4 结局双指标通关路径、priority 与展示顺序分离、0/100 夹取、`eq`/`gt` 边界、1 字符最小与全字段 `max_length` 多字节中文最大文本往返及 `+1`/空串拒收。
+- 验证：全量 `330 passed, 2 warnings`（基线 271，净增 59），`compileall -q app tests scripts` 退出码 0，`check.ps1` 退出码 0，`scripts/harness_verify.py --json` 全绿且无 `.pytest-tmp`/临时 `.db` 残留；本批属纯工程基建与测试，按 R14 记为 `passing`。
+
+### Session 028（M3 第 5 批 · 存档结局卡片）
+
+- 2026-12-28 仅处理 `sc-m3-05`。init.sh 基线 266 passed，全量 271 passed, 2 warnings。既有 Starlette 和 Alembic 弃用警告仍在。compileall 退出码 0，临时 SQLite 库 upgrade head 后 check 无差异。
+- `test_state_ending_survives_change_limit` 验证两份存档和单事件窗口，另有高低结局、未完结返回 null、页面独立文本渲染测试。存档不存在时仍返回 404/40401。页面测试检查 HTML 源码，未跑浏览器。
+- 既有测试删除 0 行，追加 71 行，禁改文件与依赖差异 0。只读查询，无新缓存、幂等键或事务提交。
+- 下一步由验收方按 plan-next.md 执行 A/B/C 三项变异并还原复跑。负责人完成第 5 批三问前保持 blocked，既有学习门不变。
+
+### Session 027（M3 第 4 批 · 旁白 POST）
+
+- 2026-12-28 仅处理 `sc-m3-04`。共享虚拟环境无法创建临时文件，本工作树保留原链接为 `.venv-shared`，使用本地 `.venv` 后 init.sh 通过，基线 259 passed。
+- `/ui` 的 narrate() 改用 POST。旧 GET 标记弃用，仍可触发模型。两者共用 get_narration()，成功响应禁止 HTTP 缓存，服务层仍按回合锚点回放。
+- 全量 266 passed, 2 warnings，compileall 退出码 0。测试只追加 102 行，禁改文件零差异。假客户端验证同回合多次请求只调用一次模型、落一行，三次无效输出返回 42202 且不落库。
+- 下一步由验收方独立去掉 no-store、将页面改回 GET，分别确认测试变红并还原复跑。负责人完成第 4 批三问前保持 blocked，既有学习门不变。
 
 ### Session 026（M3 第 3 批：最小前端（真能点））
 

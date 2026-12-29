@@ -1,4 +1,18 @@
-# PLAN — M3 第 2 批：`/state` 带上最近一回合的旁白
+# PLAN — M3 第 5 批 · 存档结局卡片
+
+按[本批计划](docs/harness/plan-next.md)，玩家重新打开已完结存档时，页面从 `GET /api/stories/{public_id}/state` 读取结局，在旁白外展示标题、类别和摘要。未达成时返回 null。读取过程不写库、不调用模型。
+
+2026-12-28 全量 266 → 271 通过，编译和 Alembic 检查通过。独立变异验收和[负责人三问](docs/learning/read-gate-m3.md)待完成，`sc-m3-05` 保持 blocked。
+
+## M3 第 4 批 · 旁白生成迁移至 POST
+
+执行依据见 [批次计划](docs/harness/plan-m3-batch4.md)。本批只改 HTTP 入口与页面调用，保留回合缓存和错误映射。
+
+- 玩家在 `/ui` 选择后，页面通过 `POST /api/stories/{public_id}/narrations/{sequence}` 生成或回放旁白。刷新仍从 `/state` 读取。
+- POST 和兼容 GET 的 200 响应均带 `Cache-Control: no-store`。旧 GET 已标记弃用，直接请求仍可能产生费用。
+- 2026-12-28 全量测试 259 → 266 通过，编译通过。`sc-m3-04` 等待独立变异验收和负责人读懂门。
+
+## 历史计划 — M3 第 2 批：`/state` 带上最近一回合的旁白
 
 > 背景：旁白接口在真模型下修好之后（`cddaa2e`，200 + 283 字），前端要渲染「进度 + 旁白」得发两次请求，
 > 而且第二次还得先知道回合锚点 `sequence`——客户端没这个知识。
