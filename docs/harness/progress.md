@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**383 passed**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**385 passed**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,15 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 034（实跑可用性小改进：/ui 新版入口引导 + 503 no-store 回归 · pipeline/control 合流）
+
+- 2026-12-29 基于 `7eee7aa` 完成 `pipeline/dev`（`9543cdc`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 3 文件，禁改清单零改动，既有测试 0 删行）**：
+  - `app/static/index.html`：顶栏 `<header>` 新增纯静态 `<a class="new-ui-link" href="/app/">新版竖屏界面（/app）</a>` 入口与协调样式（零 `innerHTML`/`insertAdjacentHTML`，不破坏 `GET / -> /ui` 与既有交互逻辑）。
+  - `tests/test_frontend.py`：纯追加 `test_ui_links_to_the_new_vertical_app` 守住 `/ui` 到 `/app/` 的入口链接。
+  - `tests/test_narrations.py`：纯追加 `test_unconfigured_narration_client_saved_turn_is_uncached_and_writes_nothing`，在不覆写 `get_narration_client` 的真实依赖路径下验证已落库存档未缓存回合 `POST` 返回 `503/50301`、携带 `Cache-Control: no-store` 且 `narrations` 零写入。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`385 passed, 2 warnings`**）全部退出码 0；变异 M1（临时删除 `/app/` 链接 → 1 failed）与 M2（临时置空 `NoStoreRoute.response_headers` → 1 failed）均精准击红并精确还原。
 
 ### Session 033（Harness L3/L6 防漂移加固与 CI 超时护栏升级 · pipeline/control 合流）
 
