@@ -5,7 +5,7 @@ import type { ReachedEnding } from "@/types";
 
 const props = defineProps<{
   ending: ReachedEnding;
-  endingSequence: number | null;
+  completedEpisodes: number;
 }>();
 
 const emit = defineEmits<{
@@ -34,7 +34,9 @@ const categoryText = computed(
       </div>
       <h3>{{ ending.title }}</h3>
       <p class="ending-summary">{{ ending.summary }}</p>
-      <p v-if="endingSequence" class="muted ending-seq">你在第 {{ endingSequence }} 步事件走到了这里。</p>
+      <p v-if="completedEpisodes > 0" class="muted ending-seq">
+        共完成 {{ completedEpisodes }} 集 · 已达成结局
+      </p>
       <div class="ending-actions">
         <button class="ghost" type="button" @click="emit('back')">返回列表</button>
         <button class="primary" type="button" @click="emit('again')">再写一个故事</button>

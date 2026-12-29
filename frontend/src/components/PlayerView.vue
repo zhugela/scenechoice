@@ -14,6 +14,9 @@ const EPISODE_STATUS_LABELS: Record<string, string> = {
 };
 
 const episode = computed(() => store.currentEpisode);
+const completedEpisodes = computed(
+  () => store.storyState?.episodes.filter((item) => item.status === "completed").length ?? 0,
+);
 const metrics = computed(() => {
   const story = store.blueprint;
   const storyState = store.storyState;
@@ -118,12 +121,24 @@ watch(
       </span>
     </div>
 
-    <div v-if="episode" class="objective">
+    <div v-if="episode && !store.reachedEnding && !store.finished" class="objective">
       <div class="label">第 {{ episode.number }} 集目标</div>
       <div class="objective-text">{{ episode.objective }}</div>
       <div class="label label-gap">当前冲突</div>
       <div class="objective-text">{{ episode.conflict }}</div>
     </div>
+  </section>
+
+  <section v-if="store.needsNarration" class="panel narration-action">
+    <p class="muted">当前回合还没有旁白，可以在需要时生成一次。</p>
+    <button
+      class="primary"
+      type="button"
+      :disabled="store.playing || store.narrating"
+      @click="store.narrate(store.storyState?.last_sequence ?? 0)"
+    >
+      生成本回合旁白（调用一次模型）
+    </button>
   </section>
 
   <section v-if="store.narrating || store.narration" ref="narrationBox">
@@ -137,9 +152,9 @@ watch(
   <EndingCard
     v-if="store.reachedEnding"
     :ending="store.reachedEnding"
-    :ending-sequence="store.storyState?.last_sequence ?? null"
+    :completed-episodes="completedEpisodes"
     @back="store.backToList()"
-    @again="store.backToList()"
+    @again="store.backToList('create')"
   />
 
   <section v-else-if="store.finished" class="panel">

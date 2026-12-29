@@ -127,3 +127,54 @@ def test_feature_list_is_valid_utf8_json_without_garbled_evidence() -> None:
     assert isinstance(payload.get("features"), list)
     serialized = feature_list.read_text(encoding="utf-8")
     assert "??" not in serialized
+
+
+def test_run_local_script_exposes_windows_startup_contract() -> None:
+    script = (ROOT / "scripts/run_local.ps1").read_text(encoding="utf-8")
+    for needle in ("-Port", "-BuildFrontend", "-CheckOnly", "pyvenv.cfg", "PYTHONPATH", "/app/", "/ui"):
+        assert needle in script
+
+
+def test_run_local_check_only_prints_both_entrypoints() -> None:
+    import shutil
+
+    shell = shutil.which("powershell") or shutil.which("pwsh")
+    if not shell:
+        import pytest
+
+        pytest.skip("PowerShell is not installed in this environment")
+
+    result = subprocess.run(
+        [
+            shell,
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(ROOT / "scripts/run_local.ps1"),
+            "-CheckOnly",
+            "-Port",
+            "8019",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "http://127.0.0.1:8019/app/" in output
+    assert "http://127.0.0.1:8019/ui" in output
+    assert "CHECK_ONLY_PASS" in output
+
+
+def test_frontend_ending_and_manual_narration_contracts() -> None:
+    player = (ROOT / "frontend/src/components/PlayerView.vue").read_text(encoding="utf-8")
+    ending = (ROOT / "frontend/src/components/EndingCard.vue").read_text(encoding="utf-8")
+    assert "!store.reachedEnding && !store.finished" in player
+    assert "生成本回合旁白（调用一次模型）" in player
+    assert "store.narrate(store.storyState?.last_sequence ?? 0)" in player
+    assert "步事件" not in ending
+    assert "completedEpisodes" in ending
+    assert "共完成 {{ completedEpisodes }} 集" in ending

@@ -151,3 +151,18 @@ def test_asset_path_traversal_is_blocked_with_404(
 
     assert parent_probe.status_code == 404
     assert "TOP_SECRET_MARKER" not in parent_probe.text
+
+
+def test_favicon_is_available_and_root_redirect_is_preserved(tmp_path: Path) -> None:
+    dist_dir = _make_fake_dist(tmp_path)
+
+    with TestClient(create_app(frontend_dist_dir=dist_dir)) as client:
+        favicon = client.get("/favicon.ico")
+        root = client.get("/", follow_redirects=False)
+
+    assert favicon.status_code in (200, 204)
+    if favicon.status_code == 200:
+        assert "image/svg+xml" in favicon.headers["content-type"]
+        assert "<svg" in favicon.text
+    assert root.status_code in (302, 307)
+    assert root.headers["location"] == "/ui"

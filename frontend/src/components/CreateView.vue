@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { nextTick, onMounted, ref } from "vue";
 
 import { useStoryStore } from "@/stores/story";
 
 const store = useStoryStore();
 const inspiration = ref("");
 const episodeCount = ref<3 | 5>(3);
+const listPanel = ref<HTMLElement | null>(null);
+const inspirationInput = ref<HTMLTextAreaElement | null>(null);
 
 const STORY_STATUS_LABELS: Record<string, string> = {
   ready: "待开局",
@@ -27,6 +29,21 @@ async function submit() {
   }
   await store.createStory(text, episodeCount.value);
 }
+
+onMounted(async () => {
+  const focus = store.homeFocus;
+  if (!focus) return;
+  await nextTick();
+  requestAnimationFrame(() => {
+    if (focus === "create") {
+      window.scrollTo({ top: 0 });
+      inspirationInput.value?.focus();
+    } else {
+      listPanel.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    store.homeFocus = null;
+  });
+});
 </script>
 
 <template>
@@ -34,6 +51,7 @@ async function submit() {
     <h2>新建故事</h2>
     <textarea
       v-model="inspiration"
+      ref="inspirationInput"
       maxlength="500"
       placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑"
       :disabled="store.creating || store.opening"
@@ -66,7 +84,7 @@ async function submit() {
     </ol>
   </section>
 
-  <section class="panel">
+  <section ref="listPanel" class="panel">
     <h2>已有存档</h2>
     <div v-if="store.loadingList" class="muted">加载中…</div>
     <div v-else-if="store.stories.length === 0" class="muted">还没有存档。</div>

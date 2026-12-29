@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：298 passed, 2 warnings）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：302 passed, 3 warnings）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
@@ -17,6 +17,19 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 032（M4-5 · 实跑体验痛点与本地启动修复）
+
+- 日期：2026-12-29（`m4/dev` 基于 `m4/control` `81233278b4c6125c7e40f5abc38aac37f9868851`）
+- 目标：修复完结页目标区与结局文案割裂；区分返回列表/再写故事的一次性首页导航；提供按需旁白入口；增加 favicon；新增 Windows PowerShell 本地启动与 `-CheckOnly` 自检。
+- 改动：
+  - `frontend/src/components/PlayerView.vue`、`EndingCard.vue`、`CreateView.vue`、`stores/story.ts`：完结态隐藏目标/冲突，展示完成集数，支持列表/创作聚焦，按回合状态显示手动旁白按钮并记录 `narratedThroughSequence`。
+  - `app/main.py`：新增内联 SVG `/favicon.ico`，保留 `/` → `/ui` 与 `/app` 契约。
+  - `scripts/run_local.ps1`：PowerShell 5.1 兼容的 venv/`pyvenv.cfg`/PATH 回退、SQLite 与核心依赖探针、前端构建、迁移启动和 `-CheckOnly` 双入口输出。
+  - `tests/test_app_mount.py`、`tests/test_m4_release_prep.py`：纯追加 favicon、启动脚本和前端契约回归测试。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **302 passed, 3 warnings**；发布专项（app mount + release prep）→ **25 passed**；`python -m compileall -q app tests scripts` 通过；`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_local.ps1 -CheckOnly -Port 8019` → `CHECK_ONLY_PASS`，打印 `/app/` 与 `/ui` 地址。
+- 约束：未改禁改业务/迁移/依赖文件；既有测试删除 0 行；未调用真实模型；旧 `/ui` 与 `/` 重定向保持不变。
+- 下一步：由 `m4-review` 重点复核手动旁白的 stale sequence 判定、Windows 低完整性下的解释器回退，以及首页一次性聚焦是否会被刷新重复消费。
 
 ### Session 031（M4-4 · feature_list JSON 修复 + AI Review 噪声过滤）
 

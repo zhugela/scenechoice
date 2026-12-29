@@ -120,6 +120,14 @@ def create_app(frontend_dist_dir: Path | None = None) -> FastAPI:
     def root() -> RedirectResponse:
         return RedirectResponse(url="/ui")
 
+    @application.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        return Response(
+            content='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0f1115"/><path d="M8 23 16 6l8 17-8-4-8 4Z" fill="#f3c969"/></svg>',
+            status_code=200,
+            media_type="image/svg+xml",
+        )
+
     # Mobile portrait Vue frontend (M4). Served from frontend/dist when built;
     # gracefully degrades to 503 without breaking startup or legacy /ui.
     dist_dir = (

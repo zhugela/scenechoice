@@ -22,6 +22,8 @@ export type FailedAction =
   | { kind: "play"; publicId: string; choiceKey: string }
   | { kind: "narration"; publicId: string; sequence: number };
 
+export type HomeFocus = "list" | "create";
+
 const DEFAULT_STAGES: GenerationStage[] = [
   { key: "request", label: "发送灵感", state: "pending" },
   { key: "model", label: "模型生成蓝图（约 10–30 秒）", state: "pending" },
@@ -79,6 +81,8 @@ export const useStoryStore = defineStore("story", {
     creating: false,
     playing: false,
     narrating: false,
+    narratedThroughSequence: 0,
+    homeFocus: null as HomeFocus | null,
     error: null as string | null,
     /** 上次「新建」用的输入：重试时不必让用户再打一遍。 */
     lastCreate: null as null | { inspiration: string; episodeCount: 3 | 5 },
@@ -110,6 +114,15 @@ export const useStoryStore = defineStore("story", {
       const episodes = state.storyState?.episodes ?? [];
       return episodes.length > 0 && episodes.every((episode) => episode.status === "completed");
     },
+    needsNarration(state): boolean {
+      const storyState = state.storyState;
+      if (!storyState || storyState.status === "ready" || storyState.last_sequence <= 0) return false;
+      if (!state.narration) return true;
+      return (
+        state.narration.sequence < storyState.last_sequence &&
+        state.narratedThroughSequence < storyState.last_sequence
+      );
+    },
   },
 
   actions: {
@@ -128,6 +141,7 @@ export const useStoryStore = defineStore("story", {
     async createStory(inspiration: string, episodeCount: 3 | 5) {
       if (this.creating || this.opening) return;
       const activeSeq = ++viewSeq;
+      this.homeFocus = null;
       this.error = null;
       this.creating = true;
       this.lastFailedAction = null;
@@ -167,6 +181,8 @@ export const useStoryStore = defineStore("story", {
     async openStory(publicId: string) {
       const requestSeq = ++viewSeq;
       narrateSeq += 1;
+      this.homeFocus = null;
+      this.narratedThroughSequence = 0;
       this.error = null;
       this.lastFailedAction = null;
       this.playing = false;
@@ -213,6 +229,7 @@ export const useStoryStore = defineStore("story", {
       const activeSeq = viewSeq;
       this.error = null;
       this.playing = true;
+      this.narratedThroughSequence = 0;
       this.lastFailedAction = null;
       let outcome: PlayOutcome;
       try {
@@ -270,6 +287,11 @@ export const useStoryStore = defineStore("story", {
           return;
         }
         this.narration = data;
+        this.narratedThroughSequence = Math.max(
+          this.narratedThroughSequence,
+          sequence,
+          data.sequence,
+        );
         if (this.storyState) {
           this.storyState = {
             ...this.storyState,
@@ -314,9 +336,11 @@ export const useStoryStore = defineStore("story", {
       }
     },
 
-    backToList() {
+    backToList(focus: HomeFocus = "list") {
       viewSeq += 1;
       narrateSeq += 1;
+      this.homeFocus = focus;
+      this.narratedThroughSequence = 0;
       this.opening = false;
       this.playing = false;
       this.narrating = false;
