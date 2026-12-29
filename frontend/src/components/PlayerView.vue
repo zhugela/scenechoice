@@ -211,7 +211,8 @@ function onKeydown(event: KeyboardEvent): void {
       </div>
 
       <section v-if="store.narrating || store.narration" ref="narrationBox" class="narration-wrap">
-        <div v-if="store.narrating" class="narration-skeleton" aria-label="编剧正在执笔"><strong>编剧正在执笔…</strong><i></i><i></i><i></i></div>
+        <div v-if="store.narrating && !store.streamingText" class="narration-skeleton" aria-label="编剧正在执笔"><strong>编剧正在执笔…</strong><i></i><i></i><i></i></div>
+        <p v-if="store.streamingText" class="streaming-preview">{{ store.streamingText }}<span v-if="store.streaming" class="stream-cursor" aria-hidden="true"></span></p>
         <article v-else-if="store.narration" class="narration">
           <div class="meta">旁白 · 回合锚点 {{ store.narration.sequence }}</div>
           <div class="narration-body">

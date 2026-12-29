@@ -626,3 +626,20 @@ def test_o8_skeleton_and_sequel_draft_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o9_streaming_narration_contracts() -> None:
+    src = ROOT / "frontend/src"
+    stream = (src / "utils/narrationStream.ts").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "/narration/stream" in stream and "text/event-stream" in stream and "404" in stream and "405" in stream and "api.narration" in stream
+    assert "AbortSignal" in stream and "streamNarration" in store and "streaming" in store
+    assert "stream-cursor" in player and "prefers-reduced-motion" in styles
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

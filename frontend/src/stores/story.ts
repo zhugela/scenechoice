@@ -11,6 +11,7 @@ import type {
   StorySummary,
 } from "@/types";
 import { syncStoryUrl } from "@/utils/shareLink";
+import { streamNarration } from "@/utils/narrationStream";
 
 export type GenerationStage = {
   key: string;
@@ -89,6 +90,8 @@ export const useStoryStore = defineStore("story", {
     creating: false,
     playing: false,
     narrating: false,
+    streaming: false,
+    streamingText: "",
     forking: false,
     narratedThroughSequence: 0,
     homeFocus: null as HomeFocus | null,
@@ -330,9 +333,11 @@ export const useStoryStore = defineStore("story", {
       const activeNarrateSeq = ++narrateSeq;
       this.errorNeedsApiKey = false;
       this.narrating = true;
+      this.streamingText = "";
       this.lastFailedAction = null;
       try {
-        const data = await api.narration(targetId, sequence);
+        this.streaming = true;
+        const data = await streamNarration(targetId, sequence, (delta) => { if (this.publicId === targetId && activeSeq === viewSeq) this.streamingText += delta; });
         if (
           this.publicId !== targetId ||
           activeSeq !== viewSeq ||
@@ -365,6 +370,8 @@ export const useStoryStore = defineStore("story", {
         this.errorNeedsApiKey = requiresUserApiKey(error);
         this.error = `旁白没生成出来：${errorText(error)}`;
       } finally {
+        this.streaming = false;
+        this.streamingText = "";
         if (
           this.publicId === targetId &&
           activeSeq === viewSeq &&
