@@ -44,6 +44,10 @@ IDEMPOTENCY_KEY_REUSED = 40903
 # client should wait and retry rather than start a second generation.
 IDEMPOTENCY_IN_PROGRESS = 40904
 
+# The requested fork point is outside the story or the source archive has not
+# deterministically completed every episode before that point.
+STORY_FORK_POINT_INVALID = 40905
+
 # The blueprint passed reachability validation, so an unmatched end state means
 # the archive was changed outside the API: a server-side fault.
 NO_MATCHING_ENDING = 50001

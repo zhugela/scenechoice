@@ -10,15 +10,84 @@ from app.schemas.story_blueprint import (
     StoryPlanPreviewData,
     StoryPlanPreviewResponse,
 )
+from app.schemas.story_check import (
+    CheckStoryPlanData,
+    CheckStoryPlanRequest,
+    CheckStoryPlanResponse,
+    DeadEndSample,
+    MetricCoverageSummary,
+    PathStep,
+    ReachableEndingSummary,
+)
 from app.services.provider_errors import (
     STORY_MODEL_502_DESCRIPTION,
     STORY_MODEL_503_DESCRIPTION,
     provider_error_to_app_error,
 )
 from app.services.story_planner import StoryPlanner, StoryPlanningError
+from app.services.path_simulator import check_story_blueprint
 
 
 router = APIRouter(prefix="/api/story-plans", tags=["story-plans"])
+
+
+@router.post(
+    "/check",
+    response_model=CheckStoryPlanResponse,
+    summary="Check every playable path in a story blueprint",
+)
+def check_story_plan(request: CheckStoryPlanRequest) -> CheckStoryPlanResponse:
+    result = check_story_blueprint(request.blueprint)
+    simulation = result.simulation
+    return CheckStoryPlanResponse(
+        data=CheckStoryPlanData(
+            is_structurally_valid=result.is_structurally_valid,
+            is_playable_complete=result.is_playable_complete,
+            validator_issues=result.validator_issues,
+            total_paths=simulation.total_paths,
+            dead_end_count=simulation.dead_end_count,
+            dead_end_samples=[
+                DeadEndSample(
+                    sample_path=[
+                        PathStep(
+                            episode_number=step.episode_number,
+                            choice_id=step.choice_id,
+                            choice_text=step.choice_text,
+                        )
+                        for step in sample.sample_path
+                    ],
+                    final_metrics=sample.final_metrics,
+                )
+                for sample in simulation.dead_end_samples
+            ],
+            reachable_endings=[
+                ReachableEndingSummary(
+                    ending_id=summary.ending_id,
+                    hit_count=summary.hit_count,
+                    hit_rate=summary.hit_rate,
+                    sample_path=[
+                        PathStep(
+                            episode_number=step.episode_number,
+                            choice_id=step.choice_id,
+                            choice_text=step.choice_text,
+                        )
+                        for step in summary.sample_path
+                    ],
+                    final_metrics=summary.final_metrics,
+                )
+                for summary in simulation.reachable_endings
+            ],
+            unreachable_ending_ids=simulation.unreachable_ending_ids,
+            metric_coverage={
+                metric_id: MetricCoverageSummary(
+                    min_reached=coverage.min_reached,
+                    max_reached=coverage.max_reached,
+                    span=coverage.span,
+                )
+                for metric_id, coverage in simulation.metric_coverage.items()
+            },
+        )
+    )
 
 
 @router.post(
