@@ -33,15 +33,11 @@ from app.services.story_plan_repair import repair_story_blueprint
 router = APIRouter(prefix="/api/story-plans", tags=["story-plans"])
 
 
-@router.post(
-    "/check",
-    response_model=CheckStoryPlanResponse,
-    summary="Check every playable path in a story blueprint",
-)
 def _to_check_data(result) -> CheckStoryPlanData:
     simulation = result.simulation
     return CheckStoryPlanData(is_structurally_valid=result.is_structurally_valid, is_playable_complete=result.is_playable_complete, validator_issues=result.validator_issues, total_paths=simulation.total_paths, dead_end_count=simulation.dead_end_count, dead_end_samples=[DeadEndSample(sample_path=[PathStep(episode_number=step.episode_number, choice_id=step.choice_id, choice_text=step.choice_text) for step in sample.sample_path], final_metrics=sample.final_metrics) for sample in simulation.dead_end_samples], reachable_endings=[ReachableEndingSummary(ending_id=x.ending_id, hit_count=x.hit_count, hit_rate=x.hit_rate, sample_path=[PathStep(episode_number=step.episode_number, choice_id=step.choice_id, choice_text=step.choice_text) for step in x.sample_path], final_metrics=x.final_metrics) for x in simulation.reachable_endings], unreachable_ending_ids=simulation.unreachable_ending_ids, metric_coverage={k: MetricCoverageSummary(min_reached=v.min_reached, max_reached=v.max_reached, span=v.span) for k,v in simulation.metric_coverage.items()})
 
+@router.post("/check", response_model=CheckStoryPlanResponse, summary="Check every playable path in a story blueprint")
 def check_story_plan(request: CheckStoryPlanRequest) -> CheckStoryPlanResponse:
     result = check_story_blueprint(request.blueprint)
     simulation = result.simulation
