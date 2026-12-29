@@ -8,8 +8,10 @@ const inspiration = ref("");
 const episodeCount = ref<3 | 5>(3);
 
 const STORY_STATUS_LABELS: Record<string, string> = {
+  ready: "待开局",
   in_progress: "进行中",
   completed: "已完结",
+  abandoned: "已放弃",
 };
 
 function storyStatusText(status: string): string {
@@ -19,6 +21,7 @@ function storyStatusText(status: string): string {
 async function submit() {
   const text = inspiration.value.trim();
   if (text.length < 5) {
+    store.lastFailedAction = null;
     store.error = "灵感至少 5 个字。";
     return;
   }
@@ -33,19 +36,24 @@ async function submit() {
       v-model="inspiration"
       maxlength="500"
       placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑"
-      :disabled="store.creating"
+      :disabled="store.creating || store.opening"
     />
     <div class="create-actions">
       <select
         v-model.number="episodeCount"
         class="episode-select"
         aria-label="集数选择"
-        :disabled="store.creating"
+        :disabled="store.creating || store.opening"
       >
         <option :value="3">3 集</option>
         <option :value="5">5 集</option>
       </select>
-      <button class="primary" type="button" :disabled="store.creating" @click="submit()">
+      <button
+        class="primary"
+        type="button"
+        :disabled="store.creating || store.opening"
+        @click="submit()"
+      >
         {{ store.creating ? "生成中…" : "生成故事（调用一次模型）" }}
       </button>
     </div>
@@ -68,7 +76,7 @@ async function submit() {
         :key="story.public_id"
         class="story-item"
         type="button"
-        :disabled="store.opening"
+        :disabled="store.creating || store.opening"
         @click="store.openStory(story.public_id)"
       >
         <div class="t">{{ story.title }}</div>

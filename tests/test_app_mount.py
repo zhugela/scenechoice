@@ -92,8 +92,11 @@ def test_missing_dist_degrades_gracefully_to_503_without_crashing_startup(
     assert app_response.status_code == 503
     assert "frontend/dist" in app_response.text or "npm run build" in app_response.text
     assert "/ui" in app_response.text
+    assert str(missing_dist) not in app_response.text
 
     assert asset_response.status_code in (404, 503)
+    assert asset_response.status_code == 503
+    assert str(missing_dist) not in asset_response.text
     assert ui_response.status_code == 200
     assert health_response.status_code == 200
 
@@ -126,6 +129,8 @@ def test_missing_asset_returns_404(tmp_path: Path) -> None:
         "/app/assets/../../app/main.py",
         "/app/assets/%2e%2e/%2e%2e/app/main.py",
         "/app/assets/..%5c..%5capp%5cmain.py",
+        "/app/assets/%2e%2e/index.html",
+        "/app/assets/",
     ],
 )
 def test_asset_path_traversal_is_blocked_with_404(
@@ -142,6 +147,7 @@ def test_asset_path_traversal_is_blocked_with_404(
     assert response.status_code == 404
     assert "create_app" not in response.text
     assert "FastAPI" not in response.text
+    assert '<div id="app">' not in response.text
 
     assert parent_probe.status_code == 404
     assert "TOP_SECRET_MARKER" not in parent_probe.text
