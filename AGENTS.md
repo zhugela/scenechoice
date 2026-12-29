@@ -45,7 +45,7 @@ Before ending a session:
 | Product scope and spec | `docs/product-specs/index.md` |
 | Plans, milestones, what's next | `docs/PLANS.md`, `docs/exec-plans/active/` |
 | Tech debt and known gaps | `docs/exec-plans/tech-debt-tracker.md` |
-| Quality scorecard | `docs/QUALITY_SCORE.md` |
+| Quality scorecard | `docs/quality/QUALITY_SCORE.md` |
 | Reliability, retry, cost controls | `docs/RELIABILITY.md` |
 | Secrets, privacy, safety | `docs/SECURITY.md` |
 | Core engineering beliefs | `docs/design-docs/core-beliefs.md` |
