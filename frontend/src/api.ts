@@ -1,5 +1,6 @@
 import type {
   ApiEnvelope,
+  CheckStoryPlanData,
   ForkStoryOutcome,
   NarrationData,
   PlayOutcome,
@@ -7,6 +8,7 @@ import type {
   StoryState,
   StoryPresetSummary,
   StorySummary,
+  StoryBlueprint,
 } from "@/types";
 import { getActiveApiKey } from "@/utils/apiKeyStorage";
 
@@ -105,4 +107,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ from_episode: fromEpisode }),
     }),
+  checkBlueprint: (blueprint: StoryBlueprint) =>
+    request<CheckStoryPlanData>("/api/story-plans/check", {
+      method: "POST",
+      body: JSON.stringify({ blueprint }),
+    }),
+  checkStory: (publicId: string) =>
+    request<CheckStoryPlanData>(`/api/stories/${encodeURIComponent(publicId)}/check`),
+  exportStory: (publicId: string) =>
+    request<unknown>(`/api/stories/${encodeURIComponent(publicId)}/export`),
 };
