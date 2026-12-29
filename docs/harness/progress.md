@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**385 passed**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**390 passed**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,16 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 035（第一炮后端契约：/state 通关门控解锁角色底牌 unlocked_character_cards · pipeline/control 合流）
+
+- 2026-12-29 基于 `7729d1b` 完成 `pipeline/dev`（`3476d93`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 4 文件，禁改清单零改动，既有测试 0 删行，无需新迁移）**：
+  - `app/schemas/stories.py`：新增 `UnlockedCharacterCard(id, name, role, goal, hidden_truth)` 及 `StoryStateData.unlocked_character_cards: list[UnlockedCharacterCard] | None = None`（零导入 ORM 模型）。
+  - `app/services/story_store.py`：`StoryStateSnapshot` 新增可选字段 `unlocked_characters`，`load_story_state` 仅在 `status == completed` 且 `reached_ending is not None` 双条件同时成立时，按 `Character.story_id == story.id` 与 `(position, id)` 确定性只读查询角色表；未完结或单边异常态严格返回 `None` 不查询不泄露。
+  - `app/api/stories.py`：`get_story_state` 将已解锁角色映射为 `UnlockedCharacterCard`（`secret -> hidden_truth`），未解锁时返回 `None`。
+  - `tests/test_play_api.py`：纯追加 5 条测试覆盖 `ready`/`in_progress` 隐藏 `secret`、通关有序揭晓底牌、跨存档隔离，以及两种单边异常边界（`completed` 无 `reached_ending`、有 `ENDING_REACHED` 但非 `completed`）。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`390 passed, 2 warnings`**）全部退出码 0；变异 M1（移除防剧透门控 → 4 failed）与 M2（完结态恒返回 `None` → 2 failed）均精准击红并精确还原。
 
 ### Session 034（实跑可用性小改进：/ui 新版入口引导 + 503 no-store 回归 · pipeline/control 合流）
 
