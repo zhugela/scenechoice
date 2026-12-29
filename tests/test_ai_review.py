@@ -389,3 +389,24 @@ def test_main_builds_bodies_with_their_marker(ai_review):
     source = Path(ai_review.__file__).read_text(encoding="utf-8")
     assert 'f"{PR_MARKER}' in source, "PR 报告正文必须以 PR_MARKER 开头"
     assert 'f"{CI_MARKER}' in source, "CI 诊断正文必须以 CI_MARKER 开头"
+
+
+def test_changed_file_context_prioritizes_frontend_and_skips_generated(ai_review, tmp_path):
+    (tmp_path / "frontend/src").mkdir(parents=True)
+    (tmp_path / "frontend/src/App.vue").write_text("<template><p>source</p></template>", encoding="utf-8")
+    (tmp_path / "package-lock.json").write_text("generated", encoding="utf-8")
+    (tmp_path / "README.md").write_text("docs", encoding="utf-8")
+    context = ai_review.changed_file_context(["README.md", "package-lock.json", "frontend/src/App.vue"], tmp_path)
+    assert "App.vue" in context and "source" in context
+    assert "package-lock.json" not in context and "README.md" not in context
+
+def test_pr_system_contains_frontend_and_truncation_rules(ai_review):
+    assert "v-html" in ai_review.PR_SYSTEM
+    assert "reached_ending" in ai_review.PR_SYSTEM
+    assert "non-blocking" in ai_review.PR_SYSTEM
+
+def test_step_summary_writer_appends(ai_review, tmp_path, monkeypatch):
+    target = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(target))
+    ai_review._write_step_summary("## report")
+    assert target.read_text(encoding="utf-8") == "## report\n"

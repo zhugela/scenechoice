@@ -96,7 +96,9 @@ diff/日志里出现 `***REDACTED***` 是脚本自动脱敏的结果，不是源
 ## 缺失的测试
 - 具体要补哪个测试（名字给出），断言什么
 
-没有内容的小节写「无」。"""
+没有内容的小节写「无」。
+Frontend hard rules: v-html innerHTML insertAdjacentHTML alert( document.write secret. Narration POST /api/stories/{id}/narrations/{seq}; state.latest_narration state.reached_ending. Missing dist is controlled 503. Truncated context is non-blocking only.
+"""
 
 CI_SYSTEM = """你是一个值班的高级工程师。CI 在 master 或 PR 上跑挂了，你要根据失败日志给出根因和最小修复路径。
 
@@ -174,7 +176,7 @@ def resolve_sha(number: int | None) -> str:
     return os.environ.get("GITHUB_SHA", "").strip()
 
 
-SOURCE_SUFFIXES = {".py", ".yml", ".yaml", ".toml", ".cfg", ".ini"}
+SOURCE_SUFFIXES = {".py", ".yml", ".yaml", ".toml", ".cfg", ".ini", ".ts", ".vue", ".css", ".html"}
 MAX_FILE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 40_000
 
@@ -189,7 +191,21 @@ def changed_file_context(paths: list[str], root: Path | None = None) -> str:
     root = root or Path.cwd()
     chunks: list[str] = []
     total = 0
-    for raw_path in paths:
+    def priority(raw_path: str) -> tuple[int, str]:
+        normalized = raw_path.replace("\\", "/")
+        if normalized.startswith(("package-lock.json", "frontend/dist/", "node_modules/")):
+            return (99, normalized)
+        if normalized.startswith(("app/", "frontend/src/", "frontend/vite.config.", "scripts/", ".github/workflows/", "Dockerfile")):
+            return (0, normalized)
+        if normalized.startswith("tests/"):
+            return (1, normalized)
+        if normalized.startswith(("docs/", "README")) or normalized.endswith(".md"):
+            return (2, normalized)
+        return (1, normalized)
+
+    for raw_path in sorted(paths, key=priority):
+        if priority(raw_path)[0] >= 99:
+            continue
         path = root / raw_path
         if path.suffix not in SOURCE_SUFFIXES or not path.is_file():
             continue
@@ -227,6 +243,17 @@ def collect_pr(number: int, diff_file: str | None) -> str:
             "未送入的部分没有参与审查。\n\n"
         )
     return f"{notice}{meta}\n\n```diff\n{clip(redact(diff), MAX_DIFF_CHARS, 'diff')}\n```{context}"
+
+
+def _write_step_summary(body: str) -> None:
+    target = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not target:
+        return
+    try:
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write(body.rstrip() + "\n")
+    except OSError as exc:
+        print(f"warning: unable to write GITHUB_STEP_SUMMARY: {exc}", file=sys.stderr)
 
 
 def collect_ci(run_id: int, sha: str | None) -> tuple[str, str | None]:
@@ -417,6 +444,7 @@ def main() -> int:
             f"{PR_MARKER}\n{header}{stamp}\n\n{review}\n\n"
             "---\n> 由 `scripts/ai_review.py` 自动生成，仅供参考，合并前请人工判断。"
         )
+        _write_step_summary(body)
         if args.dry_run:
             print(body)
             return 0
@@ -435,6 +463,7 @@ def main() -> int:
         f"{CI_MARKER}\n## CI 失败诊断（DeepSeek）\n\n{stamp}\n\n{diagnosis}\n\n"
         "---\n> 由 `scripts/ai_review.py` 自动生成，仅供参考。"
     )
+    _write_step_summary(body)
     if args.dry_run:
         print(body)
         return 0
