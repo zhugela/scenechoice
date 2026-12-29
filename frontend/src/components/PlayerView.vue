@@ -97,6 +97,7 @@ function onScroll() {
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(savePosition, 200);
 }
+function scrollToTop(): void { window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
 function restorePosition() {
   if (!positionKey.value) return;
   const saved = Number(localStorage.getItem(positionKey.value) ?? "0");
@@ -163,7 +164,7 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <section class="player-view" :class="atmosphereClass" :style="{ '--beat-delay': props.pace === 'normal' ? '160ms' : props.pace === 'fast' ? '50ms' : '0ms' }">
     <div v-if="clueToast" class="clue-toast" role="status">{{ clueToast }}</div>
-    <button v-if="showTopButton" class="back-to-top" type="button" aria-label="回到顶部" @click="window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })">↑</button>
+    <button v-if="showTopButton" class="back-to-top" type="button" aria-label="回到顶部" @click="scrollToTop">↑</button>
     <header class="play-topbar">
       <button class="ghost play-back" type="button" title="回到列表" @click="store.backToList()">←</button>
       <div class="play-heading">
