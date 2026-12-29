@@ -196,3 +196,36 @@ def test_check_endpoint_contract_for_healthy_and_invalid_requests() -> None:
         "/api/story-plans/check", json={"blueprint": invalid_shape}
     )
     assert invalid.status_code == 422
+
+
+def test_stored_story_check_returns_report_without_character_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api import stories
+    monkeypatch.setattr(stories, "load_blueprint", lambda _session, _public_id: _blueprint())
+    client = TestClient(create_app())
+    response = client.get("/api/stories/stored-story/check")
+
+    assert response.status_code == 200
+    body = response.json()["data"]
+    assert {"is_structurally_valid", "is_playable_complete", "total_paths", "reachable_endings", "metric_coverage"} <= body.keys()
+    assert "secret" not in response.text.lower()
+
+
+def test_stored_story_check_returns_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api import stories
+    monkeypatch.setattr(stories, "load_blueprint", lambda _session, _public_id: None)
+    response = TestClient(create_app()).get("/api/stories/missing-story/check")
+    assert response.status_code == 404
+    assert response.json()["code"] == 40401
+
+
+def test_stored_story_check_maps_unsupported_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api import stories
+    from app.services.story_store import BlueprintVersionError
+
+    def raise_unsupported(_session, _public_id):
+        raise BlueprintVersionError(99, 1)
+
+    monkeypatch.setattr(stories, "load_blueprint", raise_unsupported)
+    response = TestClient(create_app()).get("/api/stories/version-check/check")
+    assert response.status_code == 409
+    assert response.json()["code"] == 40902
