@@ -31,7 +31,13 @@ def test_clues_grow_and_are_isolated(monkeypatch):
 
 
 def test_clues_survive_change_limit_truncation(monkeypatch):
-    pytest.skip('real SQLite fixture is not available in this test harness')
+    b=bp(); changes=[SimpleNamespace(sequence=i,entity_type="choice",entity_key=f"e{i}_truth",event_type="choice",before_state=None,after_state=None,occurred_at=datetime.now(timezone.utc),source="test") for i in (1,2)]
+    eps=[SimpleNamespace(number=i,status="active",choices=[SimpleNamespace(key=f"e{i}_truth",text="??",consequence_hint="??")]) for i in (1,2)]
+    snap=loaded(changes); snap.story.episodes=eps
+    monkeypatch.setattr(stories,"load_story_state",lambda *_args,**_kw: snap); monkeypatch.setattr(stories,"load_blueprint",lambda *_: b)
+    data=TestClient(create_app()).get("/api/stories/x/state?change_limit=1").json()["data"]
+    assert len(data["recent_state_changes"]) == 2
+    assert len(data["collected_clues"]) == 2 and data["clue_progress"] == {"collected":2,"total":3}
 
 def test_clues_are_isolated_across_stories(monkeypatch):
     monkeypatch.setattr(stories,'load_blueprint',lambda *_: bp()); monkeypatch.setattr(stories,'load_story_state',lambda *_args,**_kw: loaded([]))
