@@ -384,3 +384,33 @@ def test_story_check_get_contract_has_no_model_key_header() -> None:
     assert "api.checkStory(props.storyState.public_id)" in drawer
     assert "api.checkStory(props.publicId)" in ending
     assert "event.key === \"Escape\" && props.open" in dialog
+
+
+def test_theatre_atmosphere_and_checker_roadmap_contracts() -> None:
+    src = ROOT / "frontend/src"
+    avatar = (src / "components/CharacterAvatar.vue").read_text(encoding="utf-8")
+    roadmap = (src / "components/BranchRoadmapSvg.vue").read_text(encoding="utf-8")
+    sound = (src / "utils/soundCue.ts").read_text(encoding="utf-8")
+    types = (src / "types.ts").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    api = (src / "api.ts").read_text(encoding="utf-8")
+    assert "<svg" in avatar and "charCodeAt" in avatar and "character-avatar" in avatar
+    assert "spoilerSafe" in roadmap and "待解锁" in roadmap and "choiceLabel" in roadmap
+    assert "AudioContext" in sound and "sc-sound-enabled" in sound and "enabled: boolean" in sound
+    assert "mood?: string" in types and "accent_color?: string" in types
+    assert "presetMood" in create and "presetStyle" in create and "preset-mood" in create
+    assert "BranchRoadmapSvg" in drawer and "spoiler-safe" in drawer
+    assert "exportStory" in drawer and "status === 404" in drawer
+    assert "CharacterAvatar" in player and "CharacterAvatar" in ending
+    assert "exportStory" in api and "/export" in api
+    export_start = api.index("exportStory:")
+    assert "modelHeaders()" not in api[export_start:] and '"X-DeepSeek-API-Key"' not in api[export_start:]
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

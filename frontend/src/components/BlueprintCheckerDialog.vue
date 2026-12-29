@@ -2,12 +2,14 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { api } from "@/api";
+import BranchRoadmapSvg from "@/components/BranchRoadmapSvg.vue";
 import type { CheckStoryPlanData, PathStep, StoryBlueprint } from "@/types";
 
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ (event: "close"): void }>();
 const rawJson = ref("");
 const result = ref<CheckStoryPlanData | null>(null);
+const checkedBlueprint = ref<StoryBlueprint | null>(null);
 const error = ref("");
 const loading = ref(false);
 
@@ -24,6 +26,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 async function runCheck(): Promise<void> {
   error.value = "";
   result.value = null;
+  checkedBlueprint.value = null;
   if (!rawJson.value.trim()) {
     error.value = "请先粘贴 StoryBlueprint JSON。";
     return;
@@ -41,7 +44,8 @@ async function runCheck(): Promise<void> {
   }
   loading.value = true;
   try {
-    result.value = await api.checkBlueprint(parsed as unknown as StoryBlueprint);
+    checkedBlueprint.value = parsed as unknown as StoryBlueprint;
+    result.value = await api.checkBlueprint(checkedBlueprint.value);
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : "体检暂时失败，请稍后重试。";
   } finally {
@@ -75,6 +79,7 @@ onBeforeUnmount(() => {
           {{ result.is_structurally_valid && result.is_playable_complete && result.dead_end_count === 0 && result.unreachable_ending_ids.length === 0 ? "0 死路 · 全结局可达" : "发现需要留意的路径" }}
         </div>
         <div class="checker-stats"><span>总路径 {{ result.total_paths }} 条</span><span>死路 {{ result.dead_end_count }} 条</span><span>不可达结局 {{ result.unreachable_ending_ids.length }} 个</span></div>
+        <BranchRoadmapSvg :result="result" :endings="checkedBlueprint?.endings ?? []" />
         <div v-if="result.validator_issues.length" class="checker-result-block"><h3>静态校验问题</h3><ul><li v-for="issue in result.validator_issues" :key="issue">{{ issue }}</li></ul></div>
         <div v-if="result.dead_end_samples.length" class="checker-result-block"><h3>死路样本</h3><ol><li v-for="(sample, index) in result.dead_end_samples" :key="index">{{ formatPath(sample.sample_path) || "未形成选择路径" }}</li></ol></div>
         <div class="checker-result-block"><h3>可达结局</h3><p v-if="!result.reachable_endings.length" class="muted">暂无可达结局。</p><ul v-else><li v-for="ending in result.reachable_endings" :key="ending.ending_id"><strong>{{ ending.ending_id }}</strong> · 命中 {{ Math.round(ending.hit_rate * 100) }}%（{{ ending.hit_count }} 次）<br /><span class="muted">{{ formatPath(ending.sample_path) }}</span></li></ul></div>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
-import { api } from "@/api";
+import { api, ApiError } from "@/api";
+import BranchRoadmapSvg from "@/components/BranchRoadmapSvg.vue";
+import CharacterAvatar from "@/components/CharacterAvatar.vue";
 import type { CheckStoryPlanData, ReachedEnding, StoryBlueprint, StoryState } from "@/types";
 import { buildChronicle } from "@/utils/chronicle";
 
@@ -15,6 +17,7 @@ const emit = defineEmits<{ (event: "close"): void }>();
 const checkerResult = ref<CheckStoryPlanData | null>(null);
 const checkerLoading = ref(false);
 const checkerError = ref("");
+const exportStatus = ref("");
 
 const chronicle = computed(() => buildChronicle(props.storyState.recent_state_changes, props.blueprint));
 const currentEpisode = computed(() => {
@@ -41,6 +44,34 @@ async function runChecker(): Promise<void> {
     checkerError.value = error instanceof Error ? error.message : "体检暂时失败，请稍后重试。";
   } finally {
     checkerLoading.value = false;
+  }
+}
+
+function downloadJson(payload: unknown, filename: string): void {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportStory(): Promise<void> {
+  exportStatus.value = "";
+  try {
+    const payload = await api.exportStory(props.storyState.public_id);
+    downloadJson(payload, `${props.blueprint.title || "scenechoice-story"}.json`);
+    exportStatus.value = "剧本 JSON 已开始下载。";
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      downloadJson(props.blueprint, `${props.blueprint.title || "scenechoice-story"}.json`);
+      exportStatus.value = "服务端导出接口暂不可用，已下载当前公开蓝图。";
+      return;
+    }
+    exportStatus.value = "导出暂时失败，请稍后重试。";
   }
 }
 
@@ -107,6 +138,7 @@ onBeforeUnmount(() => {
               <div class="coverage-track"><i :style="{ width: `${Math.max(0, Math.min(100, row.span))}%` }"></i></div>
             </div>
           </div>
+          <BranchRoadmapSvg :result="checkerResult" :endings="blueprint.endings" :spoiler-safe="!reachedEnding && storyState.status !== 'completed'" />
           <p v-if="checkerResult.validator_issues.length" class="checker-error">{{ checkerResult.validator_issues.join("；") }}</p>
           <div v-if="storyState.status === 'completed' || reachedEnding" class="checker-detail">
             <p v-if="checkerResult.reachable_endings.length" class="muted">通关样本已在结局页按需展开。</p>
@@ -119,6 +151,7 @@ onBeforeUnmount(() => {
         <h3>人物档案</h3>
         <div v-if="blueprint.characters?.length" class="drawer-characters">
           <article v-for="character in blueprint.characters" :key="character.id" class="drawer-character">
+            <CharacterAvatar :id="character.id" :name="character.name" size="sm" />
             <div class="drawer-character-name">
               <strong>{{ character.name }}</strong>
               <span v-if="unlockedIds.has(character.id)" class="unlock-mark">🔓 底牌已揭晓</span>
@@ -129,6 +162,10 @@ onBeforeUnmount(() => {
           </article>
         </div>
         <p v-else class="muted">人物档案将在蓝图提供后显示。</p>
+      </section>
+      <section class="drawer-section drawer-export">
+        <button class="ghost" type="button" @click="exportStory">导出剧本 JSON</button>
+        <span v-if="exportStatus" class="muted" role="status">{{ exportStatus }}</span>
       </section>
 
       <section class="drawer-section">

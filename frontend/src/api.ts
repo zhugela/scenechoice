@@ -114,4 +114,6 @@ export const api = {
     }),
   checkStory: (publicId: string) =>
     request<CheckStoryPlanData>(`/api/stories/${encodeURIComponent(publicId)}/check`),
+  exportStory: (publicId: string) =>
+    request<unknown>(`/api/stories/${encodeURIComponent(publicId)}/export`),
 };

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 
 import { api } from "@/api";
+import CharacterAvatar from "@/components/CharacterAvatar.vue";
 import type { CheckStoryPlanData, EndingBlueprint, PathStep, ReachedEnding, StoryBlueprint, UnlockedCharacterCard } from "@/types";
 import { exportEndingPoster } from "@/utils/endingPoster";
 
@@ -184,6 +185,7 @@ watch(
         </button>
         <div v-if="characterCardsOpen" class="character-card-list">
           <article v-for="card in unlockedCharacterCards" :key="card.id" class="character-card">
+            <CharacterAvatar :id="card.id" :name="card.name" size="sm" />
             <h4>{{ card.name }}</h4>
             <p><b>角色</b>{{ card.role }}</p>
             <p><b>目标</b>{{ card.goal }}</p>

@@ -79,6 +79,8 @@ export interface StoryPresetSummary {
   logline: string;
   episode_count: number;
   tagline: string;
+  mood?: string;
+  accent_color?: string;
 }
 
 export interface PathStep {

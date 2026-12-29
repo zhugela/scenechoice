@@ -23,3 +23,10 @@
 
 - 抽屉与通关页改用 `GET /api/stories/{public_id}/check`，首页外部 JSON 体检继续使用 `POST /api/story-plans/check`。
 - 存档切换和结局切换会清空路线缓存，体检 GET 请求不携带模型密钥请求头。
+
+## 方向 2 + 3：剧场氛围与路线图导出（2026-12-29）
+
+- 新增纯 SVG 角色头像徽章、预置剧海报氛围回落和默认静音的原生 Web Audio 短音效，选择、换幕和结局时按用户开关播放。
+- 体检结果新增 SVG 分支路线图，未完结抽屉使用防剧透占位，首页蓝图体检展示完整路线信息。
+- 剧本抽屉新增服务端 JSON 导出，接口 404 时回落到当前公开蓝图下载。
+- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（492 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
