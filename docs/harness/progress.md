@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**397 passed**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**436 passed, 2 warnings**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -18,16 +18,22 @@
 
 ## 会话记录
 
-### Session 036（方案 C 后端切片：POST /api/stories/{id}/fork 平行宇宙分叉重玩引擎 · pipeline/control 合流）
+### Session 040（方案 C 后端切片：POST /api/stories/{id}/fork 平行宇宙分叉重玩引擎 · pipeline/control 合流 & 同步 PR #19 master）
 
-- 2026-12-29 基于新 `master`（`aa743f7`，PR #18 已合入）完成 `pipeline/dev`（`c11c4ed`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与 M1/M2/M3 可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- 2026-12-29 基于 `aa743f7` 完成 `pipeline/dev`（`c11c4ed`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与 M1/M2/M3 可逆变异验收（PASS）→ 合流 `pipeline/control`，并合并已合入 `master` 的 PR #19（`a648e13`）解决 `docs/harness/progress.md` 文档合并冲突（代码零冲突）。
 - **改动摘要（仅 5 文件，禁改清单零改动，既有测试 0 删行，0 模型调用，0 新迁移）**：
   - `app/errors.py`：新增业务错误码 `STORY_FORK_POINT_INVALID = 40905`（全仓单一来源）。
   - `app/schemas/stories.py`：新增 `ForkStoryRequest`（`extra="forbid"`, `from_episode: 1..5`）、`ForkStoryData`、`ForkStoryResponse`（零导入 ORM/service）。
   - `app/services/story_fork.py`：新增纯服务层确定性重放引擎 `fork_story`，先只读校验源存档存在（`40401`）、版本（`40902`）、蓝图完整（`50003`）及 `1 .. from_episode - 1` 连续选择前缀（违例抛 `40905` 且零写入）；在单一外层原子事务 + SQLAlchemy `create_savepoint` 嵌套会话内完成 `save_blueprint`、调用既有 `play_engine.advance_story` 逐集重放，并按新回合锚点仅复制前缀已缓存旁白（绝不复制分叉点后旁白、绝不污染源存档）。
   - `app/api/stories.py`：在既有 `stories` router 下新增 `POST /{public_id}/fork`（`201 Created`），仅做异常翻译与响应装配（不触碰 `app/main.py`）。
   - `tests/test_story_fork.py`：新增 6 个测试函数（7 条展开用例）覆盖 `from_episode=1` 干净分叉、中盘 `2/3` 分叉打出不同结局且源存档零变化、前缀旁白零模型调用回放与分叉后隔离、全部失败契约（`40401`/`40902`/`40905`/`422`）零写入及重放失败原子回滚。
-- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base aa743f7`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`397 passed, 2 warnings`**）全部退出码 0；变异 M1（放行未玩到分叉点 → `1 failed`）、M2（跳过前缀旁白复制 → `1 failed`）、M3（移除外层事务与 savepoint 隔离 → `1 failed`）均精准击红并精确还原。
+- **独立实测与变异证据**：`pipeline/verify` 在 `c11c4ed` 实测 `check.ps1`、`scripts/harness_verify.py --base aa743f7`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`397 passed, 2 warnings`**）全部退出码 0；变异 M1（放行未玩到分叉点 → `1 failed`）、M2（跳过前缀旁白复制 → `1 failed`）、M3（移除外层事务与 savepoint 隔离 → `1 failed`）均精准击红并精确还原；合并 `origin/master`（`a648e13`）后合体全量 `pytest -q` 实测 **`436 passed, 2 warnings`**。
+
+### Session 039（PR #18/#19 合体同步 · m4/dev merge）
+
+- 日期：2026-12-29；`m4/dev` 从 `3002d430` 合并 `origin/master` `aa743f739ebd89b7064cd07a2db7b533f915ef00`，保留正规双父 merge 历史。
+- 冲突解决：`app/main.py` 保留 M4 `/app` 静态挂载、受控 503、favicon、双重 URL 编码安全校验与旧 `/ui` 路由；`feature_list.json` 合并 M1 `sc-m1-03` passing、infra 条目和 M4 `sc-m4-01/02` blocked，priority 重新编号为 25 个唯一值；`progress.md` 合并双方 Session，并保留 m4/dev M4-3~M4-7 记录。
+- 验证：`python -m compileall -q app tests scripts` 通过；`scripts/harness_gc.py --check-links --check-features` PASS（broken=0/errors=0）；`pytest -q` → **429 passed, 3 warnings**；前端 `npm run typecheck` / `npm run build` 通过；`frontend/src` 安全扫描 0 命中；`unlocked_character_cards` 前后端字段 `id/name/role/goal/hidden_truth` 一致。
 
 ### Session 035（第一炮后端契约：/state 通关门控解锁角色底牌 unlocked_character_cards · pipeline/control 合流）
 
@@ -926,3 +932,81 @@
   - `pip-install-*` / `pip-build-tracker-*` / `pip-ephem-wheel-cache-*` 等空目录、`pytest-of-Administrator`（pytest 临时目录）、`.venv.new/` 均已删除，根目录干净。
   - `AGENTS.md` 第 27 行的"current task is adding a validator rule that rejects duplicate character_ids"曾过时（`a6b08cf` 已做），本轮已改为"该规则已完成"，指向学习清单下一项。
 - 下一步最佳动作：做 `sc-m1-03`——打开 `docs/learning/scenechoice-m1-learning-review.md`，按 6 项逐条自查勾选，再脱稿讲一遍 M1 数据流
+
+## m4/dev M4-3~M4-7 session history
+
+### Session 038（M4-7 Review Round 2 `.github` 路径优先级修复）
+
+- 日期：2026-12-29（基于 `m4/dev` `f64830798d780521b11d47e896c5fb4564fcc26e`）
+- 修复：`_path_priority` 使用精准的 `./` 与 `/` 前缀剥离，保留隐藏目录 `.github/`；新增普通与 `a/.github/` 路径优先级 0 回归断言。
+- 验证：`pytest -q` → **310 passed, 3 warnings**；`compileall -q app tests scripts` 通过。
+- 约束：仅改 AI Review 脚本、其测试与本记录；相对 `42bb7c0` 禁改目录 0 diff，既有测试删除 0 行，未调用真实模型、未 push。
+
+### Session 037（M4-7 Review Round 1 测试隔离修复）
+
+- 日期：2026-12-29（基于 `m4/dev` `1fb85736c619aa618b3fe85252532638f5bd865b`）
+- 修复：新增 AI Review 回归测试改用 `monkeypatch.setattr` 隔离 `MAX_DIFF_CHARS` 与 `MAX_CONTEXT_CHARS`，避免 module-scoped fixture 常量污染后续测试；`_path_priority` 与噪声判定统一剥离 `a/`、`b/` 前缀。
+- 验证：`pytest -q tests/test_ai_review.py` → **30 passed**；`pytest -q` → **310 passed, 3 warnings**；`compileall -q app tests scripts` 通过。
+- 约束：仅改 `scripts/ai_review.py`、`tests/test_ai_review.py`、本记录；app/frontend/alembic/requirements.txt 无差异，既有测试删除 0 行，未调用真实模型、未 push。
+
+### Session 036（M4-7 · AI Review 三层降噪与分级校准）
+
+- 日期：2026-12-29（基于 `m4/dev` `42bb7c0797322b14bbff394472321221a2250693`）
+- 改动：
+  - `scripts/ai_review.py`：PR_SYSTEM 增加可见证据/触发路径的阻塞铁律、非阻塞降级规则、503 HTML/JSON、`unlocked_character_cards` 合法解锁、防误报测试字面量与既有测试零删行约束。
+  - diff 在噪声过滤后按核心源码、常规代码、文档稳定排序再截断；单文件上下文上限提升至 12,000，并输出超长/超预算未附全文清单。
+  - `tests/test_ai_review.py`：纯追加优先级重排、短 diff 保真、未附全文清单和 PR_SYSTEM 分级口径回归测试。
+- 验证：`pytest -q` → **310 passed, 3 warnings**；`pytest -q tests/test_ai_review.py` → **30 passed**；`compileall -q app tests scripts` 通过。
+- 约束：`app/`、`frontend/`、`alembic/`、`requirements.txt` 无改动；既有测试删除 0 行；未调用真实 DeepSeek、未 push。
+
+### Session 035（M4-6 Review Round 1 海报边界修复）
+
+- 日期：2026-12-29（基于 `m4/dev` `dd0b4333ae3e051c77455f92130bb7bde0e4c23c`）
+- 修复：海报摘要收紧为最多 4 行；指标区动态计算可用高度，最多 6 条且每条进度条严格位于 `1040` 上界内；完成文案与品牌落款固定在 `1096/1152`，避免任何重叠或画布溢出。
+- 下载加固：`toBlob` 回调收到空 Blob 时回退 `toDataURL`；临时链接挂载到文档后点击并移除，对象 URL 延迟 1 秒释放。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **307 passed, 3 warnings**；`compileall -q app tests scripts` 通过；前端安全禁用词扫描 0 命中。
+- 约束：仅修改 `frontend/src/utils/endingPoster.ts` 与本记录；禁改清单无差异，既有测试无删除，未调用真实模型、未 push。
+
+### Session 034（M4-6 · 结局图鉴、角色底牌、台词氛围与海报导出）
+
+- 日期：2026-12-29（基于 `m4/dev` `d7fcd948e1f5417445d108a71e899ab44fdd61c1`）
+- 改动：
+  - `EndingCard.vue` 增加本剧结局图鉴、未解锁结局神秘卡、按需展开的角色卡和离线结局海报按钮；未解锁条目只输出 `???` 与非剧透方向标签。
+  - `types.ts` 增加可选 `unlocked_character_cards` 契约；`narrationFormat.ts` 以纯函数拆分中文引号台词；`PlayerView.vue` 以声明式模板高亮台词并按指标极值添加氛围 class。
+  - `endingPoster.ts` 使用原生 Canvas 生成 750×1200 PNG，支持长文本逐字换行、截断与 toBlob/toDataURL 回退；`styles.css` 补充暗色/亮色氛围与手机竖屏布局。
+  - `tests/test_m4_release_prep.py` 纯追加 M4-6 安全扫描与关键契约测试。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **307 passed, 3 warnings**；发布专项 → **13 passed**；`python -m compileall -q app tests scripts` 通过；`frontend/src` 六项安全禁用词扫描 0 命中。
+- 约束：`app/`、`alembic/`、`requirements.txt`、`frontend/package.json` 无改动；既有测试删除 0 行；未调用真实模型；M4 状态继续按 R14 保持 blocked。
+
+### Session 033（M4-5 Review Round 1 修复 + DeepSeek AI Review 收口）
+
+- 日期：2026-12-29（基于 `m4/dev` `87ef0422b6cc513def46dbdc44e9bb78c6702c9c`）
+- 修复：`run_local.ps1` 在仓库根目录执行探针，探针后立即恢复 `SCENECHOICE_DATABASE_URL` 并清理临时库；`needsNarration` 在推进/生成期间隐藏入口；`CreateView` 立即消费一次性 `homeFocus`；提示改为 ASCII 以兼容 Windows PowerShell 5.1。
+- AI Review 收口：`_is_safe_asset_path` 增加二次 URL 解码穿越校验；新增双重编码穿越与缺失 dist 受控 JSON 回归；前端 API 对空 `statusText` 使用 `||` 回落。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **305 passed, 3 warnings**；发布专项 → **28 passed**；`compileall -q app tests scripts` 通过；仓库根与外部临时目录运行 `run_local.ps1 -CheckOnly` 均返回 `CHECK_ONLY_PASS`。
+- 约束：既有测试删除 0 行；禁改文件无差异；未调用真实模型、未 push；M4 状态继续按 R14 保持 blocked。
+
+### Session 032（M4-5 · 实跑体验痛点与本地启动修复）
+
+- 日期：2026-12-29（`m4/dev` 基于 `m4/control` `81233278b4c6125c7e40f5abc38aac37f9868851`）
+- 目标：修复完结页目标区与结局文案割裂；区分返回列表/再写故事的一次性首页导航；提供按需旁白入口；增加 favicon；新增 Windows PowerShell 本地启动与 `-CheckOnly` 自检。
+- 改动：
+  - `frontend/src/components/PlayerView.vue`、`EndingCard.vue`、`CreateView.vue`、`stores/story.ts`：完结态隐藏目标/冲突，展示完成集数，支持列表/创作聚焦，按回合状态显示手动旁白按钮并记录 `narratedThroughSequence`。
+  - `app/main.py`：新增内联 SVG `/favicon.ico`，保留 `/` → `/ui` 与 `/app` 契约。
+  - `scripts/run_local.ps1`：PowerShell 5.1 兼容的 venv/`pyvenv.cfg`/PATH 回退、SQLite 与核心依赖探针、前端构建、迁移启动和 `-CheckOnly` 双入口输出。
+  - `tests/test_app_mount.py`、`tests/test_m4_release_prep.py`：纯追加 favicon、启动脚本和前端契约回归测试。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **302 passed, 3 warnings**；发布专项（app mount + release prep）→ **25 passed**；`python -m compileall -q app tests scripts` 通过；`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_local.ps1 -CheckOnly -Port 8019` → `CHECK_ONLY_PASS`，打印 `/app/` 与 `/ui` 地址。
+- 约束：未改禁改业务/迁移/依赖文件；既有测试删除 0 行；未调用真实模型；旧 `/ui` 与 `/` 重定向保持不变。
+- 下一步：由 `m4-review` 重点复核手动旁白的 stale sequence 判定、Windows 低完整性下的解释器回退，以及首页一次性聚焦是否会被刷新重复消费。
+
+### Session 031（M4-4 · feature_list JSON 修复 + AI Review 噪声过滤）
+
+- 日期：2026-12-29（`m4/dev` 已先 fast-forward 对齐 `m4/control` `4b1e12b`）
+- 目标：修复 `feature_list.json` 的字面 `\\n` 尾缀与 M4-3 乱码证据；统一 AI Review 对锁文件、dist、node_modules、压缩产物的噪声判定；在 clip 前按 diff hunk 过滤并提示被过滤文件；整理前端硬规则为中文且保留兼容标识符；同步本栏验证基线。
+- 改动：
+  - `docs/harness/feature_list.json`：尾部恢复为标准 JSON；将 `106864d` 证据恢复为 UTF-8 中文；所有既有 `status` / `blocked_by` 原样保留。
+  - `scripts/ai_review.py`：新增 `_is_noise_path()`、`_path_priority()`、`filter_noise_diff()`；`changed_file_context()` 与 `collect_pr()` 共用噪声规则；非标准短 diff 原样保留；PR_SYSTEM 前端规则改为中文并保留 `v-html`、`reached_ending`、`non-blocking` 等兼容标识符。
+  - `tests/test_ai_review.py`：纯追加 3 组噪声/非标准 diff 回归测试；`tests/test_m4_release_prep.py`：纯追加 feature_list UTF-8 JSON 与乱码检查。
+- 验证：`pytest -q` → **298 passed, 2 warnings**；`pytest -q tests/test_ai_review.py tests/test_m4_release_prep.py` → **34 passed**；`compileall -q app tests scripts` 通过；feature_list `json.loads` → `JSON_OK`。
+- 约束：未改 `app/`、`frontend/src/`、`alembic/`、`requirements.txt`；既有测试删除行 0；未调用真实模型；R14 `blocked` 状态未变。
+- 下一步：由验收方执行至少两条独立变异，重点检查噪声过滤发生在 clip 前且截断提示的原有口径不变。

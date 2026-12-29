@@ -477,6 +477,54 @@
         "2026-12-29 Session 031 护栏扩展与第 6 层熵减清零：test_architecture_guard.py 新增 app/main.py 仅允许从 app.api.* 导入 router 的 AST 护栏与 8 项合成违规自测（共 10 passed）；4 份 passing 计划归档至 docs/exec-plans/completed/，active/index.md 7/7 覆盖，session-handoff.md 与 db-schema.md（9 张业务表）刷新；harness_gc broken=0/errors=0/archivable_plans=0，全量 368 passed"
       ],
       "notes": "纯机械护栏、CI、防漂移脚本与文档刷新，按 R14 置 passing。"
+    },
+    {
+      "id": "sc-m4-01",
+      "priority": 24,
+      "area": "m4-frontend",
+      "title": "手机竖屏 Vue 3 前端工程升级（/app 基础路径、POST 旁白、结局卡片刷新不丢与异步隔离）",
+      "user_visible_behavior": "手机竖屏（390×844）下可新建故事、看进度与指标、从第 1 集推进选择、通过 POST 获取旁白、在已完结存档刷新/重开后稳定看到结局卡片与缓存旁白，切换日夜模式与字号无横向溢出。",
+      "status": "blocked",
+      "blocked_by": "等待负责人完成 M4 读懂门与 R18 三问自检",
+      "verification": [
+        "cd frontend && npm run typecheck && npm run build",
+        ".venv/Scripts/python.exe -m pytest -q"
+      ],
+      "evidence": [
+        "2026-12-29 m4-review（Gemini Carbon High）Round 1 检出 [B-1] 新存档误落终章与 [B-2] 异步切档串台，Fix Round 1（d84ec1c）后 Round 2 复审 VERDICT: PASS（0 阻塞）",
+        "2026-12-29 m4-verify（Gemini Carbon High）实跑 npm install / npm run typecheck / npm run build 全部退出码 0，frontend/dist/index.html 引用 /app/assets/index-*.js 与 /app/assets/index-*.css",
+        "2026-12-29 安全与防剧透扫描（v-html/innerHTML/insertAdjacentHTML/alert(/document.write/secret）0 命中",
+        "2026-12-29 变异 M3（删除 StoryState.reached_ending）触发 vue-tsc TS2339 退出码 2，SHA256 还原后 typecheck/build 复绿",
+        "2026-12-29 真实无头 Chrome 390×844 本地服实测（零付费模型调用）：零横向溢出（scrollWidth==390）、待开局存档显示第 1 集并成功 POST /play 推进、已完结存档 reload 后结局卡片与缓存旁白保留且 0 次模型调用",
+        "2026-12-29 M4-3 合流 4dc7f3c：npm install/typecheck/build 退出 0，pytest 294 passed，发布专项 30 passed，compileall 通过，HTTP smoke PASS；Docker USER 与 verifier 错误契约两条变异均打红并还原，浏览器阶段因 Python Playwright 未安装跳过；review PASS，状态仍按 R14 blocked。",
+        "2026-12-29 M4-5：PlayerView 完结态隐藏目标/冲突，EndingCard 展示完成集数并支持一次性首页导航；npm run typecheck/build 通过，前端安全禁用字符串保持 0 命中，状态仍按 R14 blocked。",
+        "2026-12-29 M4-5 Round 1 修复：needsNarration 在 playing/narrating 期间隐藏，CreateView 一次性消费 homeFocus；pytest 305 passed，状态仍按 R14 blocked。",
+        "2026-12-29 M4-6：纯前端结局图鉴、角色卡、台词高亮、指标氛围和 750×1200 Canvas 海报完成；typecheck/build 通过，pytest 307 passed，安全扫描 0 命中，状态仍按 R14 blocked。"
+      ],
+      "notes": "按 R14 挂 blocked 等负责人读懂门。"
+    },
+    {
+      "id": "sc-m4-02",
+      "priority": 25,
+      "area": "m4-mount",
+      "title": "FastAPI /app 静态挂载与缺失构建产物优雅降级（与旧 /ui 共存）",
+      "user_visible_behavior": "访问 /app 与 /app/ 返回构建后的 Vue 前端页面，/app/assets/* 正确提供 JS/CSS 资源并阻断目录穿越；未构建 frontend/dist 时应用仍正常启动并返回受控 503 提示，旧 /ui、/、/health 路由保持原样。",
+      "status": "blocked",
+      "blocked_by": "等待负责人完成 M4 读懂门与 R18 三问自检",
+      "verification": [
+        ".venv/Scripts/python.exe -m pytest -q",
+        ".venv/Scripts/python.exe -m compileall -q app tests"
+      ],
+      "evidence": [
+        "2026-12-29 m4-verify 与 m4-control 实跑全量 pytest -q：271 → 285 passed, 2 warnings（新增 tests/test_app_mount.py 14 条，既有测试 0 删除行），compileall 退出码 0",
+        "2026-12-29 禁改清单（play_engine.py/story_blueprint.py/alembic/requirements.txt）0 diff",
+        "2026-12-29 三条后端独立变异全部打红并 SHA256 还原复绿：M1 放行路径穿越 → 5 failed；M2 缺失 dist 改 200 拼绝对路径 → 4 failed；M4 .js MIME 改 text/plain → 1 failed；还原后 285 passed",
+        "2026-12-29 M4-3 合入 106864d 并推送到 m4/control；Frontend CI、Python CI、AI Review 均通过，pytest 289 passed；按 R14 保持 blocked，等待负责人完成 M4 读懂门。",
+        "2026-12-29 M4-3 合流 4dc7f3c：npm install/typecheck/build 退出 0，pytest 294 passed，发布专项 30 passed，compileall 通过，HTTP smoke PASS；Docker USER 与 verifier 错误契约两条变异均打红并还原，浏览器阶段因 Python Playwright 未安装跳过；review PASS，状态仍按 R14 blocked。",
+        "2026-12-29 M4-5：新增内联 SVG /favicon.ico 并保留 /、/ui、/app 契约；PowerShell run_local.ps1 -CheckOnly -Port 8019 实跑 CHECK_ONLY_PASS，pytest 302 passed，compileall 通过，状态仍按 R14 blocked。",
+        "2026-12-29 M4-5 Round 1 + AI Review 收口：启动探针从外部目录可用且恢复数据库环境，双重 URL 编码穿越返回 404，缺失 dist 503 为受控 JSON；发布专项 28 passed，状态仍按 R14 blocked。"
+      ],
+      "notes": "按 R14 挂 blocked 等负责人读懂门。frontend/dist 产物在 frontend/.gitignore 忽略不入仓，CI 无需先跑 npm build 即可全绿。"
     }
   ]
 }

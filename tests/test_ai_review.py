@@ -389,3 +389,177 @@ def test_main_builds_bodies_with_their_marker(ai_review):
     source = Path(ai_review.__file__).read_text(encoding="utf-8")
     assert 'f"{PR_MARKER}' in source, "PR 报告正文必须以 PR_MARKER 开头"
     assert 'f"{CI_MARKER}' in source, "CI 诊断正文必须以 CI_MARKER 开头"
+
+
+def test_changed_file_context_prioritizes_frontend_and_skips_generated(ai_review, tmp_path):
+    (tmp_path / "frontend/src").mkdir(parents=True)
+    (tmp_path / "frontend/src/App.vue").write_text("<template><p>source</p></template>", encoding="utf-8")
+    (tmp_path / "package-lock.json").write_text("generated", encoding="utf-8")
+    (tmp_path / "README.md").write_text("docs", encoding="utf-8")
+    context = ai_review.changed_file_context(["README.md", "package-lock.json", "frontend/src/App.vue"], tmp_path)
+    assert "App.vue" in context and "source" in context
+    assert "package-lock.json" not in context and "README.md" not in context
+
+def test_pr_system_contains_frontend_and_truncation_rules(ai_review):
+    assert "v-html" in ai_review.PR_SYSTEM
+    assert "reached_ending" in ai_review.PR_SYSTEM
+    assert "non-blocking" in ai_review.PR_SYSTEM
+
+def test_step_summary_writer_appends(ai_review, tmp_path, monkeypatch):
+    target = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(target))
+    ai_review._write_step_summary("## report")
+    assert target.read_text(encoding="utf-8") == "## report\n"
+
+
+def test_noise_paths_are_skipped_from_source_context(ai_review, tmp_path):
+    (tmp_path / "frontend/src").mkdir(parents=True)
+    (tmp_path / "frontend/src/App.vue").write_text("source vue", encoding="utf-8")
+    (tmp_path / "frontend/package-lock.json").write_text("lock", encoding="utf-8")
+    (tmp_path / "frontend/dist").mkdir(parents=True)
+    (tmp_path / "frontend/dist/app.js").write_text("bundle", encoding="utf-8")
+    (tmp_path / "vendor/node_modules").mkdir(parents=True)
+    (tmp_path / "vendor/node_modules/lib.py").write_text("vendor", encoding="utf-8")
+    (tmp_path / "frontend/src/app.min.js").write_text("minified", encoding="utf-8")
+
+    context = ai_review.changed_file_context(
+        [
+            "frontend/package-lock.json",
+            "frontend/dist/app.js",
+            "vendor/node_modules/lib.py",
+            "frontend/src/app.min.js",
+            "frontend/src/App.vue",
+        ],
+        tmp_path,
+    )
+
+    assert "source vue" in context
+    for marker in ("lock", "bundle", "vendor", "minified"):
+        assert marker not in context
+    assert ai_review._is_noise_path("frontend/package-lock.json")
+    assert ai_review._is_noise_path("packages/foo/dist/app.js")
+    assert ai_review._is_noise_path("packages/foo/node_modules/lib.js")
+    assert ai_review._is_noise_path("frontend/src/app.min.js")
+
+
+def test_filter_noise_diff_before_clip_preserves_sources_and_names_noise(ai_review, tmp_path, monkeypatch):
+    monkeypatch.setattr(ai_review, "MAX_DIFF_CHARS", 120)
+    diff = "\n".join(
+        [
+            "diff --git a/frontend/package-lock.json b/frontend/package-lock.json",
+            "+" + "lock" * 200,
+            "diff --git a/frontend/dist/app.js b/frontend/dist/app.js",
+            "+" + "bundle" * 200,
+            "diff --git a/frontend/src/App.vue b/frontend/src/App.vue",
+            "+const source = true",
+            "",
+        ]
+    )
+    path = tmp_path / "noise.diff"
+    path.write_text(diff, encoding="utf-8")
+
+    filtered, paths = ai_review.filter_noise_diff(diff)
+    assert "frontend/package-lock.json" in paths
+    assert "frontend/dist/app.js" in paths
+    assert "const source = true" in filtered
+    assert "lock" not in filtered and "bundle" not in filtered
+
+    context = ai_review.collect_pr(0, str(path))
+    assert "frontend/package-lock.json" in context
+    assert "frontend/dist/app.js" in context
+    assert "const source = true" in context
+    assert "本次 diff 已截断" not in context
+
+
+def test_filter_noise_diff_leaves_non_git_short_diff_unchanged(ai_review):
+    raw = '+"x" * 200\n'
+    assert ai_review.filter_noise_diff(raw) == (raw, [])
+
+
+def test_prioritize_diff_keeps_core_hunks_before_docs_and_preserves_short_diff(
+    ai_review, tmp_path, monkeypatch
+):
+    diff = "\n".join(
+        [
+            "diff --git a/docs/notes.md b/docs/notes.md",
+            "+DOCS_START " + "d" * 500,
+            "diff --git a/app/main.py b/app/main.py",
+            "+CORE_SOURCE = True",
+            "diff --git a/scripts/tool.py b/scripts/tool.py",
+            "+SCRIPT_SOURCE = True",
+            "",
+        ]
+    )
+    prioritized = ai_review.prioritize_diff(diff)
+    assert prioritized.index("app/main.py") < prioritized.index("scripts/tool.py")
+    assert prioritized.index("scripts/tool.py") < prioritized.index("docs/notes.md")
+    assert ai_review.prioritize_diff('+"x" * 200\n') == '+"x" * 200\n'
+    assert ai_review._path_priority("a/frontend/src/App.vue")[0] == 0
+    assert ai_review._path_priority("b/docs/notes.md")[0] == 2
+    assert ai_review._path_priority(".github/workflows/ci.yml")[0] == 0
+    assert ai_review._path_priority("a/.github/workflows/ci.yml")[0] == 0
+
+    path = tmp_path / "priority.diff"
+    path.write_text(diff, encoding="utf-8")
+    monkeypatch.setattr(ai_review, "MAX_DIFF_CHARS", 240)
+    context = ai_review.collect_pr(0, str(path))
+    assert "CORE_SOURCE" in context
+    assert "本次 diff 已截断" in context
+
+
+def test_collect_pr_reports_omitted_full_files_without_changing_default_context(
+    ai_review, tmp_path, monkeypatch
+):
+    (tmp_path / "kept.py").write_text("KEPT_SOURCE = True\n", encoding="utf-8")
+    (tmp_path / "huge.py").write_text("x = 1\n" * 3000, encoding="utf-8")
+    (tmp_path / "over_budget.py").write_text("y = 2\n" * 20, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(ai_review, "MAX_CONTEXT_CHARS", 40)
+
+    default_context = ai_review.changed_file_context(
+        ["kept.py", "huge.py", "over_budget.py"], tmp_path
+    )
+    assert "KEPT_SOURCE" in default_context
+    assert "huge.py" not in default_context
+    attached, omitted = ai_review.collect_changed_file_context(
+        ["kept.py", "huge.py", "over_budget.py"], tmp_path
+    )
+    assert attached == default_context
+    assert omitted == ["huge.py", "over_budget.py"]
+
+    monkeypatch.setattr(
+        ai_review,
+        "gh_json",
+        lambda _args: {
+            "title": "context test",
+            "body": "",
+            "files": [
+                {"path": "kept.py"},
+                {"path": "huge.py"},
+                {"path": "over_budget.py"},
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        ai_review,
+        "run",
+        lambda _cmd, stdin_text=None: "diff --git a/kept.py b/kept.py\n+KEPT_SOURCE = True\n",
+    )
+    context = ai_review.collect_pr(12, None)
+    assert "## 未附全文的文件清单（因超长或超预算跳过）" in context
+    assert "huge.py" in context and "over_budget.py" in context
+    assert "只能标为非阻塞" in context
+
+
+def test_pr_system_has_m4_7_grading_and_context_boundaries(ai_review):
+    for needle in (
+        "阻塞与非阻塞分级铁律",
+        "未附全文",
+        "is_relative_to",
+        "unlocked_character_cards",
+        "TOP_SECRET_MARKER",
+        "503 HTML",
+        "503 JSON",
+        "既有测试 0 删行",
+    ):
+        assert needle in ai_review.PR_SYSTEM
