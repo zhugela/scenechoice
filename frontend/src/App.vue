@@ -6,6 +6,7 @@ import ApiKeyDialog from "@/components/ApiKeyDialog.vue";
 import PlayerView from "@/components/PlayerView.vue";
 import { readStoryIdFromHash, useStoryStore } from "@/stores/story";
 import { getActiveApiKey } from "@/utils/apiKeyStorage";
+import { readSoundEnabled, saveSoundEnabled } from "@/utils/soundCue";
 
 const store = useStoryStore();
 type Theme = "dark" | "light";
@@ -16,6 +17,7 @@ const rawStep = Number(localStorage.getItem("sc-font-step") ?? "1");
 const fontStep = ref(Number.isInteger(rawStep) && rawStep >= 0 && rawStep < FONT_STEPS.length ? rawStep : 1);
 const hasApiKey = ref(Boolean(getActiveApiKey()));
 const apiKeyDialogOpen = ref(false);
+const soundEnabled = ref(readSoundEnabled());
 
 function applyTheme() {
   document.documentElement.dataset.theme = theme.value;
@@ -38,6 +40,10 @@ function openApiKeyDialog() {
 function onApiKeySaved(apiKey: string) {
   hasApiKey.value = Boolean(apiKey.trim());
 }
+function toggleSound() {
+  soundEnabled.value = !soundEnabled.value;
+  saveSoundEnabled(soundEnabled.value);
+}
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
 onMounted(() => {
@@ -59,6 +65,7 @@ onMounted(() => {
       <button class="ghost topbar-btn" type="button" :title="theme === 'dark' ? '切换日间模式' : '切换暗夜模式'" @click="toggleTheme">
         {{ theme === "dark" ? "☀" : "☾" }}
       </button>
+      <button class="ghost topbar-btn sound-entry" type="button" :aria-label="soundEnabled ? '关闭音效' : '开启音效'" :aria-pressed="soundEnabled" @click="toggleSound">{{ soundEnabled ? "🔊" : "🔇" }}</button>
     </header>
 
     <div v-if="store.error" class="error" role="alert">
@@ -72,9 +79,11 @@ onMounted(() => {
       :theme="theme"
       :font-step="fontStep"
       :has-api-key="hasApiKey"
+      :sound-enabled="soundEnabled"
       @toggle-theme="toggleTheme"
       @cycle-font="cycleFont"
       @open-api-key="openApiKeyDialog"
+      @toggle-sound="toggleSound"
     />
     <CreateView v-else />
     <ApiKeyDialog :open="apiKeyDialogOpen" :has-api-key="hasApiKey" @close="apiKeyDialogOpen = false" @saved="onApiKeySaved" />

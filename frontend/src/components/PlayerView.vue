@@ -2,20 +2,23 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import EndingCard from "@/components/EndingCard.vue";
+import CharacterAvatar from "@/components/CharacterAvatar.vue";
 import StoryDrawer from "@/components/StoryDrawer.vue";
 import { useStoryStore } from "@/stores/story";
 import { latestChoiceEcho } from "@/utils/chronicle";
 import { splitNarrationBeats, splitNarrationSegments } from "@/utils/narrationFormat";
+import { playSoundCue } from "@/utils/soundCue";
 
 const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
 const drawerOpen = ref(false);
 type Theme = "dark" | "light";
-const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean }>();
+const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean; soundEnabled: boolean }>();
 const emit = defineEmits<{
   (event: "toggle-theme"): void;
   (event: "cycle-font"): void;
   (event: "open-api-key"): void;
+  (event: "toggle-sound"): void;
 }>();
 
 const episode = computed(() => store.currentEpisode);
@@ -88,8 +91,16 @@ watch(() => store.publicId, () => {
 });
 watch(() => store.narration?.sequence, (sequence, previous) => {
   if (sequence === undefined || previous === undefined || sequence === previous) return;
+  playSoundCue("scene", props.soundEnabled);
   requestAnimationFrame(() => narrationBox.value?.scrollIntoView({ behavior: "smooth", block: "start" }));
 });
+watch(() => store.reachedEnding?.ending_key, (ending, previous) => {
+  if (ending && ending !== previous) playSoundCue("ending", props.soundEnabled);
+});
+function choose(choiceKey: string): void {
+  playSoundCue("choice", props.soundEnabled);
+  void store.play(choiceKey);
+}
 </script>
 
 <template>
@@ -104,6 +115,7 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
       <button class="ghost drawer-trigger key-entry" type="button" title="设置 DeepSeek Key" @click="emit('open-api-key')">Key<span v-if="props.hasApiKey" class="key-dot" aria-label="已填写"></span></button>
       <button class="ghost drawer-trigger" type="button" title="字号" aria-label="循环字号" @click="emit('cycle-font')">Aa{{ props.fontStep === 0 ? "" : "+".repeat(props.fontStep) }}</button>
       <button class="ghost drawer-trigger" type="button" :title="props.theme === 'dark' ? '切换日间模式' : '切换暗夜模式'" @click="emit('toggle-theme')">{{ props.theme === "dark" ? "☀" : "☾" }}</button>
+      <button class="ghost drawer-trigger sound-entry" type="button" :aria-label="props.soundEnabled ? '关闭音效' : '开启音效'" :aria-pressed="props.soundEnabled" @click="emit('toggle-sound')">{{ props.soundEnabled ? "🔊" : "🔇" }}</button>
     </header>
 
     <div class="progress-thread" aria-label="当前指标">
@@ -121,6 +133,7 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
         <p class="opening-logline">{{ store.blueprint?.logline }}</p>
         <div v-if="store.blueprint?.characters?.length" class="opening-cast" aria-label="出场人物">
           <span v-for="character in store.blueprint.characters.slice(0, 4)" :key="character.id" class="cast-tag">
+            <CharacterAvatar :id="character.id" :name="character.name" size="sm" />
             {{ character.name }} · {{ character.role }}
           </span>
         </div>
@@ -160,6 +173,8 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
         :metrics="metrics"
         :story-title="store.blueprint?.title ?? ''"
         :genre="store.blueprint?.genre ?? ''"
+        :blueprint="store.blueprint"
+        :public-id="store.publicId ?? ''"
         :episode-count="store.blueprint?.episode_count ?? completedEpisodes"
         :forking="store.forking"
         :unlocked-character-cards="store.storyState?.unlocked_character_cards ?? null"
@@ -175,7 +190,7 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
       </section>
 
       <section v-else class="choices" aria-label="本集选项">
-        <button v-for="choice in episode?.choices ?? []" :key="choice.id" class="choice" type="button" :disabled="store.playing || store.narrating" @click="store.play(choice.id)">
+        <button v-for="choice in episode?.choices ?? []" :key="choice.id" class="choice" type="button" :disabled="store.playing || store.narrating" @click="choose(choice.id)">
           <span class="choice-text">{{ choice.text }}</span>
           <small v-if="choice.intent">{{ choice.intent }}</small>
         </button>

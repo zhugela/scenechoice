@@ -79,6 +79,45 @@ export interface StoryPresetSummary {
   logline: string;
   episode_count: number;
   tagline: string;
+  mood?: string;
+  accent_color?: string;
+}
+
+export interface PathStep {
+  episode_number: number;
+  choice_id: string;
+  choice_text: string;
+}
+
+export interface DeadEndSample {
+  sample_path: PathStep[];
+  final_metrics: Record<string, number>;
+}
+
+export interface ReachableEndingSummary {
+  ending_id: string;
+  hit_count: number;
+  hit_rate: number;
+  sample_path: PathStep[];
+  final_metrics: Record<string, number>;
+}
+
+export interface MetricCoverageSummary {
+  min_reached: number;
+  max_reached: number;
+  span: number;
+}
+
+export interface CheckStoryPlanData {
+  is_structurally_valid: boolean;
+  is_playable_complete: boolean;
+  validator_issues: string[];
+  total_paths: number;
+  dead_end_count: number;
+  dead_end_samples: DeadEndSample[];
+  reachable_endings: ReachableEndingSummary[];
+  unreachable_ending_ids: string[];
+  metric_coverage: Record<string, MetricCoverageSummary>;
 }
 
 export interface StoryDetail {

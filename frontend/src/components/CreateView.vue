@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from "vue";
 
+import BlueprintCheckerDialog from "@/components/BlueprintCheckerDialog.vue";
 import { useStoryStore } from "@/stores/story";
 
 const store = useStoryStore();
@@ -9,6 +10,21 @@ const episodeCount = ref<3 | 5>(3);
 const listPanel = ref<HTMLElement | null>(null);
 const inspirationInput = ref<HTMLTextAreaElement | null>(null);
 const busy = computed(() => store.creating || store.opening || store.startingPresetId !== null);
+const checkerOpen = ref(false);
+const presetFallbacks: Record<string, { mood: string; accent: string }> = {
+  midnight_echo: { mood: "暗夜回声", accent: "#75e6c1" },
+  promotion_eve: { mood: "悬疑压迫", accent: "#f5c98a" },
+  last_subway: { mood: "冷光末班", accent: "#9dccff" },
+};
+function presetMood(preset: { id: string; mood?: string }): string {
+  return preset.mood ?? presetFallbacks[preset.id]?.mood ?? "幕间悬念";
+}
+function presetStyle(preset: { id: string; accent_color?: string }): Record<string, string> {
+  const accent = /^#[0-9a-f]{6}$/i.test(preset.accent_color ?? "")
+    ? preset.accent_color!
+    : presetFallbacks[preset.id]?.accent ?? "#75e6c1";
+  return { "--preset-accent": accent, "--preset-glow": `${accent}44` };
+}
 const STORY_STATUS_LABELS: Record<string, string> = { ready: "待开局", in_progress: "进行中", completed: "已完结", abandoned: "已放弃" };
 function storyStatusText(status: string): string { return STORY_STATUS_LABELS[status] ?? status; }
 async function submit() {
@@ -60,6 +76,8 @@ onMounted(async () => {
       </ol>
     </section>
 
+    <button class="ghost blueprint-checker-entry" type="button" @click="checkerOpen = true">蓝图体检</button>
+
     <section v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
       <div class="preset-heading">
         <h3>精选剧目 · 免等待直接开演</h3>
@@ -70,11 +88,13 @@ onMounted(async () => {
           v-for="preset in store.presets"
           :key="preset.id"
           class="preset-card"
+          :style="presetStyle(preset)"
           type="button"
           :disabled="busy"
           @click="store.startPreset(preset.id)"
         >
           <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
+          <span class="preset-mood">{{ presetMood(preset) }}</span>
           <strong>{{ preset.title }}</strong>
           <p>{{ preset.tagline }}</p>
           <p>{{ preset.logline }}</p>
@@ -96,4 +116,5 @@ onMounted(async () => {
       </div>
     </section>
   </main>
+  <BlueprintCheckerDialog :open="checkerOpen" @close="checkerOpen = false" />
 </template>
