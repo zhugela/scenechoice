@@ -204,3 +204,18 @@ textarea { min-height: 130px; resize: vertical; margin-bottom: 12px; }
 .episode-intertitle i { display: block; width: 120px; height: 1px; margin: 4px auto 0; background: var(--accent); }
 @keyframes intertitle-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tension-bar.expired .tension-line, .episode-intertitle { animation: none; } }
+.clue-toast { position: fixed; top: 66px; left: 50%; z-index: 20; max-width: min(90vw, 360px); padding: 8px 14px; transform: translateX(-50%); border: 1px solid var(--accent-line); border-radius: 999px; background: var(--panel); color: var(--accent); box-shadow: 0 8px 28px rgba(0, 0, 0, .25); animation: clue-toast-in 240ms ease-out both; font-size: 12px; }
+@keyframes clue-toast-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.clue-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.clue-list li { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
+.clue-list li span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.clue-list small { margin-left: auto; flex: 0 0 auto; color: var(--dim); font-size: 10px; }
+.clue-mark { color: var(--accent); }
+.clue-progress { color: var(--accent); }
+.issue-hint { display: grid; gap: 3px; margin-top: 10px; padding: 9px 11px; border-left: 2px solid var(--accent); background: var(--accent-bg); color: var(--dim); font-size: 12px; }
+.issue-hint strong { color: var(--text); }
+.repair-button { width: 100%; margin-top: 12px; }
+.repair-summary { margin-top: 8px; }
+.roadmap-clickable { cursor: pointer; }
+.roadmap-clickable:focus { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .clue-toast { animation: none; } }

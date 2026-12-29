@@ -7,6 +7,7 @@ import EpisodeIntertitle from "@/components/EpisodeIntertitle.vue";
 import StoryDrawer from "@/components/StoryDrawer.vue";
 import TensionBar from "@/components/TensionBar.vue";
 import { useStoryStore } from "@/stores/story";
+import type { CollectedClue } from "@/types";
 import { latestChoiceEcho } from "@/utils/chronicle";
 import { splitNarrationBeats, splitNarrationDialogueBeats, splitNarrationSegments } from "@/utils/narrationFormat";
 import { playSoundCue } from "@/utils/soundCue";
@@ -15,6 +16,18 @@ const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
 const drawerOpen = ref(false);
 const intertitleEpisode = ref<number | null>(null);
+const clueToast = ref("");
+let clueToastTimer: number | undefined;
+let knownClueCount = 0;
+function clueLabel(clue: CollectedClue): string {
+  if (typeof clue === "string") return clue;
+  return clue.title || clue.name || clue.text || clue.description || "新线索";
+}
+function showClueToast(clue: CollectedClue): void {
+  clueToast.value = `获得线索 · ${clueLabel(clue)}`;
+  if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
+  clueToastTimer = window.setTimeout(() => { clueToast.value = ""; }, 3000);
+}
 type Theme = "dark" | "light";
 const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean; soundEnabled: boolean }>();
 const emit = defineEmits<{
@@ -85,6 +98,7 @@ function restorePosition() {
 }
 
 onMounted(() => {
+  knownClueCount = store.storyState?.collected_clues?.length ?? 0;
   window.addEventListener("scroll", onScroll, { passive: true });
   restorePosition();
 });
@@ -92,11 +106,21 @@ onBeforeUnmount(() => {
   window.clearTimeout(saveTimer);
   window.removeEventListener("scroll", onScroll);
   savePosition();
+  if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
 });
 watch(() => store.publicId, () => {
   drawerOpen.value = false;
   intertitleEpisode.value = null;
+  clueToast.value = "";
+  knownClueCount = store.storyState?.collected_clues?.length ?? 0;
   requestAnimationFrame(restorePosition);
+});
+watch(() => store.storyState?.collected_clues?.length ?? 0, (count) => {
+  if (count > knownClueCount) {
+    const clue = store.storyState?.collected_clues?.[count - 1];
+    if (clue) showClueToast(clue);
+  }
+  knownClueCount = count;
 });
 watch(() => episode.value?.number, (number, previous) => {
   if (number === undefined || previous === undefined || number === previous) return;
@@ -119,6 +143,7 @@ function choose(choiceKey: string): void {
 
 <template>
   <section class="player-view" :class="atmosphereClass">
+    <div v-if="clueToast" class="clue-toast" role="status">{{ clueToast }}</div>
     <header class="play-topbar">
       <button class="ghost play-back" type="button" title="回到列表" @click="store.backToList()">←</button>
       <div class="play-heading">
@@ -206,6 +231,8 @@ function choose(choiceKey: string): void {
         :genre="store.blueprint?.genre ?? ''"
         :blueprint="store.blueprint"
         :public-id="store.publicId ?? ''"
+        :collected-clues="store.storyState?.collected_clues ?? null"
+        :clue-progress="store.storyState?.clue_progress ?? null"
         :episode-count="store.blueprint?.episode_count ?? completedEpisodes"
         :forking="store.forking"
         :unlocked-character-cards="store.storyState?.unlocked_character_cards ?? null"

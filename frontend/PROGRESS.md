@@ -37,3 +37,10 @@
 - 旁白按公开角色名识别对白，匹配时渲染角色头像气泡，其他文本继续使用原有安全引号高亮。
 - 选项区增加 15 秒纯视觉倒计时丝线，超时只提示「对方正在等你回答」，不会自动选择。
 - 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（493 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
+
+## 方向 2 + 3 增量：证物袋与死路修复（2026-12-29）
+
+- 新增向后兼容的 `collected_clues` / `clue_progress` 类型、证物袋抽屉分区、获得线索 Toast 和结局页线索回收进度。
+- SVG 路线图的不可达结局与死路节点可点击定位 JSON 片段，并展示中文修复提示。
+- 新增 `blueprintRepair`，仅修复请求携带用户 Key，404 时温和降级提示，成功后自动回填 JSON、重跑体检并展示前后统计。
+- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（497 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。

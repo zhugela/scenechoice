@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 
 import { api } from "@/api";
 import CharacterAvatar from "@/components/CharacterAvatar.vue";
-import type { CheckStoryPlanData, EndingBlueprint, PathStep, ReachedEnding, StoryBlueprint, UnlockedCharacterCard } from "@/types";
+import type { CheckStoryPlanData, ClueProgress, CollectedClue, EndingBlueprint, PathStep, ReachedEnding, StoryBlueprint, UnlockedCharacterCard } from "@/types";
 import { exportEndingPoster } from "@/utils/endingPoster";
 
 const props = defineProps<{
@@ -15,6 +15,8 @@ const props = defineProps<{
   genre: string;
   blueprint?: StoryBlueprint | null;
   publicId: string;
+  collectedClues?: CollectedClue[] | null;
+  clueProgress?: ClueProgress | null;
   unlockedCharacterCards?: UnlockedCharacterCard[] | null;
   episodeCount?: number;
   forking?: boolean;
@@ -98,6 +100,7 @@ function endingForRoute(endingId: string): EndingBlueprint | null {
 function routeIsAchieved(endingId: string): boolean {
   return endingId === props.ending.ending_key;
 }
+const clueCount = computed(() => props.clueProgress ?? (props.collectedClues?.length ? { collected: props.collectedClues.length, total: props.collectedClues.length } : null));
 
 async function savePoster(): Promise<void> {
   posterStatus.value = await exportEndingPoster({
@@ -136,6 +139,7 @@ watch(
       <p v-if="completedEpisodes > 0" class="muted ending-seq">
         共完成 {{ completedEpisodes }} 集 · 已达成结局
       </p>
+      <p v-if="clueCount" class="muted clue-progress">线索回收 {{ clueCount.collected }} / {{ clueCount.total }}</p>
       <div class="ending-gallery" aria-label="本剧结局图鉴">
         <h4>本剧结局图鉴（已解锁 {{ unlockedCount }} / {{ endings.length }}）</h4>
         <div class="ending-gallery-grid">

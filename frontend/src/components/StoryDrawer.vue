@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { api, ApiError } from "@/api";
 import BranchRoadmapSvg from "@/components/BranchRoadmapSvg.vue";
 import CharacterAvatar from "@/components/CharacterAvatar.vue";
-import type { CheckStoryPlanData, ReachedEnding, StoryBlueprint, StoryState } from "@/types";
+import type { CheckStoryPlanData, CollectedClue, ReachedEnding, StoryBlueprint, StoryState } from "@/types";
 import { buildChronicle } from "@/utils/chronicle";
 
 const props = defineProps<{
@@ -34,6 +34,11 @@ const coverageRows = computed(() => Object.entries(checkerResult.value?.metric_c
   name: props.blueprint.metrics.find((metric) => metric.id === id)?.name ?? id,
   ...range,
 })));
+const collectedClues = computed(() => props.storyState.collected_clues ?? null);
+function clueLabel(clue: CollectedClue): string {
+  if (typeof clue === "string") return clue;
+  return clue.title || clue.name || clue.text || clue.description || "未命名线索";
+}
 
 async function runChecker(): Promise<void> {
   checkerLoading.value = true;
@@ -163,6 +168,17 @@ onBeforeUnmount(() => {
         </div>
         <p v-else class="muted">人物档案将在蓝图提供后显示。</p>
       </section>
+      <section v-if="collectedClues !== null" class="drawer-section clue-bag" aria-label="证物袋">
+        <h3>证物袋</h3>
+        <ul v-if="collectedClues.length" class="clue-list">
+          <li v-for="(clue, index) in collectedClues" :key="typeof clue === 'string' ? `${clue}-${index}` : clue.id ?? `${clueLabel(clue)}-${index}`">
+            <span class="clue-mark">✦</span><span>{{ clueLabel(clue) }}</span>
+            <small v-if="typeof clue !== 'string' && clue.episode_number">第 {{ clue.episode_number }} 集</small>
+          </li>
+        </ul>
+        <p v-else class="muted">暂时还没有收集到线索。</p>
+      </section>
+
       <section class="drawer-section drawer-export">
         <button class="ghost" type="button" @click="exportStory">导出剧本 JSON</button>
         <span v-if="exportStatus" class="muted" role="status">{{ exportStatus }}</span>

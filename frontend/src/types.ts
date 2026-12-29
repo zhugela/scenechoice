@@ -83,6 +83,20 @@ export interface StoryPresetSummary {
   accent_color?: string;
 }
 
+export type CollectedClue = {
+  id?: string;
+  title?: string;
+  name?: string;
+  text?: string;
+  description?: string;
+  episode_number?: number;
+} | string;
+
+export interface ClueProgress {
+  collected: number;
+  total: number;
+}
+
 export interface PathStep {
   episode_number: number;
   choice_id: string;
@@ -167,6 +181,8 @@ export interface StoryState {
   reached_ending: ReachedEnding | null;
   unlocked_character_cards?: UnlockedCharacterCard[] | null;
   recent_state_changes?: StoryStateChange[];
+  collected_clues?: CollectedClue[] | null;
+  clue_progress?: ClueProgress | null;
 }
 
 export interface StoryStateChange {

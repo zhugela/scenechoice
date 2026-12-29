@@ -436,3 +436,31 @@ def test_performance_upgrade_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_clue_bag_and_ai_repair_contracts() -> None:
+    src = ROOT / "frontend/src"
+    types = (src / "types.ts").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    roadmap = (src / "components/BranchRoadmapSvg.vue").read_text(encoding="utf-8")
+    dialog = (src / "components/BlueprintCheckerDialog.vue").read_text(encoding="utf-8")
+    repair = (src / "utils/blueprintRepair.ts").read_text(encoding="utf-8")
+    api = (src / "api.ts").read_text(encoding="utf-8")
+    assert "CollectedClue" in types and "ClueProgress" in types and "collected_clues" in types and "clue_progress" in types
+    assert "获得线索" in player and "clueToast" in player and "clearTimeout" in player
+    assert "证物袋" in drawer and "collectedClues" in drawer
+    assert "线索回收" in ending and "clueProgress" in ending
+    assert "select-issue" in roadmap and "roadmap-clickable" in roadmap and "dead_end" in roadmap
+    assert "setSelectionRange" in dialog and "✨ AI 一键修复死路" in dialog and "repairBlueprint" in dialog
+    assert "/api/story-plans/repair" in repair and "X-DeepSeek-API-Key" in repair and "getActiveApiKey" in repair
+    assert "exportStory" in api
+    export_start = api.index("exportStory:")
+    assert "modelHeaders()" not in api[export_start:]
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
