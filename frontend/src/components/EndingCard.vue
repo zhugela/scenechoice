@@ -12,11 +12,14 @@ const props = defineProps<{
   storyTitle: string;
   genre: string;
   unlockedCharacterCards?: UnlockedCharacterCard[] | null;
+  episodeCount?: number;
+  forking?: boolean;
 }>();
 
 const emit = defineEmits<{
   (event: "back"): void;
   (event: "again"): void;
+  (event: "fork", fromEpisode: number): void;
 }>();
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -33,11 +36,29 @@ const unlockedCount = computed(
 );
 const characterCardsOpen = ref(false);
 const posterStatus = ref("");
+const selectedForkEpisode = ref(1);
+const forkEpisodes = computed(() => {
+  const count = props.episodeCount ?? props.completedEpisodes;
+  return Array.from({ length: Math.max(0, count - 1) }, (_, index) => index + 2);
+});
+
+watch(
+  () => props.episodeCount,
+  (count) => {
+    const fallback = Math.max(1, (count ?? props.completedEpisodes) - 1);
+    selectedForkEpisode.value = forkEpisodes.value.includes(fallback) ? fallback : (forkEpisodes.value[0] ?? 1);
+  },
+  { immediate: true },
+);
 
 function directionText(category: string): string {
   if (category === "high") return "高线走向待探索";
   if (category === "low") return "低线走向待探索";
   return "混合走向待探索";
+}
+
+function requestFork(fromEpisode: number): void {
+  emit("fork", fromEpisode);
 }
 
 function isAchieved(item: EndingBlueprint): boolean {
@@ -117,6 +138,15 @@ watch(
         <button class="ghost" type="button" @click="emit('back')">返回列表</button>
         <button class="primary" type="button" @click="emit('again')">再写一个故事</button>
         <button class="ghost poster-button" type="button" @click="savePoster">保存结局海报</button>
+      </div>
+      <div v-if="forkEpisodes.length" class="fork-replay">
+        <label for="fork-episode">平行宇宙起点</label>
+        <select id="fork-episode" v-model.number="selectedForkEpisode" :disabled="forking">
+          <option v-for="number in forkEpisodes" :key="number" :value="number">第 {{ number }} 集</option>
+        </select>
+        <button class="ghost fork-button" type="button" :disabled="forking" @click="requestFork(selectedForkEpisode)">
+          {{ forking ? "正在开启平行宇宙…" : `⏳ 从第 ${selectedForkEpisode} 集分叉重玩` }}
+        </button>
       </div>
       <p v-if="posterStatus" class="muted poster-status" role="status">{{ posterStatus }}</p>
     </div>

@@ -21,6 +21,14 @@ export interface ChoiceBlueprint {
   consequence_hint: string;
 }
 
+export interface CharacterPublicBlueprint {
+  id: string;
+  name: string;
+  role: string;
+  goal: string;
+  personality: string[];
+}
+
 export interface EpisodeBlueprint {
   number: number;
   objective: string;
@@ -50,6 +58,7 @@ export interface StoryBlueprint {
   metrics: MetricBlueprint[];
   episodes: EpisodeBlueprint[];
   endings: EndingBlueprint[];
+  characters?: CharacterPublicBlueprint[];
 }
 
 export interface StorySummary {
@@ -108,6 +117,32 @@ export interface StoryState {
   latest_narration: NarrationData | null;
   reached_ending: ReachedEnding | null;
   unlocked_character_cards?: UnlockedCharacterCard[] | null;
+  recent_state_changes?: StoryStateChange[];
+}
+
+export interface StoryStateChange {
+  sequence: number;
+  entity_type: string;
+  entity_key: string;
+  event_type: string;
+  before_state: Record<string, unknown> | null;
+  after_state: Record<string, unknown> | null;
+  source: string;
+  occurred_at: string;
+}
+
+export interface ForkStoryOutcome {
+  public_id: string;
+  source_public_id: string;
+  from_episode: number;
+  replayed_choices: number;
+  copied_narrations: number;
+  status: string;
+  title: string;
+  episode_count: number;
+  metrics: MetricState[];
+  episodes: EpisodeState[];
+  last_sequence: number;
 }
 
 export interface PlayOutcome {
