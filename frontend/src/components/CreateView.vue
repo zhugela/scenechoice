@@ -15,17 +15,21 @@ const checkerOpen = ref(false);
 const presetShareStatus = ref<Record<string, string>>({});
 const activePresetIndex = ref(0);
 const searchQuery = ref("");
-const archiveFilter = ref<"all" | "in_progress" | "completed">("all");
+const archiveFilter = ref<"all" | "in_progress" | "completed" | "starred">("all");
+const starred = ref<Set<string>>(new Set());
+function saveStarred(): void { try { localStorage.setItem("sc-starred-items", JSON.stringify([...starred.value])); } catch { /* storage unavailable */ } }
+function toggleStar(id: string): void { const next = new Set(starred.value); next.has(id) ? next.delete(id) : next.add(id); starred.value = next; saveStarred(); }
 const activePreset = computed(() => store.presets[activePresetIndex.value] ?? store.presets[0]);
 const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase());
 const filteredPresets = computed(() => store.presets.filter((preset) => {
   const query = normalizedQuery.value;
-  return !query || [preset.title, preset.genre, preset.logline, preset.tagline].some((value) => value.toLowerCase().includes(query));
+  const matchesQuery = !query || [preset.title, preset.genre, preset.logline, preset.tagline].some((value) => value.toLowerCase().includes(query));
+  return matchesQuery && (archiveFilter.value !== "starred" || starred.value.has(`preset:${preset.id}`));
 }));
 const filteredStories = computed(() => store.stories.filter((story) => {
   const query = normalizedQuery.value;
   const matchesQuery = !query || [story.title, story.genre, story.logline].some((value) => value.toLowerCase().includes(query));
-  const matchesStatus = archiveFilter.value === "all" || story.status === archiveFilter.value;
+  const matchesStatus = archiveFilter.value === "all" || (archiveFilter.value === "starred" ? starred.value.has(`story:${story.public_id}`) : story.status === archiveFilter.value);
   return matchesQuery && matchesStatus;
 }));
 function cyclePreset(step: number): void {
@@ -65,6 +69,7 @@ async function submit() {
   await store.createStory(text, episodeCount.value);
 }
 onMounted(async () => {
+  try { const saved = JSON.parse(localStorage.getItem("sc-starred-items") ?? "[]"); if (Array.isArray(saved)) starred.value = new Set(saved.filter((item): item is string => typeof item === "string")); } catch { starred.value = new Set(); }
   const focus = store.homeFocus;
   store.homeFocus = null;
   if (!focus) return;
@@ -133,6 +138,7 @@ onMounted(async () => {
         <button type="button" :class="{ selected: archiveFilter === 'all' }" @click="archiveFilter = 'all'">全部</button>
         <button type="button" :class="{ selected: archiveFilter === 'in_progress' }" @click="archiveFilter = 'in_progress'">进行中</button>
         <button type="button" :class="{ selected: archiveFilter === 'completed' }" @click="archiveFilter = 'completed'">已通关</button>
+        <button type="button" :class="{ selected: archiveFilter === 'starred' }" @click="archiveFilter = 'starred'">收藏</button>
       </div>
     </section>
     <button class="ghost blueprint-checker-entry" type="button" @click="checkerOpen = true">蓝图体检</button>
@@ -154,6 +160,7 @@ onMounted(async () => {
           @click="!busy && store.startPreset(preset.id)"
           @keydown.enter.prevent="!busy && store.startPreset(preset.id)"
         >
+          <button class="star-button" type="button" :aria-pressed="starred.has(`preset:${preset.id}`)" :aria-label="starred.has(`preset:${preset.id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`preset:${preset.id}`)">{{ starred.has(`preset:${preset.id}`) ? "★" : "☆" }}</button>
           <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
           <span class="preset-mood">{{ presetMood(preset) }}</span>
           <strong>{{ preset.title }}</strong>
@@ -172,11 +179,12 @@ onMounted(async () => {
       <div v-else-if="filteredStories.length === 0" class="muted empty-archive">没有匹配的剧目</div>
       <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>
       <div v-else class="story-list">
-        <button v-for="story in filteredStories" :key="story.public_id" class="story-item" type="button" :disabled="busy" @click="store.openStory(story.public_id)">
+        <div v-for="story in filteredStories" :key="story.public_id" class="story-item" role="button" tabindex="0" @click="!busy && store.openStory(story.public_id)" @keydown.enter="!busy && store.openStory(story.public_id)">
+          <button class="star-button" type="button" :aria-pressed="starred.has(`story:${story.public_id}`)" :aria-label="starred.has(`story:${story.public_id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`story:${story.public_id}`)">{{ starred.has(`story:${story.public_id}`) ? "★" : "☆" }}</button>
           <span class="story-status-dot" :class="story.status"></span>
           <span class="story-copy"><strong>{{ story.title }}</strong><small>{{ story.genre }} · {{ story.episode_count }} 集 · {{ storyStatusText(story.status) }}</small></span>
           <span class="story-arrow">→</span>
-        </button>
+        </div>
       </div>
     </section>
   </main>

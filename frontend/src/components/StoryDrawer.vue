@@ -124,6 +124,7 @@ onBeforeUnmount(() => {
           <p><b>当前冲突</b><br />{{ currentEpisode.conflict }}</p>
         </template>
       </section>
+      <p class="drawer-shortcuts">快捷键：1/2/3 选幕 · B 剧本抽屉 · Space 跳过幕卡</p>
 
       <section class="drawer-section checker-section" aria-label="全路径体检">
         <div class="checker-heading">

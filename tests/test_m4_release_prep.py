@@ -580,3 +580,17 @@ def test_o5_recap_and_ending_poster_clue_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o6_starred_items_and_drawer_shortcuts_contracts() -> None:
+    src = ROOT / "frontend/src"
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    assert "sc-starred-items" in create and "aria-pressed" in create and "收藏" in create
+    assert "@click.stop" in create and "快捷键：1/2/3 选幕 · B 剧本抽屉 · Space 跳过幕卡" in drawer
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
