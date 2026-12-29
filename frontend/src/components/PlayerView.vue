@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import EndingCard from "@/components/EndingCard.vue";
@@ -11,22 +11,11 @@ const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
 const drawerOpen = ref(false);
 type Theme = "dark" | "light";
-const playerTheme = ref<Theme>(localStorage.getItem("sc-theme") === "light" ? "light" : "dark");
-const savedFontStep = Number(localStorage.getItem("sc-font-step") ?? "1");
-const playerFontStep = ref(Number.isInteger(savedFontStep) && savedFontStep >= 0 && savedFontStep < 3 ? savedFontStep : 1);
-
-function togglePlayerTheme(): void {
-  playerTheme.value = playerTheme.value === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = playerTheme.value;
-  localStorage.setItem("sc-theme", playerTheme.value);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", playerTheme.value === "light" ? "#f5f3ee" : "#0a0c10");
-}
-
-function cyclePlayerFont(): void {
-  playerFontStep.value = (playerFontStep.value + 1) % 3;
-  document.documentElement.style.setProperty("--reading-size", `${[15, 17, 20][playerFontStep.value] ?? 17}px`);
-  localStorage.setItem("sc-font-step", String(playerFontStep.value));
-}
+const props = defineProps<{ theme: Theme; fontStep: number }>();
+const emit = defineEmits<{
+  (event: "toggle-theme"): void;
+  (event: "cycle-font"): void;
+}>();
 
 const episode = computed(() => store.currentEpisode);
 const completedEpisodes = computed(
@@ -107,8 +96,8 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
         <span>第 {{ episodeProgress.current }} / {{ episodeProgress.total }} 集</span>
       </div>
       <button class="ghost drawer-trigger" type="button" title="打开剧本抽屉" @click="drawerOpen = true">剧本</button>
-      <button class="ghost drawer-trigger" type="button" title="字号" aria-label="循环字号" @click="cyclePlayerFont">Aa{{ playerFontStep === 0 ? "" : "+".repeat(playerFontStep) }}</button>
-      <button class="ghost drawer-trigger" type="button" :title="playerTheme === 'dark' ? '切换日间模式' : '切换暗夜模式'" @click="togglePlayerTheme">{{ playerTheme === "dark" ? "☀" : "☾" }}</button>
+      <button class="ghost drawer-trigger" type="button" title="字号" aria-label="循环字号" @click="emit('cycle-font')">Aa{{ props.fontStep === 0 ? "" : "+".repeat(props.fontStep) }}</button>
+      <button class="ghost drawer-trigger" type="button" :title="props.theme === 'dark' ? '切换日间模式' : '切换暗夜模式'" @click="emit('toggle-theme')">{{ props.theme === "dark" ? "☀" : "☾" }}</button>
     </header>
 
     <div class="progress-thread" aria-label="当前指标">

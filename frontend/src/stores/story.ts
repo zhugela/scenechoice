@@ -189,6 +189,7 @@ export const useStoryStore = defineStore("story", {
       this.lastFailedAction = null;
       this.playing = false;
       this.narrating = false;
+      this.forking = false;
       this.opening = true;
       try {
         const [detail, state] = await Promise.all([
@@ -332,7 +333,6 @@ export const useStoryStore = defineStore("story", {
         const forked = await api.forkStory(targetId, fromEpisode);
         if (this.publicId !== targetId || activeSeq !== viewSeq) return;
         await this.openStory(forked.public_id);
-        this.forking = false;
         if (this.publicId === forked.public_id) {
           void this.loadStories();
         }

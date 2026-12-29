@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { nextTick, onMounted, ref } from "vue";
 
 import { useStoryStore } from "@/stores/story";

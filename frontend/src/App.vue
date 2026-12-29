@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
 
 import CreateView from "@/components/CreateView.vue";
@@ -54,7 +54,13 @@ onMounted(() => {
       <button v-if="store.lastFailedAction" class="ghost retry-btn" type="button" @click="store.retryLastFailure()">重试</button>
     </div>
     <div v-if="store.opening" class="panel muted">正在读取存档…</div>
-    <PlayerView v-if="store.publicId && store.blueprint && store.storyState" />
+    <PlayerView
+      v-if="store.publicId && store.blueprint && store.storyState"
+      :theme="theme"
+      :font-step="fontStep"
+      @toggle-theme="toggleTheme"
+      @cycle-font="cycleFont"
+    />
     <CreateView v-else />
   </div>
 </template>
