@@ -1090,3 +1090,7 @@
 ### Session 034 (B2 clue tests)
 - Added story clue state regression coverage.
 
+
+### Session 035 (B3-b repair tests)
+- Added repair service regression tests with no network calls.
+
