@@ -1082,3 +1082,7 @@
 ### Session 032 (story export + preset mood metadata)
 - Added read-only story export endpoint and preset mood/accent metadata on backend/dev commit 761cf1f.
 
+
+### Session 033 (B1 export tests)
+- Added tests/test_story_export_and_presets.py covering export redaction/completion/errors and preset mood/accent metadata.
+
