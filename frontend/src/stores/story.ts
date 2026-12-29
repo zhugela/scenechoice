@@ -164,7 +164,6 @@ export const useStoryStore = defineStore("story", {
         const created = await api.startPreset(presetId);
         if (activeSeq !== viewSeq) return;
         await this.openStory(created.public_id);
-        this.startingPresetId = null;
         if (this.publicId === created.public_id) void this.loadStories();
       } catch (error) {
         if (activeSeq !== viewSeq) return;
@@ -177,7 +176,7 @@ export const useStoryStore = defineStore("story", {
     },
 
     async createStory(inspiration: string, episodeCount: 3 | 5) {
-      if (this.creating || this.opening) return;
+      if (this.creating || this.opening || this.startingPresetId) return;
       const activeSeq = ++viewSeq;
       this.homeFocus = null;
       this.error = null;

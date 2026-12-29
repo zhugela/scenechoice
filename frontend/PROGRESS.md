@@ -1,4 +1,4 @@
-﻿# SceneChoice frontend progress (方案 A)
+# SceneChoice frontend progress (方案 A)
 
 本目录只记录前端/dev 的交付边界，不替代仓库级 harness 文档。P0 本批完成了去策划词剧透、第一幕开场引子、旁白分段演播节拍，以及首页精选剧目免等待开演入口。
 

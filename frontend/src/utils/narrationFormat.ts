@@ -51,13 +51,28 @@ function splitLongBeat(text: string, maxLength = 120): string[] {
   const beats: string[] = [];
   let start = 0;
   let cursor = 0;
+  let expectedCloser: "”" | "」" | null = null;
   while (cursor < text.length) {
-    cursor += 1;
-    const shouldBreak = cursor - start >= maxLength && /[。！？!?；;]/.test(text[cursor - 1] ?? "");
-    if (shouldBreak || cursor === text.length) {
-      beats.push(text.slice(start, cursor));
-      start = cursor;
+    const char = text[cursor];
+    if (expectedCloser && char === expectedCloser) {
+      expectedCloser = null;
+    } else if (!expectedCloser && char === "“") {
+      expectedCloser = "”";
+    } else if (!expectedCloser && char === "「") {
+      expectedCloser = "」";
     }
+
+    let end = cursor + 1;
+    const canBreak = !expectedCloser && end - start >= maxLength && /[。！？!?；;]/.test(char);
+    if (canBreak) {
+      const next = text[end];
+      if (next === "”" || next === "」") end += 1;
+      beats.push(text.slice(start, end));
+      start = end;
+      cursor = end;
+      continue;
+    }
+    cursor = end;
   }
   if (start < text.length) beats.push(text.slice(start));
   return beats;

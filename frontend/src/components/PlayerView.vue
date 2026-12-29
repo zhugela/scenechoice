@@ -112,7 +112,7 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
     </div>
 
     <main class="reading-stage">
-      <div v-if="!store.narration && !store.narrating && !store.reachedEnding && !store.finished" class="opening-prologue">
+      <div v-if="(store.storyState?.status === 'ready' || (store.storyState?.last_sequence ?? 0) === 0) && !store.narration && !store.narrating && !store.reachedEnding && !store.finished" class="opening-prologue">
         <span class="eyebrow">第一幕 · 开场引子</span>
         <h2>{{ store.blueprint?.title }}</h2>
         <p class="opening-atmosphere">{{ store.blueprint?.genre }} · {{ store.blueprint?.theme }}</p>
@@ -133,7 +133,7 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
         <article v-else-if="store.narration" class="narration">
           <div class="meta">旁白 · 回合锚点 {{ store.narration.sequence }}</div>
           <div class="narration-body">
-            <p v-for="(beat, beatIndex) in narrationBeats" :key="`beat-${beatIndex}`" class="narration-beat" :style="{ '--beat-index': beatIndex }">
+            <p v-for="(beat, beatIndex) in narrationBeats" :key="`${store.narration.sequence}-beat-${beatIndex}`" class="narration-beat" :style="{ '--beat-index': beatIndex }">
               <template v-for="(segment, index) in beat" :key="`${segment.kind}-${beatIndex}-${index}`">
                 <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
                 <span v-else>{{ segment.text }}</span>

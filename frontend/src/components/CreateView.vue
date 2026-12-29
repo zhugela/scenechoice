@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 
 import { useStoryStore } from "@/stores/story";
 
@@ -8,6 +8,7 @@ const inspiration = ref("");
 const episodeCount = ref<3 | 5>(3);
 const listPanel = ref<HTMLElement | null>(null);
 const inspirationInput = ref<HTMLTextAreaElement | null>(null);
+const busy = computed(() => store.creating || store.opening || store.startingPresetId !== null);
 const STORY_STATUS_LABELS: Record<string, string> = { ready: "待开局", in_progress: "进行中", completed: "已完结", abandoned: "已放弃" };
 function storyStatusText(status: string): string { return STORY_STATUS_LABELS[status] ?? status; }
 async function submit() {
@@ -45,13 +46,13 @@ onMounted(async () => {
 
     <section class="inspiration-card">
       <label for="inspiration">你的灵感</label>
-      <textarea id="inspiration" ref="inspirationInput" v-model="inspiration" maxlength="500" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" :disabled="store.creating || store.opening" />
+      <textarea id="inspiration" ref="inspirationInput" v-model="inspiration" maxlength="500" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" :disabled="busy" />
       <div class="create-bar">
         <div class="episode-switch" role="group" aria-label="剧集长度">
-          <button type="button" :class="{ selected: episodeCount === 3 }" :disabled="store.creating || store.opening" @click="episodeCount = 3">3 集短剧</button>
-          <button type="button" :class="{ selected: episodeCount === 5 }" :disabled="store.creating || store.opening" @click="episodeCount = 5">5 集长剧</button>
+          <button type="button" :class="{ selected: episodeCount === 3 }" :disabled="busy" @click="episodeCount = 3">3 集短剧</button>
+          <button type="button" :class="{ selected: episodeCount === 5 }" :disabled="busy" @click="episodeCount = 5">5 集长剧</button>
         </div>
-        <button class="shoot-button" type="button" :disabled="store.creating || store.opening" @click="submit()">{{ store.creating ? "生成中…" : "开拍 →" }}</button>
+        <button class="shoot-button" type="button" :disabled="busy" @click="submit()">{{ store.creating ? "生成中…" : "开拍 →" }}</button>
       </div>
       <p class="muted model-note">一句话写自己的剧（约 15 秒生成专属剧本，消耗一次模型）</p>
       <ol v-if="store.creating || store.stages.some((stage) => stage.state !== 'pending')" class="stages">
@@ -70,7 +71,7 @@ onMounted(async () => {
           :key="preset.id"
           class="preset-card"
           type="button"
-          :disabled="store.startingPresetId !== null || store.creating || store.opening"
+          :disabled="busy"
           @click="store.startPreset(preset.id)"
         >
           <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
@@ -87,7 +88,7 @@ onMounted(async () => {
       <div v-if="store.loadingList" class="muted">加载中…</div>
       <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>
       <div v-else class="story-list">
-        <button v-for="story in store.stories" :key="story.public_id" class="story-item" type="button" :disabled="store.creating || store.opening" @click="store.openStory(story.public_id)">
+        <button v-for="story in store.stories" :key="story.public_id" class="story-item" type="button" :disabled="busy" @click="store.openStory(story.public_id)">
           <span class="story-status-dot" :class="story.status"></span>
           <span class="story-copy"><strong>{{ story.title }}</strong><small>{{ story.genre }} · {{ story.episode_count }} 集 · {{ storyStatusText(story.status) }}</small></span>
           <span class="story-arrow">→</span>
