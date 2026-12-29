@@ -180,6 +180,37 @@ def test_frontend_ending_and_manual_narration_contracts() -> None:
     assert "共完成 {{ completedEpisodes }} 集" in ending
 
 
+def test_m4_6_frontend_has_no_forbidden_rendering_or_browser_apis() -> None:
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in (ROOT / "frontend/src").rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_m4_6_frontend_contracts_cover_gallery_cards_narration_and_poster() -> None:
+    narration = (ROOT / "frontend/src/utils/narrationFormat.ts").read_text(encoding="utf-8")
+    poster = (ROOT / "frontend/src/utils/endingPoster.ts").read_text(encoding="utf-8")
+    types = (ROOT / "frontend/src/types.ts").read_text(encoding="utf-8")
+    ending = (ROOT / "frontend/src/components/EndingCard.vue").read_text(encoding="utf-8")
+    player = (ROOT / "frontend/src/components/PlayerView.vue").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend/src/styles.css").read_text(encoding="utf-8")
+
+    for needle in ("splitNarrationSegments", "NarrationSegment", "“", "」"):
+        assert needle in narration
+    for needle in ("UnlockedCharacterCard", "unlocked_character_cards", "hidden_truth"):
+        assert needle in types
+    for needle in ("本剧结局图鉴", "???", "掀开角色底牌", "保存结局海报", "aria-expanded"):
+        assert needle in ending
+    for needle in ("dialogue-quote", "unlocked-character-cards", "atmosphereClass", "splitNarrationSegments"):
+        assert needle in player
+    for needle in ("exportEndingPoster", "canvas.width = WIDTH", "750", "1200", "toBlob", "toDataURL"):
+        assert needle in poster
+    for needle in ("atmosphere-tense", "atmosphere-radiant", ".dialogue-quote"):
+        assert needle in styles
+
+
 def test_run_local_check_only_works_from_outside_repository(tmp_path: Path) -> None:
     import shutil
 

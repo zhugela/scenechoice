@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：305 passed, 3 warnings）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：307 passed, 3 warnings）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
@@ -17,6 +17,17 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 034（M4-6 · 结局图鉴、角色底牌、台词氛围与海报导出）
+
+- 日期：2026-12-29（基于 `m4/dev` `d7fcd948e1f5417445d108a71e899ab44fdd61c1`）
+- 改动：
+  - `EndingCard.vue` 增加本剧结局图鉴、未解锁结局神秘卡、按需展开的角色卡和离线结局海报按钮；未解锁条目只输出 `???` 与非剧透方向标签。
+  - `types.ts` 增加可选 `unlocked_character_cards` 契约；`narrationFormat.ts` 以纯函数拆分中文引号台词；`PlayerView.vue` 以声明式模板高亮台词并按指标极值添加氛围 class。
+  - `endingPoster.ts` 使用原生 Canvas 生成 750×1200 PNG，支持长文本逐字换行、截断与 toBlob/toDataURL 回退；`styles.css` 补充暗色/亮色氛围与手机竖屏布局。
+  - `tests/test_m4_release_prep.py` 纯追加 M4-6 安全扫描与关键契约测试。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **307 passed, 3 warnings**；发布专项 → **13 passed**；`python -m compileall -q app tests scripts` 通过；`frontend/src` 六项安全禁用词扫描 0 命中。
+- 约束：`app/`、`alembic/`、`requirements.txt`、`frontend/package.json` 无改动；既有测试删除 0 行；未调用真实模型；M4 状态继续按 R14 保持 blocked。
 
 ### Session 033（M4-5 Review Round 1 修复 + DeepSeek AI Review 收口）
 

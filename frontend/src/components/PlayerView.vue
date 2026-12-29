@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import EndingCard from "@/components/EndingCard.vue";
 import { useStoryStore } from "@/stores/story";
+import { splitNarrationSegments } from "@/utils/narrationFormat";
 
 const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
@@ -17,6 +18,12 @@ const episode = computed(() => store.currentEpisode);
 const completedEpisodes = computed(
   () => store.storyState?.episodes.filter((item) => item.status === "completed").length ?? 0,
 );
+const atmosphereClass = computed(() => {
+  if (metrics.value.some((metric) => metric.value <= 20)) return "atmosphere-tense";
+  if (metrics.value.some((metric) => metric.value >= 80)) return "atmosphere-radiant";
+  return "";
+});
+const narrationSegments = computed(() => splitNarrationSegments(store.narration?.text ?? ""));
 const metrics = computed(() => {
   const story = store.blueprint;
   const storyState = store.storyState;
@@ -93,7 +100,7 @@ watch(
 </script>
 
 <template>
-  <section class="panel">
+  <section class="panel" :class="atmosphereClass">
     <h2 class="story-title">{{ store.blueprint?.title }}</h2>
     <div class="muted story-meta">
       {{ store.blueprint?.genre }} · {{ store.blueprint?.theme }} —— {{ store.blueprint?.logline }}
@@ -145,7 +152,12 @@ watch(
     <div v-if="store.narrating" class="panel muted">旁白生成中…（这一步才调用模型）</div>
     <div v-else-if="store.narration" class="narration">
       <div class="meta">旁白 · 回合锚点 {{ store.narration.sequence }} · {{ store.narration.model }}</div>
-      <div class="narration-body">{{ store.narration.text }}</div>
+      <div class="narration-body">
+        <template v-for="(segment, index) in narrationSegments" :key="`${segment.kind}-${index}`">
+          <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
+          <span v-else>{{ segment.text }}</span>
+        </template>
+      </div>
     </div>
   </section>
 
@@ -153,6 +165,11 @@ watch(
     v-if="store.reachedEnding"
     :ending="store.reachedEnding"
     :completed-episodes="completedEpisodes"
+    :endings="store.blueprint?.endings ?? []"
+    :metrics="metrics"
+    :story-title="store.blueprint?.title ?? ''"
+    :genre="store.blueprint?.genre ?? ''"
+    :unlocked-character-cards="store.storyState?.unlocked_character_cards ?? null"
     @back="store.backToList()"
     @again="store.backToList('create')"
   />
