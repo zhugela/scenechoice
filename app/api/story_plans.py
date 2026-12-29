@@ -14,7 +14,7 @@ from app.schemas.story_check import (
     CheckStoryPlanData,
     CheckStoryPlanRequest,
     CheckStoryPlanResponse,
-    RepairStoryPlanRequest, RepairStoryPlanResponse,
+    RepairStoryPlanRequest, RepairStoryPlanResponse, RepairStoryPlanData,
     DeadEndSample,
     MetricCoverageSummary,
     PathStep,
@@ -142,7 +142,8 @@ async def preview_story_plan(
 @router.post('/repair', response_model=RepairStoryPlanResponse, dependencies=[Depends(rate_limit_story_create)])
 async def repair_story_plan(request: RepairStoryPlanRequest, planner: StoryPlanner = Depends(get_story_planner)):
     result = await repair_story_blueprint(request.blueprint, lambda: planner)
-    return RepairStoryPlanResponse(data=None)
+    return RepairStoryPlanResponse(data=RepairStoryPlanData.model_construct(before_check=result.before_check, after_check=result.after_check, repaired_blueprint=result.repaired_blueprint))
+
 
 
 
