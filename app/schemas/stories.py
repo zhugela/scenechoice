@@ -78,6 +78,14 @@ class ReachedEnding(BaseModel):
     category: str
 
 
+class UnlockedCharacterCard(BaseModel):
+    id: str
+    name: str
+    role: str
+    goal: str
+    hidden_truth: str
+
+
 class StoryStateData(BaseModel):
     public_id: str
     status: str
@@ -87,6 +95,7 @@ class StoryStateData(BaseModel):
     recent_state_changes: list[StoryStateChangeData]
     latest_narration: LatestNarration | None = None
     reached_ending: ReachedEnding | None = None
+    unlocked_character_cards: list[UnlockedCharacterCard] | None = None
 
 
 class StoryListData(BaseModel):
