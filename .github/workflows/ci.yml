@@ -32,5 +32,18 @@ jobs:
       - name: Install dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
 
+      - name: Compile check
+        run: python -m compileall -q app tests scripts
+
+      - name: Verify Alembic migrations
+        run: |
+          tmp_db="$(mktemp "${RUNNER_TEMP:-/tmp}/scenechoice-ci-XXXXXX.db")"
+          trap 'rm -f "$tmp_db" "${tmp_db}-wal" "${tmp_db}-shm"' EXIT
+          SCENECHOICE_DATABASE_URL="sqlite:///$tmp_db" python -m alembic upgrade head
+          SCENECHOICE_DATABASE_URL="sqlite:///$tmp_db" python -m alembic check
+
+      - name: Run harness drift guard
+        run: python scripts/harness_gc.py --check-links --check-features
+
       - name: Run tests
         run: python -m pytest -q
