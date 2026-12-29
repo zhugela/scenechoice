@@ -211,7 +211,7 @@ function onKeydown(event: KeyboardEvent): void {
       </div>
 
       <section v-if="store.narrating || store.narration" ref="narrationBox" class="narration-wrap">
-        <div v-if="store.narrating" class="narration-loading">旁白生成中…（这一步才调用模型）</div>
+        <div v-if="store.narrating" class="narration-skeleton" aria-label="编剧正在执笔"><strong>编剧正在执笔…</strong><i></i><i></i><i></i></div>
         <article v-else-if="store.narration" class="narration">
           <div class="meta">旁白 · 回合锚点 {{ store.narration.sequence }}</div>
           <div class="narration-body">
@@ -260,6 +260,7 @@ function onKeydown(event: KeyboardEvent): void {
         :unlocked-character-cards="store.storyState?.unlocked_character_cards ?? null"
         @back="store.backToList()"
         @again="store.backToList('create')"
+        @sequel="store.backToList('create', `《${store.blueprint?.title ?? ''}》续集（${store.blueprint?.genre ?? '都市'}）：真相曝光后的下一夜，新的危机悄然逼近`)"
         @fork="store.forkFromEpisode($event)"
       />
 

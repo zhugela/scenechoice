@@ -92,6 +92,7 @@ export const useStoryStore = defineStore("story", {
     forking: false,
     narratedThroughSequence: 0,
     homeFocus: null as HomeFocus | null,
+    draftInspiration: null as string | null,
     error: null as string | null,
     /** 上次「新建」用的输入：重试时不必让用户再打一遍。 */
     lastCreate: null as null | { inspiration: string; episodeCount: 3 | 5 },
@@ -417,10 +418,11 @@ export const useStoryStore = defineStore("story", {
       }
     },
 
-    backToList(focus: HomeFocus = "list") {
+    backToList(focus: HomeFocus = "list", draft: string | null = null) {
       viewSeq += 1;
       narrateSeq += 1;
       this.homeFocus = focus;
+      this.draftInspiration = draft;
       this.narratedThroughSequence = 0;
       this.opening = false;
       this.playing = false;

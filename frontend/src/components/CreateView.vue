@@ -71,11 +71,14 @@ async function submit() {
 onMounted(async () => {
   try { const saved = JSON.parse(localStorage.getItem("sc-starred-items") ?? "[]"); if (Array.isArray(saved)) starred.value = new Set(saved.filter((item): item is string => typeof item === "string")); } catch { starred.value = new Set(); }
   const focus = store.homeFocus;
+  const draft = store.draftInspiration;
+  store.draftInspiration = null;
   store.homeFocus = null;
-  if (!focus) return;
+  if (draft) inspiration.value = draft;
+  if (!focus) { if (draft) await nextTick(); else return; }
   await nextTick();
   requestAnimationFrame(() => {
-    if (focus === "create") {
+    if (focus === "create" || draft) {
       window.scrollTo({ top: 0 });
       inspirationInput.value?.focus();
     } else {

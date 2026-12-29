@@ -609,3 +609,20 @@ def test_o7_json_file_import_and_markdown_notes_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o8_skeleton_and_sequel_draft_contracts() -> None:
+    src = ROOT / "frontend/src"
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "编剧正在执笔" in player and "narration-skeleton" in player and "skeleton-breathe" in styles and "prefers-reduced-motion" in styles
+    assert "同题材再拍" in ending and "draftInspiration" in store and "store.draftInspiration = null" in create
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

@@ -26,6 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: "back"): void;
   (event: "again"): void;
+  (event: "sequel"): void;
   (event: "fork", fromEpisode: number): void;
 }>();
 
@@ -208,6 +209,7 @@ watch(
       <div class="ending-actions">
         <button class="ghost" type="button" @click="emit('back')">返回列表</button>
         <button class="primary" type="button" @click="emit('again')">再写一个故事</button>
+        <button class="ghost" type="button" @click="emit('sequel')">同题材再拍</button>
         <button class="ghost poster-button" type="button" @click="savePoster">保存结局海报</button>
         <button class="ghost share-button" type="button" @click="copyStoryShare">复制分享链接</button>
         <button class="ghost share-button" type="button" @click="copyAchievement">复制战绩</button>
