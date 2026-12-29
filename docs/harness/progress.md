@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**363 passed**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**368 passed**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -24,6 +24,23 @@
 - 更新 `docs/learning/scenechoice-m1-learning-review.md` 与 `docs/learning/m1-gate-self-test.md`：六项学习检查、六题口述答辩全部记录为通过。
 - 更新 `docs/harness/feature_list.json`：`sc-m1-03`、`sc-m1-04` 置 `passing`，证据写入；更新 M1 审计结论与 `AGENTS.md` Current Stage。
 - 本轮未修改产品代码、测试或依赖；下一步可按任务书启动 M2 单功能流程，但已有 M2/M3 功能仍需各自读懂门后才能置 `passing`。
+
+### Session 031（PR #18 架构解耦回灌 + Harness 第 6 层熵减清零 · pipeline/dev）
+
+- 2026-12-29 基线 `b4c0355`（`363 passed`），严格遵守禁改清单（`alembic/`、`requirements.txt`、`app/models/`、`app/schemas/story_blueprint.py`、`app/services/blueprint_validator.py`、`app/services/play_engine.py`、`app/services/narrator.py` 零改动）与测试零删行（`test_deletions=0`）。
+- **PR #18 架构解耦回灌**：
+  - `app/api/narrations.py` 定义 `NoStoreRoute(APIRoute)`（`response_headers = {"Cache-Control": "no-store"}`），设置 `router = APIRouter(..., route_class=NoStoreRoute)`，并在 `get_narration` docstring 写明 `POST`（生成或回放）与兼容弃用 `GET` 共享校验与错误码契约。
+  - `app/middleware.py` 在 `add_request_context` 中通用读取命中路由的 `response_headers` 并以 `setdefault` 注入响应头；当 `request.scope.get("route")` 为 `None`（如 `405 Method Not Allowed` 的 `Match.PARTIAL` 路径）时自动回退扫描 `app.routes` 匹配路由，全仓零 `/narrations` 路径硬编码。
+  - `app/main.py` 移除 `from app.api.narrations import get_narration`，简化回 `application.middleware("http")(add_request_context)` 纯净装配。
+  - 追加 5 条测试（既有测试 0 删行）：`tests/test_narrations.py` 验证 `PUT`/`DELETE` 返回 `405` 时仍携带 `Cache-Control: no-store`（非旁白路由 405 不受污染）及 `scope["route"]` 缺失回退扫描；`tests/test_architecture_guard.py` 新增 AST 机械护栏（及 8 项合成违规自测）守护 `app/main.py` 从 `app.api.*` 只允许导入 `router`（别名 `router` 或 `*_router`）。
+- **Harness 第 6 层熵减清零**：
+  - 将 4 份 `status == passing` 功能的计划文件（`PLAN-m2-batch10-hardening.md`、`PLAN-m2-batch11-commit-boundary.md`、`PLAN-m2-batch12-sqlite-settings.md`、`PLAN-batch17-ai-review-upsert.md`）通过 `git mv` 归档至 `docs/exec-plans/completed/`。
+  - 刷新 `docs/exec-plans/active/index.md`（7/7 完整索引剩余 `blocked` 计划）与 `docs/exec-plans/completed/index.md`（完整列出全部 7 份历史与归档计划）。
+  - 刷新 `docs/harness/session-handoff.md`（更新至 2026-12-29 M0–M3 + 六层 Harness 状态与验收命令）与 `docs/generated/db-schema.md`（基于 `Base.metadata` 与 `20261115_0001`–`20261123_0004` 真实反映全部 9 张业务表的列、主键、外键、唯一约束与检查约束）。
+- **实测验证**：`powershell -File docs/harness/check.ps1`、`scripts/harness_verify.py --base b4c0355 --forbid ... --check-test-deletions`（`368 passed, 2 warnings`，`test_deletions=0`，临时 SQLite `alembic upgrade head && alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features`（`broken=0`、`errors=0`、`archivable_plans=0`、`active_index_drift=false`）全部退出码 0。
+- 修复提交 `d02f90d` 将路由响应头从 `setdefault` 改为强制赋值；冲突头变异命中失败后还原。
+- 复验：`powershell -File docs/harness/check.ps1` 为 `368 passed, 2 warnings`，compileall 通过；`harness_verify.py --base b4c0355 --check-test-deletions --json` 为 `ok=true`、测试删行 0、临时 SQLite Alembic check 无差异；`harness_gc.py --check-links --check-features --json` 为 `ok=true`、broken=0、errors=0。
+- 两条变异均按 R16 击红并还原：`setdefault` 变异使冲突头测试失败；移除 `route_class=NoStoreRoute` 使 405 no-store 测试失败。当前可合流 `pipeline/control`。
 
 ### Session 030（五路并行闭环收口：M3 加固 + Harness L3/L6 + 独立变异与总集成实测）
 

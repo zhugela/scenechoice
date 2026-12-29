@@ -11,7 +11,10 @@ anchor (the ``choice_selected`` sequence), so clients learn the single value
 that addresses that turn.
 """
 
+from typing import ClassVar
+
 from fastapi import APIRouter, Depends
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -42,7 +45,17 @@ from app.services.provider_errors import (
 from app.services.story_store import BlueprintVersionError
 
 
-router = APIRouter(prefix="/api/stories", tags=["narrations"])
+class NoStoreRoute(APIRoute):
+    """Route class marking endpoints whose responses must never be HTTP-cached."""
+
+    response_headers: ClassVar[dict[str, str]] = {"Cache-Control": "no-store"}
+
+
+router = APIRouter(
+    prefix="/api/stories",
+    tags=["narrations"],
+    route_class=NoStoreRoute,
+)
 
 
 # Descriptions are built from the shared constants so the documented code and
@@ -123,6 +136,12 @@ async def get_narration(
     session: Session = Depends(get_db_session),
     client: CompletionClient = Depends(get_narration_client),
 ) -> NarrationResponse:
+    """Generate or replay the narration of one player turn.
+
+    `POST` (primary generation or replay entry) and the legacy `deprecated`
+    `GET` alias currently share this handler so both enforce the exact same
+    validation, turn-anchor caching, and error-code contract.
+    """
     try:
         narration = await generate(
             session,

@@ -411,7 +411,8 @@
         "2026-12-29 独立变异 A（app/api/narrations.py:162 删 Cache-Control: no-store）→ tests/test_narrations.py 1 failed, 31 passed（test_post_persists_once_and_replays_across_turn_sequences 红）；还原后 sha256 0cee6de6fae97635、复跑 32 passed",
         "2026-12-29 独立变异 B（app/static/index.html:278 narrate() 改回 api.get）→ tests/test_frontend.py 1 failed, 3 passed（test_ui_requests_narration_with_post 红）；还原后 sha256 9d6938bc3d486202、复跑 4 passed",
         "2026-12-29 独立变异 C（app/api/narrations.py:118 删旧 GET deprecated=True）→ tests/test_narrations.py 1 failed, 31 passed（test_only_legacy_narration_get_is_deprecated 红）；还原后复跑 32 passed；终态 271 passed 零残留",
-        "2026-12-29 加固回灌（pipeline/dev a9489b1 + pipeline/verify V1）：app/main.py 统一为 /narrations/ 全部成功与错误响应（404/409/422/502/503/50301）加 Cache-Control: no-store；变异 V1 注释中间件 → 12 failed，还原复跑 43 passed"
+        "2026-12-29 加固回灌（pipeline/dev a9489b1 + pipeline/verify V1）：app/main.py 统一为 /narrations/ 全部成功与错误响应（404/409/422/502/503/50301）加 Cache-Control: no-store；变异 V1 注释中间件 → 12 failed，还原复跑 43 passed",
+        "2026-12-29 PR #18 架构解耦回灌：NoStoreRoute(APIRoute) + app/middleware.py 通用应用路由级 response_headers（含 PUT/DELETE 405 Method Not Allowed），消除 app/main.py 对 get_narration 的反向依赖；新增 405 no-store 与 partial-match 回退单测全绿"
       ],
       "notes": "独立变异验收（A/B/C 三项 + 错误路径 no-store 变异 V1）已于 2026-12-29 全部通过并还原。唯一阻塞仍为负责人完成 docs/learning/read-gate-m3.md 第 4 批读懂门。旧 GET 首次请求仍可能写库并产生费用。"
     },
@@ -471,7 +472,8 @@
       "evidence": [
         "2026-12-29 pipeline/review 复审通过（fa56d06 + 04f2d99，修掉 lstrip('./') 点号前缀 bug 并改用 importlib 加载脚本）",
         "2026-12-29 pipeline/verify 总集成实测（9f01367）：check.ps1、init.sh --skip-install、harness_verify.py（363 passed, test_deletions=0, compileall clean, 临时库 alembic check 无差异）、harness_gc.py（33 files / 531 refs / broken=0 / errors=0）全部退出码 0",
-        "2026-12-29 守门变异 V2（app/schemas/stories.py 临时导入 app.models）→ test_architecture_guard.py 1 failed, 7 passed；还原后 8 passed，终态 363 passed 零残留"
+        "2026-12-29 守门变异 V2（app/schemas/stories.py 临时导入 app.models）→ test_architecture_guard.py 1 failed, 7 passed；还原后 8 passed，终态 363 passed 零残留",
+        "2026-12-29 Session 031 护栏扩展与第 6 层熵减清零：test_architecture_guard.py 新增 app/main.py 仅允许从 app.api.* 导入 router 的 AST 护栏与 8 项合成违规自测（共 10 passed）；4 份 passing 计划归档至 docs/exec-plans/completed/，active/index.md 7/7 覆盖，session-handoff.md 与 db-schema.md（9 张业务表）刷新；harness_gc broken=0/errors=0/archivable_plans=0，全量 368 passed"
       ],
       "notes": "纯机械护栏、CI、防漂移脚本与文档刷新，按 R14 置 passing。"
     }
