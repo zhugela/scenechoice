@@ -105,3 +105,14 @@ def test_ui_render_returns_early_without_story_state() -> None:
         r"if\s*\(\s*!\s*state\.storyState\s*\)\s*\{?\s*return\b",
         body,
     )
+
+
+def test_ui_guards_incomplete_stories_and_empty_api_responses() -> None:
+    with TestClient(create_app()) as client:
+        body = client.get("/ui").text
+
+    render = body.split("function render() {", 1)[1].split("function renderNarration", 1)[0]
+    guard = "if (!state.story || !state.storyState) return;"
+    assert guard in render
+    assert render.index(guard) < render.index("storyState.reached_ending")
+    assert "if (!response.ok || !body || body.code !== 0)" in body

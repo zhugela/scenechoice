@@ -806,3 +806,13 @@ def test_narration_version_conflict_is_not_cached(
 
     assert response.status_code == 409
     assert response.headers.get("Cache-Control") == "no-store"
+
+
+def test_unconfigured_narration_client_returns_uncached_50301() -> None:
+    # conftest isolates the key and .env. Exercise the real client dependency.
+    with TestClient(create_app()) as client:
+        for method in ("POST", "GET"):
+            response = client.request(method, _url("missing", 1))
+            assert response.status_code == 503
+            assert response.json()["code"] == 50301
+            assert response.headers.get("Cache-Control") == "no-store"

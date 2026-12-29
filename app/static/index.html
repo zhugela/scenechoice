@@ -110,12 +110,13 @@ const api = {
     const response = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, options));
     let body = null;
     try { body = await response.json(); } catch (_) { /* 非 JSON 响应 */ }
-    if (!response.ok || (body && body.code !== 0)) {
+    if (!response.ok || !body || body.code !== 0) {
+      if (response.ok && !body) throw new Error("服务器未返回有效的 JSON 数据");
       const code = body && body.code !== undefined ? body.code : response.status;
       const message = (body && body.message) || response.statusText || "请求失败";
       throw new Error(`[${response.status}/${code}] ${message}`);
     }
-    return body ? body.data : null;
+    return body.data;
   },
   get(path) { return this.call(path); },
   post(path, payload) { return this.call(path, { method: "POST", body: JSON.stringify(payload) }); },
@@ -161,15 +162,15 @@ async function loadStories() {
 }
 
 async function openStory(publicId) {
-  $("ending").replaceChildren();
-  $("ending").hidden = true;
   clearError();
-  $("narration").replaceChildren();
   try {
     const [detail, storyState] = await Promise.all([
       api.get(`/api/stories/${publicId}`),
       api.get(`/api/stories/${publicId}/state`),
     ]);
+    $("ending").replaceChildren();
+    $("ending").hidden = true;
+    $("narration").replaceChildren();
     state.story = Object.assign({ public_id: publicId }, detail.blueprint);
     state.storyState = storyState;
     render();
@@ -185,6 +186,7 @@ function currentEpisode(story, storyState) {
 
 function render() {
   if (!state.storyState) return;
+  if (!state.story || !state.storyState) return;
   const { story, storyState } = state;
   const ending = storyState.reached_ending;
   const card = $("ending");
@@ -274,7 +276,12 @@ function render() {
   }
 
   const latest = storyState.latest_narration;
-  if (latest) renderNarration(latest);
+  if (latest) {
+    renderNarration(latest);
+  } else {
+    $("narration").replaceChildren();
+    $("narration").className = "";
+  }
 }
 
 function renderNarration(narration) {
