@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**390 passed**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**397 passed**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,17 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 036（方案 C 后端切片：POST /api/stories/{id}/fork 平行宇宙分叉重玩引擎 · pipeline/control 合流）
+
+- 2026-12-29 基于新 `master`（`aa743f7`，PR #18 已合入）完成 `pipeline/dev`（`c11c4ed`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与 M1/M2/M3 可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 5 文件，禁改清单零改动，既有测试 0 删行，0 模型调用，0 新迁移）**：
+  - `app/errors.py`：新增业务错误码 `STORY_FORK_POINT_INVALID = 40905`（全仓单一来源）。
+  - `app/schemas/stories.py`：新增 `ForkStoryRequest`（`extra="forbid"`, `from_episode: 1..5`）、`ForkStoryData`、`ForkStoryResponse`（零导入 ORM/service）。
+  - `app/services/story_fork.py`：新增纯服务层确定性重放引擎 `fork_story`，先只读校验源存档存在（`40401`）、版本（`40902`）、蓝图完整（`50003`）及 `1 .. from_episode - 1` 连续选择前缀（违例抛 `40905` 且零写入）；在单一外层原子事务 + SQLAlchemy `create_savepoint` 嵌套会话内完成 `save_blueprint`、调用既有 `play_engine.advance_story` 逐集重放，并按新回合锚点仅复制前缀已缓存旁白（绝不复制分叉点后旁白、绝不污染源存档）。
+  - `app/api/stories.py`：在既有 `stories` router 下新增 `POST /{public_id}/fork`（`201 Created`），仅做异常翻译与响应装配（不触碰 `app/main.py`）。
+  - `tests/test_story_fork.py`：新增 6 个测试函数（7 条展开用例）覆盖 `from_episode=1` 干净分叉、中盘 `2/3` 分叉打出不同结局且源存档零变化、前缀旁白零模型调用回放与分叉后隔离、全部失败契约（`40401`/`40902`/`40905`/`422`）零写入及重放失败原子回滚。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base aa743f7`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`397 passed, 2 warnings`**）全部退出码 0；变异 M1（放行未玩到分叉点 → `1 failed`）、M2（跳过前缀旁白复制 → `1 failed`）、M3（移除外层事务与 savepoint 隔离 → `1 failed`）均精准击红并精确还原。
 
 ### Session 035（第一炮后端契约：/state 通关门控解锁角色底牌 unlocked_character_cards · pipeline/control 合流）
 
