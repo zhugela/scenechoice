@@ -414,3 +414,99 @@ def test_theatre_atmosphere_and_checker_roadmap_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_performance_upgrade_contracts() -> None:
+    src = ROOT / "frontend/src"
+    intertitle = (src / "components/EpisodeIntertitle.vue").read_text(encoding="utf-8")
+    tension = (src / "components/TensionBar.vue").read_text(encoding="utf-8")
+    narration = (src / "utils/narrationFormat.ts").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "EpisodeIntertitle" in player and "intertitleEpisode" in player and "intertitle" in intertitle
+    assert "clearTimer" in intertitle and "prefers-reduced-motion" in styles
+    assert "TensionBar" in player and "15" in tension and "clearInterval" in tension
+    assert "对方正在等你回答" in tension and "resetKey" in tension
+    assert "splitNarrationDialogueBeats" in narration and "identifyDialogueSpeaker" in narration
+    assert "dialogue-bubble" in player and "CharacterAvatar" in player
+    assert "playSoundCue(\"intertitle\"" in player
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_clue_bag_and_ai_repair_contracts() -> None:
+    src = ROOT / "frontend/src"
+    types = (src / "types.ts").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    roadmap = (src / "components/BranchRoadmapSvg.vue").read_text(encoding="utf-8")
+    dialog = (src / "components/BlueprintCheckerDialog.vue").read_text(encoding="utf-8")
+    repair = (src / "utils/blueprintRepair.ts").read_text(encoding="utf-8")
+    api = (src / "api.ts").read_text(encoding="utf-8")
+    assert "CollectedClue" in types and "ClueProgress" in types and "collected_clues" in types and "clue_progress" in types
+    assert "获得线索" in player and "clueToast" in player and "clearTimeout" in player
+    assert "证物袋" in drawer and "collectedClues" in drawer
+    assert "线索回收" in ending and "clueProgress" in ending
+    assert "select-issue" in roadmap and "roadmap-clickable" in roadmap and "dead_end" in roadmap
+    assert "setSelectionRange" in dialog and "✨ AI 一键修复死路" in dialog and "repairBlueprint" in dialog
+    assert "/api/story-plans/repair" in repair and "X-DeepSeek-API-Key" in repair and "getActiveApiKey" in repair
+    assert "exportStory" in api
+    export_start = api.index("exportStory:")
+    assert "modelHeaders()" not in api[export_start:]
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_share_link_and_launch_route_contracts() -> None:
+    src = ROOT / "frontend/src"
+    share = (src / "utils/shareLink.ts").read_text(encoding="utf-8")
+    app = (src / "App.vue").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    assert "buildStoryShareUrl" in share and "buildPresetShareUrl" in share and "readLaunchTarget" in share
+    assert "history.replaceState" in share and "?story=" in share and "?preset=" in share
+    assert "copyShareUrl" in share and "clipboard" in share and "alert(" not in share
+    assert "readLaunchTarget" in app and "syncStoryUrl(null)" in app
+    assert "syncStoryUrl(publicId)" in store and "syncStoryUrl(null)" in store
+    assert "复制分享链接" in ending and "buildStoryShareUrl" in ending
+    assert "复制分享链接" in drawer and "buildStoryShareUrl" in drawer
+    assert "复制分享链接" in create and "buildPresetShareUrl" in create and "click.stop" in create
+    assert "<article" in create and "class=\"preset-card\"" in create
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o1_theatre_home_hero_search_and_safety_contracts() -> None:
+    src = ROOT / "frontend/src"
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "featured-hero" in create and "activePreset" in create
+    assert "上一部主推剧" in create and "下一部主推剧" in create
+    assert "立即开演" in create and "store.startPreset(activePreset.id)" in create
+    assert 'type="search"' in create and 'aria-label="搜索剧目"' in create
+    for label in ("全部", "进行中", "已通关"):
+        assert label in create
+    assert "没有匹配的剧目" in create
+    assert "filteredPresets" in create and "filteredStories" in create
+    assert ".featured-hero" in styles and ".status-filters" in styles
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

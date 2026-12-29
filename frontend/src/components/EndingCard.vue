@@ -3,8 +3,9 @@ import { computed, ref, watch } from "vue";
 
 import { api } from "@/api";
 import CharacterAvatar from "@/components/CharacterAvatar.vue";
-import type { CheckStoryPlanData, EndingBlueprint, PathStep, ReachedEnding, StoryBlueprint, UnlockedCharacterCard } from "@/types";
+import type { CheckStoryPlanData, ClueProgress, CollectedClue, EndingBlueprint, PathStep, ReachedEnding, StoryBlueprint, UnlockedCharacterCard } from "@/types";
 import { exportEndingPoster } from "@/utils/endingPoster";
+import { buildStoryShareUrl, copyShareUrl } from "@/utils/shareLink";
 
 const props = defineProps<{
   ending: ReachedEnding;
@@ -15,6 +16,8 @@ const props = defineProps<{
   genre: string;
   blueprint?: StoryBlueprint | null;
   publicId: string;
+  collectedClues?: CollectedClue[] | null;
+  clueProgress?: ClueProgress | null;
   unlockedCharacterCards?: UnlockedCharacterCard[] | null;
   episodeCount?: number;
   forking?: boolean;
@@ -40,6 +43,7 @@ const unlockedCount = computed(
 );
 const characterCardsOpen = ref(false);
 const posterStatus = ref("");
+const shareStatus = ref("");
 const selectedForkEpisode = ref(1);
 const routeOpen = ref(false);
 const routeLoading = ref(false);
@@ -98,6 +102,7 @@ function endingForRoute(endingId: string): EndingBlueprint | null {
 function routeIsAchieved(endingId: string): boolean {
   return endingId === props.ending.ending_key;
 }
+const clueCount = computed(() => props.clueProgress ?? (props.collectedClues?.length ? { collected: props.collectedClues.length, total: props.collectedClues.length } : null));
 
 async function savePoster(): Promise<void> {
   posterStatus.value = await exportEndingPoster({
@@ -110,12 +115,16 @@ async function savePoster(): Promise<void> {
     completedEpisodes: props.completedEpisodes,
   });
 }
+async function copyStoryShare(): Promise<void> {
+  shareStatus.value = await copyShareUrl(buildStoryShareUrl(props.publicId));
+}
 
 watch(
   () => [props.publicId, props.ending.ending_key, props.unlockedCharacterCards, props.blueprint],
   () => {
     characterCardsOpen.value = false;
     posterStatus.value = "";
+    shareStatus.value = "";
     routeOpen.value = false;
     routeResult.value = null;
     routeError.value = "";
@@ -136,6 +145,7 @@ watch(
       <p v-if="completedEpisodes > 0" class="muted ending-seq">
         共完成 {{ completedEpisodes }} 集 · 已达成结局
       </p>
+      <p v-if="clueCount" class="muted clue-progress">线索回收 {{ clueCount.collected }} / {{ clueCount.total }}</p>
       <div class="ending-gallery" aria-label="本剧结局图鉴">
         <h4>本剧结局图鉴（已解锁 {{ unlockedCount }} / {{ endings.length }}）</h4>
         <div class="ending-gallery-grid">
@@ -197,6 +207,7 @@ watch(
         <button class="ghost" type="button" @click="emit('back')">返回列表</button>
         <button class="primary" type="button" @click="emit('again')">再写一个故事</button>
         <button class="ghost poster-button" type="button" @click="savePoster">保存结局海报</button>
+        <button class="ghost share-button" type="button" @click="copyStoryShare">复制分享链接</button>
       </div>
       <div v-if="forkEpisodes.length" class="fork-replay">
         <label for="fork-episode">平行宇宙起点</label>
@@ -208,6 +219,7 @@ watch(
         </button>
       </div>
       <p v-if="posterStatus" class="muted poster-status" role="status">{{ posterStatus }}</p>
+      <p v-if="shareStatus" class="muted share-status" role="status">{{ shareStatus }}</p>
     </div>
   </section>
 </template>

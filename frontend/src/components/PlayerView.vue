@@ -3,15 +3,31 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import EndingCard from "@/components/EndingCard.vue";
 import CharacterAvatar from "@/components/CharacterAvatar.vue";
+import EpisodeIntertitle from "@/components/EpisodeIntertitle.vue";
 import StoryDrawer from "@/components/StoryDrawer.vue";
+import TensionBar from "@/components/TensionBar.vue";
 import { useStoryStore } from "@/stores/story";
+import type { CollectedClue } from "@/types";
 import { latestChoiceEcho } from "@/utils/chronicle";
-import { splitNarrationBeats, splitNarrationSegments } from "@/utils/narrationFormat";
+import { splitNarrationBeats, splitNarrationDialogueBeats, splitNarrationSegments } from "@/utils/narrationFormat";
 import { playSoundCue } from "@/utils/soundCue";
 
 const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
 const drawerOpen = ref(false);
+const intertitleEpisode = ref<number | null>(null);
+const clueToast = ref("");
+let clueToastTimer: number | undefined;
+let knownClueCount = 0;
+function clueLabel(clue: CollectedClue): string {
+  if (typeof clue === "string") return clue;
+  return clue.title || clue.name || clue.text || clue.description || "新线索";
+}
+function showClueToast(clue: CollectedClue): void {
+  clueToast.value = `获得线索 · ${clueLabel(clue)}`;
+  if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
+  clueToastTimer = window.setTimeout(() => { clueToast.value = ""; }, 3000);
+}
 type Theme = "dark" | "light";
 const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean; soundEnabled: boolean }>();
 const emit = defineEmits<{
@@ -49,8 +65,13 @@ const atmosphereClass = computed(() => {
 });
 const narrationSegments = computed(() => splitNarrationSegments(store.narration?.text ?? ""));
 const narrationBeats = computed(() => {
-  const beats = splitNarrationBeats(store.narration?.text ?? "");
-  return beats.length > 0 ? beats : (narrationSegments.value.length > 0 ? [narrationSegments.value] : []);
+  const beats = splitNarrationDialogueBeats(store.narration?.text ?? "", store.blueprint?.characters ?? []);
+  const rawBeats = splitNarrationBeats(store.narration?.text ?? "");
+  return beats.length > 0
+    ? beats
+    : rawBeats.length > 0
+      ? rawBeats.map((segments) => ({ segments, speaker: null }))
+      : (narrationSegments.value.length > 0 ? [{ segments: narrationSegments.value, speaker: null }] : []);
 });
 const choiceEcho = computed(() => latestChoiceEcho(store.storyState?.recent_state_changes, store.blueprint));
 const episodeProgress = computed(() => {
@@ -77,6 +98,7 @@ function restorePosition() {
 }
 
 onMounted(() => {
+  knownClueCount = store.storyState?.collected_clues?.length ?? 0;
   window.addEventListener("scroll", onScroll, { passive: true });
   restorePosition();
 });
@@ -84,10 +106,26 @@ onBeforeUnmount(() => {
   window.clearTimeout(saveTimer);
   window.removeEventListener("scroll", onScroll);
   savePosition();
+  if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
 });
 watch(() => store.publicId, () => {
   drawerOpen.value = false;
+  intertitleEpisode.value = null;
+  clueToast.value = "";
+  knownClueCount = store.storyState?.collected_clues?.length ?? 0;
   requestAnimationFrame(restorePosition);
+});
+watch(() => store.storyState?.collected_clues?.length ?? 0, (count) => {
+  if (count > knownClueCount) {
+    const clue = store.storyState?.collected_clues?.[count - 1];
+    if (clue) showClueToast(clue);
+  }
+  knownClueCount = count;
+});
+watch(() => episode.value?.number, (number, previous) => {
+  if (number === undefined || previous === undefined || number === previous) return;
+  intertitleEpisode.value = number;
+  playSoundCue("intertitle", props.soundEnabled);
 });
 watch(() => store.narration?.sequence, (sequence, previous) => {
   if (sequence === undefined || previous === undefined || sequence === previous) return;
@@ -105,6 +143,7 @@ function choose(choiceKey: string): void {
 
 <template>
   <section class="player-view" :class="atmosphereClass">
+    <div v-if="clueToast" class="clue-toast" role="status">{{ clueToast }}</div>
     <header class="play-topbar">
       <button class="ghost play-back" type="button" title="回到列表" @click="store.backToList()">←</button>
       <div class="play-heading">
@@ -126,6 +165,12 @@ function choose(choiceKey: string): void {
     </div>
 
     <main class="reading-stage">
+      <EpisodeIntertitle
+        v-if="intertitleEpisode !== null"
+        :episode-number="intertitleEpisode"
+        :title="episode?.objective"
+        @skip="intertitleEpisode = null"
+      />
       <div v-if="(store.storyState?.status === 'ready' || (store.storyState?.last_sequence ?? 0) === 0) && !store.narration && !store.narrating && !store.reachedEnding && !store.finished" class="opening-prologue">
         <span class="eyebrow">第一幕 · 开场引子</span>
         <h2>{{ store.blueprint?.title }}</h2>
@@ -149,9 +194,20 @@ function choose(choiceKey: string): void {
           <div class="meta">旁白 · 回合锚点 {{ store.narration.sequence }}</div>
           <div class="narration-body">
             <p v-for="(beat, beatIndex) in narrationBeats" :key="`${store.narration.sequence}-beat-${beatIndex}`" class="narration-beat" :style="{ '--beat-index': beatIndex }">
-              <template v-for="(segment, index) in beat" :key="`${segment.kind}-${beatIndex}-${index}`">
-                <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
-                <span v-else>{{ segment.text }}</span>
+              <span v-if="beat.speaker" class="dialogue-row">
+                <CharacterAvatar :id="beat.speaker.id" :name="beat.speaker.name" size="sm" />
+                <span class="dialogue-bubble">
+                  <template v-for="(segment, index) in beat.segments" :key="`${segment.kind}-${beatIndex}-${index}`">
+                    <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
+                    <span v-else>{{ segment.text }}</span>
+                  </template>
+                </span>
+              </span>
+              <template v-else>
+                <template v-for="(segment, index) in beat.segments" :key="`${segment.kind}-${beatIndex}-${index}`">
+                  <span v-if="segment.kind === 'dialogue'" class="dialogue-quote">{{ segment.text }}</span>
+                  <span v-else>{{ segment.text }}</span>
+                </template>
               </template>
             </p>
           </div>
@@ -175,6 +231,8 @@ function choose(choiceKey: string): void {
         :genre="store.blueprint?.genre ?? ''"
         :blueprint="store.blueprint"
         :public-id="store.publicId ?? ''"
+        :collected-clues="store.storyState?.collected_clues ?? null"
+        :clue-progress="store.storyState?.clue_progress ?? null"
         :episode-count="store.blueprint?.episode_count ?? completedEpisodes"
         :forking="store.forking"
         :unlocked-character-cards="store.storyState?.unlocked_character_cards ?? null"
@@ -190,6 +248,7 @@ function choose(choiceKey: string): void {
       </section>
 
       <section v-else class="choices" aria-label="本集选项">
+        <TensionBar :active="!store.playing && !store.narrating && (episode?.choices.length ?? 0) > 0" :reset-key="`${episode?.number ?? 0}-${store.storyState?.last_sequence ?? 0}`" />
         <button v-for="choice in episode?.choices ?? []" :key="choice.id" class="choice" type="button" :disabled="store.playing || store.narrating" @click="choose(choice.id)">
           <span class="choice-text">{{ choice.text }}</span>
           <small v-if="choice.intent">{{ choice.intent }}</small>

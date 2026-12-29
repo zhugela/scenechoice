@@ -30,3 +30,31 @@
 - 体检结果新增 SVG 分支路线图，未完结抽屉使用防剧透占位，首页蓝图体检展示完整路线信息。
 - 剧本抽屉新增服务端 JSON 导出，接口 404 时回落到当前公开蓝图下载。
 - 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（492 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
+
+## 演出感升级：幕卡、对白气泡与抉择张力（2026-12-29）
+
+- 新增集数转场幕卡，支持点击跳过、自动收场、故事切换清理和 reduced-motion 适配，并扩展低音电影提示音。
+- 旁白按公开角色名识别对白，匹配时渲染角色头像气泡，其他文本继续使用原有安全引号高亮。
+- 选项区增加 15 秒纯视觉倒计时丝线，超时只提示「对方正在等你回答」，不会自动选择。
+- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（493 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
+
+## 方向 2 + 3 增量：证物袋与死路修复（2026-12-29）
+
+- 新增向后兼容的 `collected_clues` / `clue_progress` 类型、证物袋抽屉分区、获得线索 Toast 和结局页线索回收进度。
+- SVG 路线图的不可达结局与死路节点可点击定位 JSON 片段，并展示中文修复提示。
+- 新增 `blueprintRepair`，仅修复请求携带用户 Key，404 时温和降级提示，成功后自动回填 JSON、重跑体检并展示前后统计。
+- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（497 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
+
+## 前端打磨：分享链接与 URL 直达（2026-12-29）
+
+- 新增分享 URL 工具，支持 `?story=` 和 `?preset=` 生成、读取、清理与剪贴板温和降级。
+- 应用启动可直达存档或预置剧，成功进入游玩页同步 `?story=`，返回列表或无效参数会清理 URL。
+- 结局卡、剧本抽屉和预置剧海报卡新增复制分享链接反馈，预置卡改为非按钮容器避免嵌套按钮。
+- 实测：`npm run typecheck`、`npm run build`、`python -m pytest -q`（498 passed, 3 warnings）与 `python -m compileall -q app tests scripts` 均通过。
+
+## O1：剧场首页主推轮播与筛选（2026-12-29）
+
+- 首页新增暗夜主推剧 Hero 轮播，支持循环切换、圆点指示、立即开演与复制分享链接。
+- 剧场区新增关键词搜索，覆盖精选剧目与最近存档，并提供全部、进行中、已通关状态筛选。
+- 新增 O1 静态护栏测试，延续前端安全禁用词零命中约束。
+- 已验证：`npm run typecheck` 与 `npm run build` 通过。全量测试与 compileall 待本次交付收尾执行。

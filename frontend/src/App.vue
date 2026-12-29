@@ -5,6 +5,7 @@ import CreateView from "@/components/CreateView.vue";
 import ApiKeyDialog from "@/components/ApiKeyDialog.vue";
 import PlayerView from "@/components/PlayerView.vue";
 import { readStoryIdFromHash, useStoryStore } from "@/stores/story";
+import { readLaunchTarget, syncStoryUrl } from "@/utils/shareLink";
 import { getActiveApiKey } from "@/utils/apiKeyStorage";
 import { readSoundEnabled, saveSoundEnabled } from "@/utils/soundCue";
 
@@ -46,13 +47,20 @@ function toggleSound() {
 }
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
-onMounted(() => {
+onMounted(async () => {
   applyTheme();
   applyFont();
   void store.loadStories();
   void store.loadPresets();
-  const initialStoryId = readStoryIdFromHash();
-  if (initialStoryId) void store.openStory(initialStoryId);
+  const launch = readLaunchTarget();
+  const initialStoryId = launch.storyId ?? readStoryIdFromHash();
+  if (initialStoryId) {
+    await store.openStory(initialStoryId);
+    if (!store.publicId) syncStoryUrl(null);
+  } else if (launch.presetId) {
+    await store.startPreset(launch.presetId);
+    if (!store.publicId) syncStoryUrl(null);
+  }
 });
 </script>
 
