@@ -20,6 +20,7 @@ def isolate_test_environment(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
         "SCENECHOICE_STORY_PLANNING_MAX_ATTEMPTS",
         "SCENECHOICE_STORY_PLANNING_RETRY_BASE_SECONDS",
         "SCENECHOICE_STORY_PLANNING_RETRY_MAX_SECONDS",
+        "SCENECHOICE_CORS_ORIGINS",
     ):
         monkeypatch.delenv(name, raising=False)
 
