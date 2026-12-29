@@ -306,3 +306,33 @@ def test_p0_frontend_immersion_and_preset_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_puzzle3_api_key_storage_dialog_and_model_header_scope() -> None:
+    src = ROOT / "frontend/src"
+    storage = (src / "utils/apiKeyStorage.ts").read_text(encoding="utf-8")
+    dialog = (src / "components/ApiKeyDialog.vue").read_text(encoding="utf-8")
+    api = (src / "api.ts").read_text(encoding="utf-8")
+    app = (src / "App.vue").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    assert "sessionStorage" in storage and "localStorage" in storage
+    assert "clearStoredApiKey" in storage and "removeItem(STORAGE_KEY)" in storage
+    for needle in ('type="password"', 'autocomplete="off"', 'spellcheck="false"', "Escape", "清除密钥", "服务端不落库不记日志"):
+        assert needle in dialog
+    assert '"X-DeepSeek-API-Key"' in api
+    create_chunk = api[api.index("createStory"):api.index("storyDetail")]
+    narration_chunk = api[api.index("narration:"):api.index("forkStory")]
+    assert "modelHeaders()" in create_chunk and "modelHeaders()" in narration_chunk
+    for name in ("listStories", "listPresets", "startPreset", "storyDetail", "storyState", "play", "forkStory"):
+        start = api.index(f"{name}:")
+        end = api.find("\n  ", start + 1)
+        chunk = api[start:] if end == -1 else api[start:end]
+        assert "modelHeaders()" not in chunk, name
+    for needle in ("50301", "errorNeedsApiKey", "填写我的 DeepSeek Key", "429", "42901"):
+        assert needle in app or needle in store
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
