@@ -977,3 +977,102 @@ def test_middleware_partial_match_ignores_coarse_mounts_and_inconsistent_leaves(
     # Mixed path where leaf operations do not agree on response_headers must not apply no-store on 405.
     mixed_resp = asyncio.run(add_request_context(Request(_make_scope("/mixed")), dummy))
     assert "no-store" not in mixed_resp.headers.get("Cache-Control", "")
+
+
+@pytest.mark.parametrize("nostore_first", [True, False])
+def test_real_fastapi_mixed_route_405_is_order_independent(
+    nostore_first: bool,
+) -> None:
+    from fastapi import APIRouter, FastAPI
+    from app.api.narrations import NoStoreRoute
+    from app.middleware import add_request_context
+
+    nostore_router = APIRouter(route_class=NoStoreRoute)
+
+    @nostore_router.post("/mixed")
+    async def post_mixed() -> dict[str, str]:
+        return {"method": "POST"}
+
+    normal_router = APIRouter()
+
+    @normal_router.get("/mixed")
+    async def get_mixed() -> dict[str, str]:
+        return {"method": "GET"}
+
+    app = FastAPI()
+    app.middleware("http")(add_request_context)
+    routers = (
+        (nostore_router, normal_router)
+        if nostore_first
+        else (normal_router, nostore_router)
+    )
+    for router in routers:
+        app.include_router(router)
+
+    with TestClient(app) as client:
+        post_resp = client.post("/mixed")
+        assert post_resp.status_code == 200
+        assert post_resp.headers.get("Cache-Control") == "no-store"
+
+        get_resp = client.get("/mixed")
+        assert get_resp.status_code == 200
+        assert "no-store" not in get_resp.headers.get("Cache-Control", "")
+
+        put_resp = client.put("/mixed")
+        assert put_resp.status_code == 405
+        assert "no-store" not in put_resp.headers.get("Cache-Control", "")
+
+
+def test_real_fastapi_mount_preserves_subapp_405_headers_without_404_bleed() -> None:
+    from fastapi import APIRouter, FastAPI
+    from app.api.narrations import NoStoreRoute
+    from app.middleware import add_request_context
+
+    sub_app = FastAPI()
+    sub_nostore = APIRouter(route_class=NoStoreRoute)
+
+    @sub_nostore.post("/items/{item_id}")
+    async def create_sub_item(item_id: str) -> dict[str, str]:
+        return {"item_id": item_id}
+
+    sub_public = APIRouter()
+
+    @sub_public.get("/public")
+    async def read_sub_public() -> dict[str, str]:
+        return {"ok": "true"}
+
+    sub_app.include_router(sub_nostore)
+    sub_app.include_router(sub_public)
+
+    top_nostore = APIRouter(route_class=NoStoreRoute)
+
+    @top_nostore.post("/{slug}")
+    async def create_top_slug(slug: str) -> dict[str, str]:
+        return {"slug": slug}
+
+    app = FastAPI()
+    app.middleware("http")(add_request_context)
+    app.mount("/sub", sub_app)
+    app.include_router(top_nostore)
+
+    with TestClient(app) as client:
+        sub_405 = client.put("/sub/items/42")
+        assert sub_405.status_code == 405
+        assert sub_405.headers.get("Cache-Control") == "no-store"
+
+        sub_public_405 = client.put("/sub/public")
+        assert sub_public_405.status_code == 405
+        assert "no-store" not in sub_public_405.headers.get("Cache-Control", "")
+
+        # Must NOT match top-level POST /{slug} via post-Mount mutated root_path.
+        sub_404 = client.get("/sub/unmatched")
+        assert sub_404.status_code == 404
+        assert "no-store" not in sub_404.headers.get("Cache-Control", "")
+
+        top_post = client.post("/hello")
+        assert top_post.status_code == 200
+        assert top_post.headers.get("Cache-Control") == "no-store"
+
+        top_405 = client.put("/hello")
+        assert top_405.status_code == 405
+        assert top_405.headers.get("Cache-Control") == "no-store"
