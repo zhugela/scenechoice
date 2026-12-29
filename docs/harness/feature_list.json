@@ -412,7 +412,8 @@
         "2026-12-29 独立变异 B（app/static/index.html:278 narrate() 改回 api.get）→ tests/test_frontend.py 1 failed, 3 passed（test_ui_requests_narration_with_post 红）；还原后 sha256 9d6938bc3d486202、复跑 4 passed",
         "2026-12-29 独立变异 C（app/api/narrations.py:118 删旧 GET deprecated=True）→ tests/test_narrations.py 1 failed, 31 passed（test_only_legacy_narration_get_is_deprecated 红）；还原后复跑 32 passed；终态 271 passed 零残留",
         "2026-12-29 加固回灌（pipeline/dev a9489b1 + pipeline/verify V1）：app/main.py 统一为 /narrations/ 全部成功与错误响应（404/409/422/502/503/50301）加 Cache-Control: no-store；变异 V1 注释中间件 → 12 failed，还原复跑 43 passed",
-        "2026-12-29 PR #18 架构解耦回灌：NoStoreRoute(APIRoute) + app/middleware.py 通用应用路由级 response_headers（含 PUT/DELETE 405 Method Not Allowed），消除 app/main.py 对 get_narration 的反向依赖；新增 405 no-store 与 partial-match 回退单测全绿"
+        "2026-12-29 PR #18 架构解耦回灌：NoStoreRoute(APIRoute) + app/middleware.py 通用应用路由级 response_headers（含 PUT/DELETE 405 Method Not Allowed），消除 app/main.py 对 get_narration 的反向依赖；新增 405 no-store 与 partial-match 回退单测全绿",
+        "2026-12-29 PR #18 收口加固：_apply_route_response_headers 仅收集精确匹配的叶子路由并校验跨候选一致性，同前缀 PUT /api/stories/{public_id} 与 /state 405 不带 no-store，全应用 OpenAPI operationId 唯一性测试通过，全量 371 passed"
       ],
       "notes": "独立变异验收（A/B/C 三项 + 错误路径 no-store 变异 V1）已于 2026-12-29 全部通过并还原。唯一阻塞仍为负责人完成 docs/learning/read-gate-m3.md 第 4 批读懂门。旧 GET 首次请求仍可能写库并产生费用。"
     },

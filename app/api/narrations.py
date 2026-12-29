@@ -121,12 +121,14 @@ NARRATION_ERRORS = {
     "/{public_id}/narrations/{sequence}",
     response_model=NarrationResponse,
     summary="Generate or replay the narration of one turn",
+    operation_id="generate_or_replay_narration",
     responses=NARRATION_ERRORS,
 )
 @router.get(
     "/{public_id}/narrations/{sequence}",
     response_model=NarrationResponse,
     summary="Legacy narration request (may generate text). Use POST instead.",
+    operation_id="get_narration_legacy",
     responses=NARRATION_ERRORS,
     deprecated=True,
 )

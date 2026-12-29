@@ -6,7 +6,7 @@
 ## Currently active / blocked on owner read-gate
 
 - `in_progress`: None.
-- `not_started` (highest priority): `sc-m1-03` owner personal mastery verification (`docs/learning/scenechoice-m1-learning-review.md` — personal defense checklist, not a code-build plan).
+- `not_started`: None (M1 stage gate `sc-m1-01`..`sc-m1-04` passed on 2026-12-29; all 13 non-blocked features in `docs/harness/feature_list.json` are `passing`).
 
 | Feature ID | Status | Plan | Blocker |
 |---|---|---|---|

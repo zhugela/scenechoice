@@ -879,3 +879,101 @@ def test_middleware_applies_route_headers_when_partial_match_omits_scope_route()
     flat_resp = asyncio.run(add_request_context(Request(flat_scope), partial_405))
     assert flat_resp.status_code == 405
     assert flat_resp.headers.get("Cache-Control") == "no-store"
+
+
+def test_same_prefix_story_routes_do_not_get_no_store_on_405(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+) -> None:
+    public_id = _create_story(session_factory)
+
+    for path in (f"/api/stories/{public_id}", f"/api/stories/{public_id}/state"):
+        response = api_client.put(path)
+        assert response.status_code == 405
+        assert "no-store" not in response.headers.get("Cache-Control", "")
+
+
+def test_openapi_operation_ids_are_unique_across_all_endpoints(
+    api_client: TestClient,
+) -> None:
+    schema = api_client.get("/openapi.json").json()
+    http_methods = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+    seen: dict[str, str] = {}
+
+    for path, path_item in schema["paths"].items():
+        for method, operation in path_item.items():
+            if method.lower() not in http_methods or not isinstance(operation, dict):
+                continue
+            operation_id = operation.get("operationId")
+            assert isinstance(operation_id, str) and operation_id, (
+                f"missing operationId for {method.upper()} {path}"
+            )
+            location = f"{method.upper()} {path}"
+            assert operation_id not in seen, (
+                f"duplicate operationId {operation_id!r} on {location} and {seen[operation_id]}"
+            )
+            seen[operation_id] = location
+
+    narration_ops = schema["paths"]["/api/stories/{public_id}/narrations/{sequence}"]
+    assert narration_ops["post"]["operationId"] != narration_ops["get"]["operationId"]
+
+
+def test_middleware_partial_match_ignores_coarse_mounts_and_inconsistent_leaves() -> None:
+    from fastapi import Request, Response
+    from fastapi.routing import APIRoute
+    from starlette.routing import Mount, Route
+    from app.api.narrations import NoStoreRoute
+    from app.middleware import add_request_context
+
+    async def dummy(_request: Request) -> Response:
+        return Response(status_code=405)
+
+    class CustomMount(Mount):
+        response_headers = {"Cache-Control": "no-store"}
+
+    mounted_app = type(
+        "MountedStub",
+        (),
+        {
+            "routes": [
+                CustomMount(
+                    "/api",
+                    routes=[
+                        NoStoreRoute("/secret", endpoint=dummy, methods=["POST"]),
+                        Route("/public", endpoint=dummy, methods=["GET"]),
+                    ],
+                ),
+                NoStoreRoute("/mixed", endpoint=dummy, methods=["POST"]),
+                APIRoute("/mixed", endpoint=dummy, methods=["GET"]),
+            ]
+        },
+    )()
+
+    def _make_scope(path: str) -> dict:
+        return {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "PUT",
+            "path": path,
+            "raw_path": path.encode("ascii"),
+            "root_path": "",
+            "scheme": "http",
+            "query_string": b"",
+            "headers": [],
+            "app": mounted_app,
+        }
+
+    # Exact leaf under Mount gets NoStoreRoute's header on 405.
+    secret_resp = asyncio.run(add_request_context(Request(_make_scope("/api/secret")), dummy))
+    assert secret_resp.headers.get("Cache-Control") == "no-store"
+
+    # Sibling route and unmatched subpath under coarse Mount must NOT inherit no-store.
+    for non_secret_path in ("/api/public", "/api/unmatched"):
+        resp = asyncio.run(
+            add_request_context(Request(_make_scope(non_secret_path)), dummy)
+        )
+        assert "no-store" not in resp.headers.get("Cache-Control", "")
+
+    # Mixed path where leaf operations do not agree on response_headers must not apply no-store on 405.
+    mixed_resp = asyncio.run(add_request_context(Request(_make_scope("/mixed")), dummy))
+    assert "no-store" not in mixed_resp.headers.get("Cache-Control", "")
