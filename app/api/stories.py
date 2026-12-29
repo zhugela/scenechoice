@@ -34,6 +34,7 @@ from app.schemas.stories import (
     StoryStateData,
     StoryStateResponse,
     StorySummary,
+    UnlockedCharacterCard,
 )
 from app.services.idempotency import (
     IDEMPOTENCY_KEY_MAX_LENGTH,
@@ -253,6 +254,7 @@ def get_story_state(
     recent_changes = loaded.recent_changes
     latest = loaded.latest_narration
     ending = loaded.reached_ending
+    unlocked_characters = loaded.unlocked_characters
     return StoryStateResponse(
         data=StoryStateData(
             public_id=story.public_id,
@@ -283,6 +285,20 @@ def get_story_state(
                     model=latest.model,
                 )
                 if latest is not None
+                else None
+            ),
+            unlocked_character_cards=(
+                [
+                    UnlockedCharacterCard(
+                        id=character.key,
+                        name=character.name,
+                        role=character.role,
+                        goal=character.goal,
+                        hidden_truth=character.secret,
+                    )
+                    for character in unlocked_characters
+                ]
+                if unlocked_characters is not None
                 else None
             ),
             recent_state_changes=[

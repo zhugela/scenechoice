@@ -9,105 +9,96 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：310 passed, 3 warnings）
-- 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
-- 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
-- 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
-- 当前 blocker：M1 阶段门卡在"个人掌握"这一条，实现与真实评测两条已过
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**429 passed, 3 warnings**）
+- 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
+- 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
+- 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
+- 当前阶段门：M1 已于 2026-12-29 通过；`sc-m1-03` 六项学习检查与六题口述验收完成，`sc-m1-04` 已置 `passing`
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
 
-### Session 038（M4-7 Review Round 2 `.github` 路径优先级修复）
+### Session 039（PR #18/#19 合体同步 · m4/dev merge）
 
-- 日期：2026-12-29（基于 `m4/dev` `f64830798d780521b11d47e896c5fb4564fcc26e`）
-- 修复：`_path_priority` 使用精准的 `./` 与 `/` 前缀剥离，保留隐藏目录 `.github/`；新增普通与 `a/.github/` 路径优先级 0 回归断言。
-- 验证：`pytest -q` → **310 passed, 3 warnings**；`compileall -q app tests scripts` 通过。
-- 约束：仅改 AI Review 脚本、其测试与本记录；相对 `42bb7c0` 禁改目录 0 diff，既有测试删除 0 行，未调用真实模型、未 push。
+- 日期：2026-12-29；`m4/dev` 从 `3002d430` 合并 `origin/master` `aa743f739ebd89b7064cd07a2db7b533f915ef00`，保留正规双父 merge 历史。
+- 冲突解决：`app/main.py` 保留 M4 `/app` 静态挂载、受控 503、favicon、双重 URL 编码安全校验与旧 `/ui` 路由；`feature_list.json` 合并 M1 `sc-m1-03` passing、infra 条目和 M4 `sc-m4-01/02` blocked，priority 重新编号为 25 个唯一值；`progress.md` 合并双方 Session，并保留 m4/dev M4-3~M4-7 记录。
+- 验证：`python -m compileall -q app tests scripts` 通过；`scripts/harness_gc.py --check-links --check-features` PASS（broken=0/errors=0）；`pytest -q` → **429 passed, 3 warnings**；前端 `npm run typecheck` / `npm run build` 通过；`frontend/src` 安全扫描 0 命中；`unlocked_character_cards` 前后端字段 `id/name/role/goal/hidden_truth` 一致。
 
-### Session 037（M4-7 Review Round 1 测试隔离修复）
+### Session 035（第一炮后端契约：/state 通关门控解锁角色底牌 unlocked_character_cards · pipeline/control 合流）
 
-- 日期：2026-12-29（基于 `m4/dev` `1fb85736c619aa618b3fe85252532638f5bd865b`）
-- 修复：新增 AI Review 回归测试改用 `monkeypatch.setattr` 隔离 `MAX_DIFF_CHARS` 与 `MAX_CONTEXT_CHARS`，避免 module-scoped fixture 常量污染后续测试；`_path_priority` 与噪声判定统一剥离 `a/`、`b/` 前缀。
-- 验证：`pytest -q tests/test_ai_review.py` → **30 passed**；`pytest -q` → **310 passed, 3 warnings**；`compileall -q app tests scripts` 通过。
-- 约束：仅改 `scripts/ai_review.py`、`tests/test_ai_review.py`、本记录；app/frontend/alembic/requirements.txt 无差异，既有测试删除 0 行，未调用真实模型、未 push。
+- 2026-12-29 基于 `7729d1b` 完成 `pipeline/dev`（`3476d93`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 4 文件，禁改清单零改动，既有测试 0 删行，无需新迁移）**：
+  - `app/schemas/stories.py`：新增 `UnlockedCharacterCard(id, name, role, goal, hidden_truth)` 及 `StoryStateData.unlocked_character_cards: list[UnlockedCharacterCard] | None = None`（零导入 ORM 模型）。
+  - `app/services/story_store.py`：`StoryStateSnapshot` 新增可选字段 `unlocked_characters`，`load_story_state` 仅在 `status == completed` 且 `reached_ending is not None` 双条件同时成立时，按 `Character.story_id == story.id` 与 `(position, id)` 确定性只读查询角色表；未完结或单边异常态严格返回 `None` 不查询不泄露。
+  - `app/api/stories.py`：`get_story_state` 将已解锁角色映射为 `UnlockedCharacterCard`（`secret -> hidden_truth`），未解锁时返回 `None`。
+  - `tests/test_play_api.py`：纯追加 5 条测试覆盖 `ready`/`in_progress` 隐藏 `secret`、通关有序揭晓底牌、跨存档隔离，以及两种单边异常边界（`completed` 无 `reached_ending`、有 `ENDING_REACHED` 但非 `completed`）。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`390 passed, 2 warnings`**）全部退出码 0；变异 M1（移除防剧透门控 → 4 failed）与 M2（完结态恒返回 `None` → 2 failed）均精准击红并精确还原。
 
-### Session 036（M4-7 · AI Review 三层降噪与分级校准）
+### Session 034（实跑可用性小改进：/ui 新版入口引导 + 503 no-store 回归 · pipeline/control 合流）
 
-- 日期：2026-12-29（基于 `m4/dev` `42bb7c0797322b14bbff394472321221a2250693`）
-- 改动：
-  - `scripts/ai_review.py`：PR_SYSTEM 增加可见证据/触发路径的阻塞铁律、非阻塞降级规则、503 HTML/JSON、`unlocked_character_cards` 合法解锁、防误报测试字面量与既有测试零删行约束。
-  - diff 在噪声过滤后按核心源码、常规代码、文档稳定排序再截断；单文件上下文上限提升至 12,000，并输出超长/超预算未附全文清单。
-  - `tests/test_ai_review.py`：纯追加优先级重排、短 diff 保真、未附全文清单和 PR_SYSTEM 分级口径回归测试。
-- 验证：`pytest -q` → **310 passed, 3 warnings**；`pytest -q tests/test_ai_review.py` → **30 passed**；`compileall -q app tests scripts` 通过。
-- 约束：`app/`、`frontend/`、`alembic/`、`requirements.txt` 无改动；既有测试删除 0 行；未调用真实 DeepSeek、未 push。
+- 2026-12-29 基于 `7eee7aa` 完成 `pipeline/dev`（`9543cdc`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 3 文件，禁改清单零改动，既有测试 0 删行）**：
+  - `app/static/index.html`：顶栏 `<header>` 新增纯静态 `<a class="new-ui-link" href="/app/">新版竖屏界面（/app）</a>` 入口与协调样式（零 `innerHTML`/`insertAdjacentHTML`，不破坏 `GET / -> /ui` 与既有交互逻辑）。
+  - `tests/test_frontend.py`：纯追加 `test_ui_links_to_the_new_vertical_app` 守住 `/ui` 到 `/app/` 的入口链接。
+  - `tests/test_narrations.py`：纯追加 `test_unconfigured_narration_client_saved_turn_is_uncached_and_writes_nothing`，在不覆写 `get_narration_client` 的真实依赖路径下验证已落库存档未缓存回合 `POST` 返回 `503/50301`、携带 `Cache-Control: no-store` 且 `narrations` 零写入。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`385 passed, 2 warnings`**）全部退出码 0；变异 M1（临时删除 `/app/` 链接 → 1 failed）与 M2（临时置空 `NoStoreRoute.response_headers` → 1 failed）均精准击红并精确还原。
 
-### Session 035（M4-6 Review Round 1 海报边界修复）
+### Session 033（Harness L3/L6 防漂移加固与 CI 超时护栏升级 · pipeline/control 合流）
 
-- 日期：2026-12-29（基于 `m4/dev` `dd0b4333ae3e051c77455f92130bb7bde0e4c23c`）
-- 修复：海报摘要收紧为最多 4 行；指标区动态计算可用高度，最多 6 条且每条进度条严格位于 `1040` 上界内；完成文案与品牌落款固定在 `1096/1152`，避免任何重叠或画布溢出。
-- 下载加固：`toBlob` 回调收到空 Blob 时回退 `toDataURL`；临时链接挂载到文档后点击并移除，对象 URL 延迟 1 秒释放。
-- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **307 passed, 3 warnings**；`compileall -q app tests scripts` 通过；前端安全禁用词扫描 0 命中。
-- 约束：仅修改 `frontend/src/utils/endingPoster.ts` 与本记录；禁改清单无差异，既有测试无删除，未调用真实模型、未 push。
+- 2026-12-29 基于 `524af3b` 完成 `pipeline/dev`（`f7501df`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 3 文件，禁改清单零改动，既有测试 0 删行）**：
+  - `.github/workflows/ci.yml`：为 `jobs.test` 增加 `timeout-minutes: 10` 超时护栏。
+  - `scripts/harness_gc.py`：兼容 M4 根目录合法项（`KNOWN_ROOT_FILES` 加入 Dockerfile、`EXPECTED_ROOT_ENTRIES` 加入 frontend、`IGNORED_ARTIFACT_PREFIXES` 加入 `frontend/dist`）；加固 `check_feature_list` 对非法 UTF-8、`U+FFFD` 替换字符、非法控制字符（除 CR/LF/Tab）以及非法 JSON（含尾随垃圾）的行列与码点报错阻断。
+  - `tests/test_harness_gc.py`：纯追加 6 个测试函数（9 条用例）覆盖 M4 白名单、`frontend/dist` 忽略、JSON 尾随垃圾行列报错、UTF-8 与控制字符拦截。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base 524af3b --forbid app/ alembic/ requirements.txt scripts/ai_review.py --check-test-deletions --json`（`ok=true`, `test_deletions=0`, `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`383 passed, 2 warnings`**）全部退出码 0；变异 M1（撤回 Dockerfile/frontend 白名单 → 1 failed）与 M2（撤回 `U+FFFD`/控制字符拦截 → 3 failed）均精准击红并精确还原。
 
-### Session 034（M4-6 · 结局图鉴、角色底牌、台词氛围与海报导出）
+### Session 032（PR #18 中间件叶子路由收口 + M1 阶段门文档同步 · pipeline/dev）
 
-- 日期：2026-12-29（基于 `m4/dev` `d7fcd948e1f5417445d108a71e899ab44fdd61c1`）
-- 改动：
-  - `EndingCard.vue` 增加本剧结局图鉴、未解锁结局神秘卡、按需展开的角色卡和离线结局海报按钮；未解锁条目只输出 `???` 与非剧透方向标签。
-  - `types.ts` 增加可选 `unlocked_character_cards` 契约；`narrationFormat.ts` 以纯函数拆分中文引号台词；`PlayerView.vue` 以声明式模板高亮台词并按指标极值添加氛围 class。
-  - `endingPoster.ts` 使用原生 Canvas 生成 750×1200 PNG，支持长文本逐字换行、截断与 toBlob/toDataURL 回退；`styles.css` 补充暗色/亮色氛围与手机竖屏布局。
-  - `tests/test_m4_release_prep.py` 纯追加 M4-6 安全扫描与关键契约测试。
-- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **307 passed, 3 warnings**；发布专项 → **13 passed**；`python -m compileall -q app tests scripts` 通过；`frontend/src` 六项安全禁用词扫描 0 命中。
-- 约束：`app/`、`alembic/`、`requirements.txt`、`frontend/package.json` 无改动；既有测试删除 0 行；未调用真实模型；M4 状态继续按 R14 保持 blocked。
+- 2026-12-29 基于 `5900b1d` 完成极小收口提交（既有测试 0 删行，禁改清单零改动）。
+- **PR #18 审查阻塞项清零（`a724480` + `f04dad5`，经 `pipeline/review` B1/B2 拦截修复后复审 PASS + `pipeline/verify` 变异 M1/M2 实测 PASS）**：加固 `app/middleware.py` 的 `_apply_route_response_headers`，在 `call_next` 前快照顶层初始 `scope`、拦截真实 FastAPI 405 `scope["route"]` 快速路径短路、穿透 `Mount`/`Host`/`_IncludedRouter` 容器仅对一致叶子路由应用响应头且阻断 `404` 跨前缀泄漏；为 `app/api/narrations.py` 的 `POST` 与弃用 `GET` 显式声明唯一 `operation_id`；在 `tests/test_narrations.py` 纯追加同前缀 `PUT /api/stories/{public_id}` 与 `/state` 405 反向守门测试、全应用 OpenAPI `operationId` 唯一性测试、以及真实 `FastAPI` + `Mount` 双向注册顺序与 405/404 隔离测试（全量 **`374 passed`**，0 删行）。
+- **M1 阶段门文档合并漂移清零**：对齐 `2d2e922`（`sc-m1-03`/`sc-m1-04` 已于 2026-12-29 置 `passing`），同步刷新 `docs/quality/QUALITY_SCORE.md`（非代码域「负责人个人掌握」由 D 调为 C：M1 已过、剩余 M2/M3 10 项读懂门待过）、`docs/harness/session-handoff.md`、`docs/PLANS.md` 与 `docs/exec-plans/active/index.md`。
 
-### Session 033（M4-5 Review Round 1 修复 + DeepSeek AI Review 收口）
+### Session 031（M1 负责人学习验收与阶段门放行）
 
-- 日期：2026-12-29（基于 `m4/dev` `87ef0422b6cc513def46dbdc44e9bb78c6702c9c`）
-- 修复：`run_local.ps1` 在仓库根目录执行探针，探针后立即恢复 `SCENECHOICE_DATABASE_URL` 并清理临时库；`needsNarration` 在推进/生成期间隐藏入口；`CreateView` 立即消费一次性 `homeFocus`；提示改为 ASCII 以兼容 Windows PowerShell 5.1。
-- AI Review 收口：`_is_safe_asset_path` 增加二次 URL 解码穿越校验；新增双重编码穿越与缺失 dist 受控 JSON 回归；前端 API 对空 `statusText` 使用 `||` 回落。
-- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **305 passed, 3 warnings**；发布专项 → **28 passed**；`compileall -q app tests scripts` 通过；仓库根与外部临时目录运行 `run_local.ps1 -CheckOnly` 均返回 `CHECK_ONLY_PASS`。
-- 约束：既有测试删除 0 行；禁改文件无差异；未调用真实模型、未 push；M4 状态继续按 R14 保持 blocked。
+- 负责人完成 M1 自测第 5、6 题脱稿回答：三次重试用于限制成本/延迟并避免死循环，连续失败返回明确生成失败错误且不保存残缺蓝图；固定 20 题真实 DeepSeek 评测按结构验收规则为 20/20（门槛 16/20）。
+- 更新 `docs/learning/scenechoice-m1-learning-review.md` 与 `docs/learning/m1-gate-self-test.md`：六项学习检查、六题口述答辩全部记录为通过。
+- 更新 `docs/harness/feature_list.json`：`sc-m1-03`、`sc-m1-04` 置 `passing`，证据写入；更新 M1 审计结论与 `AGENTS.md` Current Stage。
+- 本轮未修改产品代码、测试或依赖；下一步可按任务书启动 M2 单功能流程，但已有 M2/M3 功能仍需各自读懂门后才能置 `passing`。
 
-### Session 032（M4-5 · 实跑体验痛点与本地启动修复）
+### Session 031（PR #18 架构解耦回灌 + Harness 第 6 层熵减清零 · pipeline/dev）
 
-- 日期：2026-12-29（`m4/dev` 基于 `m4/control` `81233278b4c6125c7e40f5abc38aac37f9868851`）
-- 目标：修复完结页目标区与结局文案割裂；区分返回列表/再写故事的一次性首页导航；提供按需旁白入口；增加 favicon；新增 Windows PowerShell 本地启动与 `-CheckOnly` 自检。
-- 改动：
-  - `frontend/src/components/PlayerView.vue`、`EndingCard.vue`、`CreateView.vue`、`stores/story.ts`：完结态隐藏目标/冲突，展示完成集数，支持列表/创作聚焦，按回合状态显示手动旁白按钮并记录 `narratedThroughSequence`。
-  - `app/main.py`：新增内联 SVG `/favicon.ico`，保留 `/` → `/ui` 与 `/app` 契约。
-  - `scripts/run_local.ps1`：PowerShell 5.1 兼容的 venv/`pyvenv.cfg`/PATH 回退、SQLite 与核心依赖探针、前端构建、迁移启动和 `-CheckOnly` 双入口输出。
-  - `tests/test_app_mount.py`、`tests/test_m4_release_prep.py`：纯追加 favicon、启动脚本和前端契约回归测试。
-- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **302 passed, 3 warnings**；发布专项（app mount + release prep）→ **25 passed**；`python -m compileall -q app tests scripts` 通过；`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_local.ps1 -CheckOnly -Port 8019` → `CHECK_ONLY_PASS`，打印 `/app/` 与 `/ui` 地址。
-- 约束：未改禁改业务/迁移/依赖文件；既有测试删除 0 行；未调用真实模型；旧 `/ui` 与 `/` 重定向保持不变。
-- 下一步：由 `m4-review` 重点复核手动旁白的 stale sequence 判定、Windows 低完整性下的解释器回退，以及首页一次性聚焦是否会被刷新重复消费。
+- 2026-12-29 基线 `b4c0355`（`363 passed`），严格遵守禁改清单（`alembic/`、`requirements.txt`、`app/models/`、`app/schemas/story_blueprint.py`、`app/services/blueprint_validator.py`、`app/services/play_engine.py`、`app/services/narrator.py` 零改动）与测试零删行（`test_deletions=0`）。
+- **PR #18 架构解耦回灌**：
+  - `app/api/narrations.py` 定义 `NoStoreRoute(APIRoute)`（`response_headers = {"Cache-Control": "no-store"}`），设置 `router = APIRouter(..., route_class=NoStoreRoute)`，并在 `get_narration` docstring 写明 `POST`（生成或回放）与兼容弃用 `GET` 共享校验与错误码契约。
+  - `app/middleware.py` 在 `add_request_context` 中通用读取命中路由的 `response_headers` 并以 `setdefault` 注入响应头；当 `request.scope.get("route")` 为 `None`（如 `405 Method Not Allowed` 的 `Match.PARTIAL` 路径）时自动回退扫描 `app.routes` 匹配路由，全仓零 `/narrations` 路径硬编码。
+  - `app/main.py` 移除 `from app.api.narrations import get_narration`，简化回 `application.middleware("http")(add_request_context)` 纯净装配。
+  - 追加 5 条测试（既有测试 0 删行）：`tests/test_narrations.py` 验证 `PUT`/`DELETE` 返回 `405` 时仍携带 `Cache-Control: no-store`（非旁白路由 405 不受污染）及 `scope["route"]` 缺失回退扫描；`tests/test_architecture_guard.py` 新增 AST 机械护栏（及 8 项合成违规自测）守护 `app/main.py` 从 `app.api.*` 只允许导入 `router`（别名 `router` 或 `*_router`）。
+- **Harness 第 6 层熵减清零**：
+  - 将 4 份 `status == passing` 功能的计划文件（`PLAN-m2-batch10-hardening.md`、`PLAN-m2-batch11-commit-boundary.md`、`PLAN-m2-batch12-sqlite-settings.md`、`PLAN-batch17-ai-review-upsert.md`）通过 `git mv` 归档至 `docs/exec-plans/completed/`。
+  - 刷新 `docs/exec-plans/active/index.md`（7/7 完整索引剩余 `blocked` 计划）与 `docs/exec-plans/completed/index.md`（完整列出全部 7 份历史与归档计划）。
+  - 刷新 `docs/harness/session-handoff.md`（更新至 2026-12-29 M0–M3 + 六层 Harness 状态与验收命令）与 `docs/generated/db-schema.md`（基于 `Base.metadata` 与 `20261115_0001`–`20261123_0004` 真实反映全部 9 张业务表的列、主键、外键、唯一约束与检查约束）。
+- **实测验证**：`powershell -File docs/harness/check.ps1`、`scripts/harness_verify.py --base b4c0355 --forbid ... --check-test-deletions`（`368 passed, 2 warnings`，`test_deletions=0`，临时 SQLite `alembic upgrade head && alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features`（`broken=0`、`errors=0`、`archivable_plans=0`、`active_index_drift=false`）全部退出码 0。
+- 修复提交 `d02f90d` 将路由响应头从 `setdefault` 改为强制赋值；冲突头变异命中失败后还原。
+- 复验：`powershell -File docs/harness/check.ps1` 为 `368 passed, 2 warnings`，compileall 通过；`harness_verify.py --base b4c0355 --check-test-deletions --json` 为 `ok=true`、测试删行 0、临时 SQLite Alembic check 无差异；`harness_gc.py --check-links --check-features --json` 为 `ok=true`、broken=0、errors=0。
+- 两条变异均按 R16 击红并还原：`setdefault` 变异使冲突头测试失败；移除 `route_class=NoStoreRoute` 使 405 no-store 测试失败。当前可合流 `pipeline/control`。
 
-### Session 031（M4-4 · feature_list JSON 修复 + AI Review 噪声过滤）
+### Session 030（五路并行闭环收口：M3 加固 + Harness L3/L6 + 独立变异与总集成实测）
 
-- 日期：2026-12-29（`m4/dev` 已先 fast-forward 对齐 `m4/control` `4b1e12b`）
-- 目标：修复 `feature_list.json` 的字面 `\\n` 尾缀与 M4-3 乱码证据；统一 AI Review 对锁文件、dist、node_modules、压缩产物的噪声判定；在 clip 前按 diff hunk 过滤并提示被过滤文件；整理前端硬规则为中文且保留兼容标识符；同步本栏验证基线。
-- 改动：
-  - `docs/harness/feature_list.json`：尾部恢复为标准 JSON；将 `106864d` 证据恢复为 UTF-8 中文；所有既有 `status` / `blocked_by` 原样保留。
-  - `scripts/ai_review.py`：新增 `_is_noise_path()`、`_path_priority()`、`filter_noise_diff()`；`changed_file_context()` 与 `collect_pr()` 共用噪声规则；非标准短 diff 原样保留；PR_SYSTEM 前端规则改为中文并保留 `v-html`、`reached_ending`、`non-blocking` 等兼容标识符。
-  - `tests/test_ai_review.py`：纯追加 3 组噪声/非标准 diff 回归测试；`tests/test_m4_release_prep.py`：纯追加 feature_list UTF-8 JSON 与乱码检查。
-- 验证：`pytest -q` → **298 passed, 2 warnings**；`pytest -q tests/test_ai_review.py tests/test_m4_release_prep.py` → **34 passed**；`compileall -q app tests scripts` 通过；feature_list `json.loads` → `JSON_OK`。
-- 约束：未改 `app/`、`frontend/src/`、`alembic/`、`requirements.txt`；既有测试删除行 0；未调用真实模型；R14 `blocked` 状态未变。
-- 下一步：由验收方执行至少两条独立变异，重点检查噪声过滤发生在 clip 前且截断提示的原有口径不变。
+- 2026-12-29 严格按「开发分支实现 → `pipeline/review` 独立审查/打回复审 → `pipeline/verify` 集成脚本与变异实测 → 合流进 `pipeline/control`」闭环完成三路并行交付（`pipeline/dev` `a9489b1`、`pipeline/harness` `d7a3d11`、`pipeline/harness-guard` `04f2d99`，三路文件集完全正交零冲突）。
+- **独立变异验收补齐（`sc-m3-04` & `sc-m3-05`，R16）**：在 `pipeline/verify`（`bdbc429`）独立执行 6 项变异（`sc-m3-04` A 删 `no-store` / B `narrate()` 改回 GET / C 删旧 GET `deprecated=True`；`sc-m3-05` A 改走截断 `recent_changes` / B `reached_ending` 置 `None` / C `#ending` 改回 `insertAdjacentHTML`），6/6 精准击红并精确还原（SHA256 核验、零残留、复跑 `271 passed`）。
+- **M3 加固与审查回灌（`pipeline/dev` `813db84` + `a673fc5` + `a9489b1`）**：`app/main.py` 统一为 `/narrations/` 全部成功与错误响应（404/409/422/502/503/50301）加 `Cache-Control: no-store`；`app/services/story_store.py` 核实 `uq_endings_story_key` 唯一约束并加固确定性只读查询；`app/static/index.html` 全页清除 `innerHTML`/`insertAdjacentHTML`、补齐 `render()` 双空守卫与 `api.call` `!body` 判空、`openStory()` 成功后再清 DOM 避免切存档失败撕裂；追加 17 条测试（0 删除行）。
+- **Harness 第 3 层 + 第 6 层（`pipeline/harness-guard` `fa56d06` + `04f2d99`，`sc-infra-04`）**：新增 `tests/test_architecture_guard.py`（8 条 AST 机械护栏）、`scripts/harness_gc.py` + `tests/test_harness_gc.py`（8 条防漂移测试，复审捕获并修复 `lstrip("./")` 点号前缀 bug），升级 `.github/workflows/ci.yml`（`compileall` + 临时 SQLite `alembic check` + `harness_gc.py`），修复 `AGENTS.md` 断链并刷新 `docs/ARCHITECTURE.md` 与 `docs/quality/QUALITY_SCORE.md`。
+- **总集成实测（`pipeline/verify` `9f01367` → 合流 `pipeline/control`）**：`check.ps1`、`init.sh --skip-install`、`scripts/harness_verify.py --base master --check-test-deletions --json`（`ok=true, test_deletions=0, 363 passed, compileall clean, 临时库 alembic check 无差异`）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true, 33 files / 531 refs / broken=0 / errors=0`）全部退出码 0；新增守门变异 V1（注释 `app/main.py` `no-store` → 12 failed）与 V2（`app/schemas/stories.py` 临时导入 `app.models` → `test_architecture_guard.py` 1 failed）均精准击红并零残留还原，终态 **`363 passed, 2 warnings`**。
+- 下一步：推送 `origin/pipeline/control` 并向 `master` 提 PR 交由负责人审阅合并；产品进度层面可按 M2 任务书推进，但先保持 M2/M3 既有功能的 `blocked` 读懂门状态。
 
-### Session 029（M4 流水线 · M4-1 手机竖屏 Vue 前端 + M4-2 FastAPI `/app` 静态挂载）
+### Session 029（Harness 工程基建完善 · pipeline/harness）
 
-- 日期：2026-12-29（分支 `m4/control`，代码合流自 `m4/dev` `d84ec1c`，基线 `bdbc429`）
-- 目标：完成 M4-1（手机竖屏 Vue 3 + TypeScript + Vite 前端升级，对齐 `POST /narrations/{seq}` 与 `/state.reached_ending`）与 M4-2（FastAPI `/app` 静态挂载、缺失 `frontend/dist` 优雅降级、防目录穿越，与旧 `/ui` 共存），严格走串行双门闭环（`m4-dev` → `m4-review` 至 PASS → `m4-verify` 至 PASS → `m4/control` → PR）。
-- 核心改动（3 笔提交：`3bd1a49`、`10cfdc5`、`d84ec1c`）：
-  - `frontend/`：`vite.config.ts` 改为 `base: "/app/"`、`build.outDir: "dist"`；`api.ts` 旁白改用 `POST`；`types.ts` 与 `stores/story.ts` 对齐 `reached_ending` 与 `#story=<id>` 只读刷新恢复；`m4-review`（Gemini Carbon High）首轮拦下两处阻塞真 bug——`[B-1]` 未开局 `ready`（全集 `planned`）存档 `currentEpisode` 误落最后一集导致剧透终章且点击必报 `400/40001`、`[B-2]` 异步切档/返列表导致 loading 锁死及跨存档串台调用 `POST /narrations/{seq}`——经 `m4-dev` 一次性修完并复审通过；新增 `frontend/README.md` 与 `frontend/.gitignore`。
-  - `app/main.py` & `tests/test_app_mount.py`：新增 `create_app(frontend_dist_dir: Path | None = None)` 支持 `/app`、`/app/`、`/app/assets/{asset_path:path}` 动态检查挂载；显式映射 `.js`/`.css` MIME 防 Windows 注册表拒载 ES Module；三重路径安全校验（`_is_safe_asset_path` + `.resolve().is_relative_to()` + `is_file()`）阻断目录穿越与 Windows 保留设备名；缺失 `frontend/dist` 或 `index.html` 时启动不崩溃并返回受控 `503`（零内部绝对路径泄露）；保留 `/ui`、`/`（307→`/ui`）、`/health` 与全部 `/api/*` 原样不变。
-- 独立验收证据（`m4-verify` 实跑 + `m4-control` 合流复跑，零付费模型调用）：
-  - 前端：`npm install` / `npm run typecheck` / `npm run build` 退出码全 `0`，`frontend/dist/index.html` 引用 `/app/assets/index-*.js` 与 `/app/assets/index-*.css`。
-  - 后端：`pytest -q` 改前 `271 passed` → 改后 **`285 passed, 2 warnings`**（新增 `tests/test_app_mount.py` 14 条用例），`compileall -q app tests` 退出码 `0`。
-  - 禁改清单（`play_engine.py`、`story_blueprint.py`、`alembic/`、`requirements.txt`）0 diff；既有测试 0 删除行；前端安全与防剧透扫描（`v-html`/`innerHTML`/`insertAdjacentHTML`/`alert(`/ `document.write`/`secret`）0 命中。
-  - **4 条独立变异测试全部打红并 SHA256 核对还原复绿**：M1 路径穿越防线放行 → `5 failed`；M2 缺失 `dist` 降级改 200 并拼绝对路径 → `4 failed`；M3 删除 `StoryState.reached_ending` → `vue-tsc` `TS2339` 退出码 `2`；M4 `.js` MIME 改 `text/plain` → `1 failed`；全部还原后 `git diff` 为空、全量复跑 `285 passed`。
-  - **真实无头 Chrome 手机竖屏（390×844）本地测试服实测**：零 JS console error / pageerror；列表/游玩/结局/最大字号下 `scrollWidth == 390 <= 390`；待开局存档 A 准确显示第 1 集并通过 `POST /play` 推进到第 2 集；已完结存档 B 渲染结局卡片与缓存旁白，`page.reload()` 后完整保留且 0 次模型调用；`/ui` 与 `/` 共存正常。
-- 状态：按 R14 规则，`sc-m4-01` 与 `sc-m4-02` 属用户可见功能，均挂 `blocked` 等负责人读懂门（R18 三问自检）；既往 M1/M2/M3 读懂门状态原样保留。
+- 2026-12-29 仅修改允许边界内的 harness/scripts/tests/tech-debt 文件，`app/` 与既有测试断言零修改（`--forbid app/ --check-test-deletions` 通过）。
+- 修复 `docs/harness/check.ps1` 仓库根三层定位 bug（由退回 `docs/` 修正为退回仓库根），补齐 `pytest` 退出码校验，并支持按「本地 `.venv` → git 主工作树 `.venv`（含 Windows 低完整性 `.venv` 自动回退 `pyvenv.cfg` 基础 Python + `site-packages`）→ `PATH` python」自动解析解释器；`powershell -File docs/harness/check.ps1` 实跑退出码 0。
+- 升级 `docs/harness/init.sh` 支持 `--skip-install` 与 `SKIP_INSTALL=1`（解决 `tech-debt-tracker` #5），统一纯 LF 换行并支持主工作树 `.venv` 回退；`bash -n docs/harness/init.sh` 退出码 0，`--skip-install` 与 `SKIP_INSTALL=1` 实跑均通过。
+- 新增 `scripts/harness_verify.py`（纯标准库，支持 `--base`、`--forbid`、`--check-test-deletions`、`pytest -q`、`compileall -q app tests scripts`、临时 SQLite 库 `alembic upgrade head && alembic check`、`--json`）与 `tests/test_harness_verify.py`（10 条单测覆盖路径边界、真实 git 仓库跟踪/未跟踪禁改与删行检测、pytest/compileall/alembic 判定与 CLI JSON 输出）。
+- 新增 `tests/test_blueprint_fixtures.py`（49 条测试，解决 `tech-debt-tracker` #3）：覆盖 5 集 4 角色 4 结局双指标通关路径、priority 与展示顺序分离、0/100 夹取、`eq`/`gt` 边界、1 字符最小与全字段 `max_length` 多字节中文最大文本往返及 `+1`/空串拒收。
+- 验证：全量 `330 passed, 2 warnings`（基线 271，净增 59），`compileall -q app tests scripts` 退出码 0，`check.ps1` 退出码 0，`scripts/harness_verify.py --json` 全绿且无 `.pytest-tmp`/临时 `.db` 残留；本批属纯工程基建与测试，按 R14 记为 `passing`。
 
 ### Session 028（M3 第 5 批 · 存档结局卡片）
 
@@ -931,17 +922,80 @@
   - `AGENTS.md` 第 27 行的"current task is adding a validator rule that rejects duplicate character_ids"曾过时（`a6b08cf` 已做），本轮已改为"该规则已完成"，指向学习清单下一项。
 - 下一步最佳动作：做 `sc-m1-03`——打开 `docs/learning/scenechoice-m1-learning-review.md`，按 6 项逐条自查勾选，再脱稿讲一遍 M1 数据流
 
-### Session 030（M4-3 工作流与发布准备）
-- 基线 `ef7cda1` 上接手反重力未完成的 M4-3，提交 `106864d` 已合入 `m4/control` 并推送 `origin/m4/control`，PR #19 已更新。
-- 新增独立 `Frontend CI`，补齐前端 typecheck/build、安全扫描、真实 `/app` 挂载冒烟。升级 AI Review 的 `.ts/.vue/.css/.html` 源码上下文排序、M4 规则和 `GITHUB_STEP_SUMMARY`。
-- 新增 `scripts/verify_m4_e2e.py`、多阶段非 root `Dockerfile`、`.dockerignore`、发布准备测试。
-- 本地验证：前端 typecheck/build 通过，`pytest -q` 为 **289 passed, 2 warnings**，`compileall` 通过，一键 `/app` 烟测通过；两条独立变异均按预期打红并还原复绿。
-- GitHub PR #19 三路检查已通过：Python CI、Frontend CI、AI Review 均 pass。下一步等待负责人审阅并合并 PR，未直接改动 `master`。
+## m4/dev M4-3~M4-7 session history
 
-### Session 030（M4-3 发布准备闭环）
+### Session 038（M4-7 Review Round 2 `.github` 路径优先级修复）
 
-- 日期：2026-12-29；m4/dev 提交 a01f1b0 + 修复 4dc7f3c，m4-review 复审 PASS，m4-verify 独立验收 PASS。
-- 合流：m4/control merge commit（当前 HEAD 见 git log），PR #19 继续开放。
-- 证据：前端 npm install/typecheck/build 全部 0；pytest **294 passed, 2 warnings**；发布专项 **30 passed**；compileall 通过；HTTP verify_m4_e2e.py PASS；Docker USER 与 verifier 错误契约变异均真实失败后还原，git diff/MUTATION 零残留。
-- 限制：Python Playwright/Chromium 未安装，390x844 浏览器阶段按脚本跳过；未调用真实 DeepSeek。
-- 状态：M4 用户可见功能继续按 R14 保持 blocked，等待负责人读懂门。
+- 日期：2026-12-29（基于 `m4/dev` `f64830798d780521b11d47e896c5fb4564fcc26e`）
+- 修复：`_path_priority` 使用精准的 `./` 与 `/` 前缀剥离，保留隐藏目录 `.github/`；新增普通与 `a/.github/` 路径优先级 0 回归断言。
+- 验证：`pytest -q` → **310 passed, 3 warnings**；`compileall -q app tests scripts` 通过。
+- 约束：仅改 AI Review 脚本、其测试与本记录；相对 `42bb7c0` 禁改目录 0 diff，既有测试删除 0 行，未调用真实模型、未 push。
+
+### Session 037（M4-7 Review Round 1 测试隔离修复）
+
+- 日期：2026-12-29（基于 `m4/dev` `1fb85736c619aa618b3fe85252532638f5bd865b`）
+- 修复：新增 AI Review 回归测试改用 `monkeypatch.setattr` 隔离 `MAX_DIFF_CHARS` 与 `MAX_CONTEXT_CHARS`，避免 module-scoped fixture 常量污染后续测试；`_path_priority` 与噪声判定统一剥离 `a/`、`b/` 前缀。
+- 验证：`pytest -q tests/test_ai_review.py` → **30 passed**；`pytest -q` → **310 passed, 3 warnings**；`compileall -q app tests scripts` 通过。
+- 约束：仅改 `scripts/ai_review.py`、`tests/test_ai_review.py`、本记录；app/frontend/alembic/requirements.txt 无差异，既有测试删除 0 行，未调用真实模型、未 push。
+
+### Session 036（M4-7 · AI Review 三层降噪与分级校准）
+
+- 日期：2026-12-29（基于 `m4/dev` `42bb7c0797322b14bbff394472321221a2250693`）
+- 改动：
+  - `scripts/ai_review.py`：PR_SYSTEM 增加可见证据/触发路径的阻塞铁律、非阻塞降级规则、503 HTML/JSON、`unlocked_character_cards` 合法解锁、防误报测试字面量与既有测试零删行约束。
+  - diff 在噪声过滤后按核心源码、常规代码、文档稳定排序再截断；单文件上下文上限提升至 12,000，并输出超长/超预算未附全文清单。
+  - `tests/test_ai_review.py`：纯追加优先级重排、短 diff 保真、未附全文清单和 PR_SYSTEM 分级口径回归测试。
+- 验证：`pytest -q` → **310 passed, 3 warnings**；`pytest -q tests/test_ai_review.py` → **30 passed**；`compileall -q app tests scripts` 通过。
+- 约束：`app/`、`frontend/`、`alembic/`、`requirements.txt` 无改动；既有测试删除 0 行；未调用真实 DeepSeek、未 push。
+
+### Session 035（M4-6 Review Round 1 海报边界修复）
+
+- 日期：2026-12-29（基于 `m4/dev` `dd0b4333ae3e051c77455f92130bb7bde0e4c23c`）
+- 修复：海报摘要收紧为最多 4 行；指标区动态计算可用高度，最多 6 条且每条进度条严格位于 `1040` 上界内；完成文案与品牌落款固定在 `1096/1152`，避免任何重叠或画布溢出。
+- 下载加固：`toBlob` 回调收到空 Blob 时回退 `toDataURL`；临时链接挂载到文档后点击并移除，对象 URL 延迟 1 秒释放。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **307 passed, 3 warnings**；`compileall -q app tests scripts` 通过；前端安全禁用词扫描 0 命中。
+- 约束：仅修改 `frontend/src/utils/endingPoster.ts` 与本记录；禁改清单无差异，既有测试无删除，未调用真实模型、未 push。
+
+### Session 034（M4-6 · 结局图鉴、角色底牌、台词氛围与海报导出）
+
+- 日期：2026-12-29（基于 `m4/dev` `d7fcd948e1f5417445d108a71e899ab44fdd61c1`）
+- 改动：
+  - `EndingCard.vue` 增加本剧结局图鉴、未解锁结局神秘卡、按需展开的角色卡和离线结局海报按钮；未解锁条目只输出 `???` 与非剧透方向标签。
+  - `types.ts` 增加可选 `unlocked_character_cards` 契约；`narrationFormat.ts` 以纯函数拆分中文引号台词；`PlayerView.vue` 以声明式模板高亮台词并按指标极值添加氛围 class。
+  - `endingPoster.ts` 使用原生 Canvas 生成 750×1200 PNG，支持长文本逐字换行、截断与 toBlob/toDataURL 回退；`styles.css` 补充暗色/亮色氛围与手机竖屏布局。
+  - `tests/test_m4_release_prep.py` 纯追加 M4-6 安全扫描与关键契约测试。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **307 passed, 3 warnings**；发布专项 → **13 passed**；`python -m compileall -q app tests scripts` 通过；`frontend/src` 六项安全禁用词扫描 0 命中。
+- 约束：`app/`、`alembic/`、`requirements.txt`、`frontend/package.json` 无改动；既有测试删除 0 行；未调用真实模型；M4 状态继续按 R14 保持 blocked。
+
+### Session 033（M4-5 Review Round 1 修复 + DeepSeek AI Review 收口）
+
+- 日期：2026-12-29（基于 `m4/dev` `87ef0422b6cc513def46dbdc44e9bb78c6702c9c`）
+- 修复：`run_local.ps1` 在仓库根目录执行探针，探针后立即恢复 `SCENECHOICE_DATABASE_URL` 并清理临时库；`needsNarration` 在推进/生成期间隐藏入口；`CreateView` 立即消费一次性 `homeFocus`；提示改为 ASCII 以兼容 Windows PowerShell 5.1。
+- AI Review 收口：`_is_safe_asset_path` 增加二次 URL 解码穿越校验；新增双重编码穿越与缺失 dist 受控 JSON 回归；前端 API 对空 `statusText` 使用 `||` 回落。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **305 passed, 3 warnings**；发布专项 → **28 passed**；`compileall -q app tests scripts` 通过；仓库根与外部临时目录运行 `run_local.ps1 -CheckOnly` 均返回 `CHECK_ONLY_PASS`。
+- 约束：既有测试删除 0 行；禁改文件无差异；未调用真实模型、未 push；M4 状态继续按 R14 保持 blocked。
+
+### Session 032（M4-5 · 实跑体验痛点与本地启动修复）
+
+- 日期：2026-12-29（`m4/dev` 基于 `m4/control` `81233278b4c6125c7e40f5abc38aac37f9868851`）
+- 目标：修复完结页目标区与结局文案割裂；区分返回列表/再写故事的一次性首页导航；提供按需旁白入口；增加 favicon；新增 Windows PowerShell 本地启动与 `-CheckOnly` 自检。
+- 改动：
+  - `frontend/src/components/PlayerView.vue`、`EndingCard.vue`、`CreateView.vue`、`stores/story.ts`：完结态隐藏目标/冲突，展示完成集数，支持列表/创作聚焦，按回合状态显示手动旁白按钮并记录 `narratedThroughSequence`。
+  - `app/main.py`：新增内联 SVG `/favicon.ico`，保留 `/` → `/ui` 与 `/app` 契约。
+  - `scripts/run_local.ps1`：PowerShell 5.1 兼容的 venv/`pyvenv.cfg`/PATH 回退、SQLite 与核心依赖探针、前端构建、迁移启动和 `-CheckOnly` 双入口输出。
+  - `tests/test_app_mount.py`、`tests/test_m4_release_prep.py`：纯追加 favicon、启动脚本和前端契约回归测试。
+- 验证：`npm run typecheck`、`npm run build` 通过；`pytest -q` → **302 passed, 3 warnings**；发布专项（app mount + release prep）→ **25 passed**；`python -m compileall -q app tests scripts` 通过；`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_local.ps1 -CheckOnly -Port 8019` → `CHECK_ONLY_PASS`，打印 `/app/` 与 `/ui` 地址。
+- 约束：未改禁改业务/迁移/依赖文件；既有测试删除 0 行；未调用真实模型；旧 `/ui` 与 `/` 重定向保持不变。
+- 下一步：由 `m4-review` 重点复核手动旁白的 stale sequence 判定、Windows 低完整性下的解释器回退，以及首页一次性聚焦是否会被刷新重复消费。
+
+### Session 031（M4-4 · feature_list JSON 修复 + AI Review 噪声过滤）
+
+- 日期：2026-12-29（`m4/dev` 已先 fast-forward 对齐 `m4/control` `4b1e12b`）
+- 目标：修复 `feature_list.json` 的字面 `\\n` 尾缀与 M4-3 乱码证据；统一 AI Review 对锁文件、dist、node_modules、压缩产物的噪声判定；在 clip 前按 diff hunk 过滤并提示被过滤文件；整理前端硬规则为中文且保留兼容标识符；同步本栏验证基线。
+- 改动：
+  - `docs/harness/feature_list.json`：尾部恢复为标准 JSON；将 `106864d` 证据恢复为 UTF-8 中文；所有既有 `status` / `blocked_by` 原样保留。
+  - `scripts/ai_review.py`：新增 `_is_noise_path()`、`_path_priority()`、`filter_noise_diff()`；`changed_file_context()` 与 `collect_pr()` 共用噪声规则；非标准短 diff 原样保留；PR_SYSTEM 前端规则改为中文并保留 `v-html`、`reached_ending`、`non-blocking` 等兼容标识符。
+  - `tests/test_ai_review.py`：纯追加 3 组噪声/非标准 diff 回归测试；`tests/test_m4_release_prep.py`：纯追加 feature_list UTF-8 JSON 与乱码检查。
+- 验证：`pytest -q` → **298 passed, 2 warnings**；`pytest -q tests/test_ai_review.py tests/test_m4_release_prep.py` → **34 passed**；`compileall -q app tests scripts` 通过；feature_list `json.loads` → `JSON_OK`。
+- 约束：未改 `app/`、`frontend/src/`、`alembic/`、`requirements.txt`；既有测试删除行 0；未调用真实模型；R14 `blocked` 状态未变。
+- 下一步：由验收方执行至少两条独立变异，重点检查噪声过滤发生在 clip 前且截断提示的原有口径不变。

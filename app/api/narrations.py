@@ -11,7 +11,10 @@ anchor (the ``choice_selected`` sequence), so clients learn the single value
 that addresses that turn.
 """
 
-from fastapi import APIRouter, Depends, Response
+from typing import ClassVar
+
+from fastapi import APIRouter, Depends
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -42,7 +45,17 @@ from app.services.provider_errors import (
 from app.services.story_store import BlueprintVersionError
 
 
-router = APIRouter(prefix="/api/stories", tags=["narrations"])
+class NoStoreRoute(APIRoute):
+    """Route class marking endpoints whose responses must never be HTTP-cached."""
+
+    response_headers: ClassVar[dict[str, str]] = {"Cache-Control": "no-store"}
+
+
+router = APIRouter(
+    prefix="/api/stories",
+    tags=["narrations"],
+    route_class=NoStoreRoute,
+)
 
 
 # Descriptions are built from the shared constants so the documented code and
@@ -108,22 +121,29 @@ NARRATION_ERRORS = {
     "/{public_id}/narrations/{sequence}",
     response_model=NarrationResponse,
     summary="Generate or replay the narration of one turn",
+    operation_id="generate_or_replay_narration",
     responses=NARRATION_ERRORS,
 )
 @router.get(
     "/{public_id}/narrations/{sequence}",
     response_model=NarrationResponse,
     summary="Legacy narration request (may generate text). Use POST instead.",
+    operation_id="get_narration_legacy",
     responses=NARRATION_ERRORS,
     deprecated=True,
 )
 async def get_narration(
     public_id: str,
     sequence: int,
-    response: Response,
     session: Session = Depends(get_db_session),
     client: CompletionClient = Depends(get_narration_client),
 ) -> NarrationResponse:
+    """Generate or replay the narration of one player turn.
+
+    `POST` (primary generation or replay entry) and the legacy `deprecated`
+    `GET` alias currently share this handler so both enforce the exact same
+    validation, turn-anchor caching, and error-code contract.
+    """
     try:
         narration = await generate(
             session,
@@ -159,7 +179,6 @@ async def get_narration(
     except DeepSeekClientError as exc:
         raise provider_error_to_app_error(exc) from exc
 
-    response.headers["Cache-Control"] = "no-store"
     return NarrationResponse(
         data=NarrationData(
             public_id=public_id,

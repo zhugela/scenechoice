@@ -52,14 +52,18 @@
       "area": "learning-acceptance",
       "title": "负责人个人掌握验收：学习清单 6 项 + 口述答辩",
       "user_visible_behavior": "本人能脱稿讲清 Pydantic 与 BlueprintValidator 为什么各管一层、三次重试何时放弃，并亲手改过一处规则。",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "打开 docs/learning/scenechoice-m1-learning-review.md",
         "确认文中 6 个复选项全部勾选，并写下自己的口述要点",
         "由本人脱稿讲一遍 M1 数据流，卡壳处回到对应源码重读"
       ],
-      "evidence": [],
-      "notes": "2026-11-12 查：该文件 6 个复选项 0 已勾选，验收未开始。这是唯一真正卡住 M1 阶段门的东西。"
+      "evidence": [
+        "2026-12-29 docs/learning/scenechoice-m1-learning-review.md 六项验收全部勾选并记录口述要点",
+        "2026-12-29 docs/learning/m1-gate-self-test.md 第 1-6 题全部判定通过；第 5 题确认三次重试的成本/延迟边界与失败不落残缺蓝图，第 6 题确认固定 20 题真实评测 20/20",
+        "2026-12-29 负责人完成第 5、6 题脱稿回答，个人掌握验收通过"
+      ],
+      "notes": "2026-12-29 六项学习检查与口述答辩完成，按 R14 标记 passing。"
     },
     {
       "id": "sc-m1-04",
@@ -67,14 +71,17 @@
       "area": "stage-gate",
       "title": "M1 阶段门判定：是否进入 M2",
       "user_visible_behavior": "M1 四个通过条件全部有证据后，才允许开 M2（数据库/前端/RAG/多智能体）。",
-      "status": "blocked",
+      "status": "passing",
       "verification": [
         "逐条核对 audit 第 1 节的四个条件",
         "确认 sc-m1-01 / sc-m1-02 / sc-m1-03 三条都为 passing",
         "更新 docs/quality 下审计文件结论，并同步 AGENTS.md 的 Current Stage"
       ],
-      "evidence": [],
-      "notes": "被 sc-m1-03 卡住；实现与真实评测两条已过，只差个人掌握。"
+      "evidence": [
+        "2026-12-29 sc-m1-01、sc-m1-02、sc-m1-03 均为 passing",
+        "2026-12-29 M1 阶段门复核：结构/业务/错误处理/可观测性已证明，固定 20 题真实 DeepSeek 评测 20/20，负责人学习验收完成"
+      ],
+      "notes": "2026-12-29 M1 阶段门通过。后续 M2 工作仍需按单功能、读懂门和独立复验流程推进。"
     },
     {
       "id": "sc-m2-05",
@@ -400,9 +407,15 @@
       "evidence": [
         "2026-12-28 全量 259 → 266 passed，编译退出码 0",
         "test_post_persists_once_and_replays_across_turn_sequences 验证一次模型调用、一行旁白、同回合跨序号回放及两种方法的 no-store",
-        "test_ui_requests_narration_with_post 和 test_only_legacy_narration_get_is_deprecated 通过"
+        "test_ui_requests_narration_with_post 和 test_only_legacy_narration_get_is_deprecated 通过",
+        "2026-12-29 独立变异 A（app/api/narrations.py:162 删 Cache-Control: no-store）→ tests/test_narrations.py 1 failed, 31 passed（test_post_persists_once_and_replays_across_turn_sequences 红）；还原后 sha256 0cee6de6fae97635、复跑 32 passed",
+        "2026-12-29 独立变异 B（app/static/index.html:278 narrate() 改回 api.get）→ tests/test_frontend.py 1 failed, 3 passed（test_ui_requests_narration_with_post 红）；还原后 sha256 9d6938bc3d486202、复跑 4 passed",
+        "2026-12-29 独立变异 C（app/api/narrations.py:118 删旧 GET deprecated=True）→ tests/test_narrations.py 1 failed, 31 passed（test_only_legacy_narration_get_is_deprecated 红）；还原后复跑 32 passed；终态 271 passed 零残留",
+        "2026-12-29 加固回灌（pipeline/dev a9489b1 + pipeline/verify V1）：app/main.py 统一为 /narrations/ 全部成功与错误响应（404/409/422/502/503/50301）加 Cache-Control: no-store；变异 V1 注释中间件 → 12 failed，还原复跑 43 passed",
+        "2026-12-29 PR #18 架构解耦回灌：NoStoreRoute(APIRoute) + app/middleware.py 通用应用路由级 response_headers（含 PUT/DELETE 405 Method Not Allowed），消除 app/main.py 对 get_narration 的反向依赖；新增 405 no-store 与 partial-match 回退单测全绿",
+        "2026-12-29 PR #18 收口加固与 B1/B2 闭环（f04dad5）：_apply_route_response_headers 快照进入前 scope、拦截 405 部分匹配快速路径短路并仅对一致叶子路由应用响应头；真实 FastAPI 混合路由双向顺序测试、Mount 子应用 405/404 隔离测试、同前缀 PUT /api/stories/{public_id} 与 /state 405 反向守门及 OpenAPI operationId 全局唯一测试通过，独立变异 M1/M2 击红还原，全量 374 passed"
       ],
-      "notes": "独立变异验收待执行。旧 GET 首次请求仍可能写库并产生费用。"
+      "notes": "独立变异验收（A/B/C 三项 + 错误路径 no-store 变异 V1）已于 2026-12-29 全部通过并还原。唯一阻塞仍为负责人完成 docs/learning/read-gate-m3.md 第 4 批读懂门。旧 GET 首次请求仍可能写库并产生费用。"
     },
     {
       "id": "sc-m3-05",
@@ -418,13 +431,56 @@
       ],
       "evidence": [
         "2026-12-28 全量 266 → 271 passed，编译退出码 0，Alembic check 无差异",
-        "test_state_ending_survives_change_limit 与 test_ui_renders_reached_ending_separately_as_text 通过"
+        "test_state_ending_survives_change_limit 与 test_ui_renders_reached_ending_separately_as_text 通过",
+        "2026-12-29 独立变异 A（app/services/story_store.py:423-435 改依赖截断 recent_changes）→ tests/test_play_api.py 1 failed, 21 passed（test_state_ending_survives_change_limit 红）；还原后 sha256 b22dabc89bd82b99、复跑 22 passed",
+        "2026-12-29 独立变异 B（app/api/stories.py:269-278 reached_ending 置 None）→ tests/test_play_api.py 3 failed, 19 passed；还原后 sha256 c151a66b06b14317、复跑 22 passed",
+        "2026-12-29 独立变异 C（app/static/index.html:190-196 #ending 改回 insertAdjacentHTML）→ tests/test_frontend.py 1 failed, 3 passed（test_ui_renders_reached_ending_separately_as_text 红）；还原后复跑 4 passed；终态 271 passed 零残留",
+        "2026-12-29 加固回灌（pipeline/dev a9489b1）：全页零 innerHTML/insertAdjacentHTML、render() 双空守卫、openStory() 成功后再清 DOM 避免切存档失败撕裂、补测高指标无结局事件仍返回 null"
       ],
-      "notes": "独立变异验收待执行。"
+      "notes": "独立变异验收（A/B/C 三项）已于 2026-12-29 全部通过并还原。唯一阻塞仍为负责人完成 docs/learning/read-gate-m3.md 第 5 批读懂门。"
+    },
+    {
+      "id": "sc-infra-03",
+      "priority": 22,
+      "area": "engineering-infra",
+      "title": "Harness 工程基建完善（check.ps1 修复 + init.sh 离线跳过 + 批量验收脚本 + 高覆盖蓝图 fixtures）",
+      "user_visible_behavior": "对外产品行为零变化。运维与验收收益：check.ps1 仓库根与 worktree 解释器定位修复、init.sh 支持 --skip-install / SKIP_INSTALL=1、scripts/harness_verify.py 一键批量跑禁改/删行/pytest/compileall/临时库 Alembic 并输出 JSON，高覆盖 5 集/双指标/边界文本 fixtures 补齐。",
+      "status": "passing",
+      "verification": [
+        "powershell -File docs/harness/check.ps1",
+        "bash -n docs/harness/init.sh",
+        "python scripts/harness_verify.py --base bdbc429 --forbid app/ --check-test-deletions --json"
+      ],
+      "evidence": [
+        "2026-12-29 基线 271 passed → 收工 330 passed, 2 warnings（新增 test_harness_verify.py 10 条 + test_blueprint_fixtures.py 49 条）",
+        "2026-12-29 powershell -File docs/harness/check.ps1 实跑退出码 0；bash -n docs/harness/init.sh 退出码 0；init.sh --skip-install 与 SKIP_INSTALL=1 实跑通过",
+        "2026-12-29 scripts/harness_verify.py --base bdbc429 --forbid app/ --check-test-deletions --json 实跑 ok=true，临时 SQLite 库 alembic upgrade head && alembic check 无差异，app/ 与既有测试零改动",
+        "2026-12-29 tech-debt-tracker #3 与 #5 已归档至 Closed"
+      ],
+      "notes": "纯工程基建与测试，按 R14 置 passing。注：主工作树共享 .venv/Scripts/python.exe 在本机带有 Windows Low Mandatory Level 标签，check.ps1/init.sh/harness_verify.py 在探测到临时文件不可写时会自动回退到同 pyvenv.cfg 基础 Python 3.11 + 该 venv 的 site-packages。"
+    },
+    {
+      "id": "sc-infra-04",
+      "priority": 23,
+      "area": "engineering-infra",
+      "title": "Harness 第 3 层机械护栏 + CI 升级 + 第 6 层防漂移脚本与核心文档刷新",
+      "user_visible_behavior": "对外产品行为零变化。架构边界（schemas 禁 import models/services、非 clients 禁出网、play_engine 禁 import story_store、错误码单一来源）由 AST 测试机械守护；CI 接入 compileall、临时 SQLite alembic check 与 harness_gc 断链/特性表门禁；AGENTS.md/ARCHITECTURE.md/QUALITY_SCORE.md 刷新至当前 M0-M3 现状。",
+      "status": "passing",
+      "verification": [
+        "python scripts/harness_verify.py --base master --check-test-deletions --json",
+        "python scripts/harness_gc.py --check-links --check-features --json"
+      ],
+      "evidence": [
+        "2026-12-29 pipeline/review 复审通过（fa56d06 + 04f2d99，修掉 lstrip('./') 点号前缀 bug 并改用 importlib 加载脚本）",
+        "2026-12-29 pipeline/verify 总集成实测（9f01367）：check.ps1、init.sh --skip-install、harness_verify.py（363 passed, test_deletions=0, compileall clean, 临时库 alembic check 无差异）、harness_gc.py（33 files / 531 refs / broken=0 / errors=0）全部退出码 0",
+        "2026-12-29 守门变异 V2（app/schemas/stories.py 临时导入 app.models）→ test_architecture_guard.py 1 failed, 7 passed；还原后 8 passed，终态 363 passed 零残留",
+        "2026-12-29 Session 031 护栏扩展与第 6 层熵减清零：test_architecture_guard.py 新增 app/main.py 仅允许从 app.api.* 导入 router 的 AST 护栏与 8 项合成违规自测（共 10 passed）；4 份 passing 计划归档至 docs/exec-plans/completed/，active/index.md 7/7 覆盖，session-handoff.md 与 db-schema.md（9 张业务表）刷新；harness_gc broken=0/errors=0/archivable_plans=0，全量 368 passed"
+      ],
+      "notes": "纯机械护栏、CI、防漂移脚本与文档刷新，按 R14 置 passing。"
     },
     {
       "id": "sc-m4-01",
-      "priority": 22,
+      "priority": 24,
       "area": "m4-frontend",
       "title": "手机竖屏 Vue 3 前端工程升级（/app 基础路径、POST 旁白、结局卡片刷新不丢与异步隔离）",
       "user_visible_behavior": "手机竖屏（390×844）下可新建故事、看进度与指标、从第 1 集推进选择、通过 POST 获取旁白、在已完结存档刷新/重开后稳定看到结局卡片与缓存旁白，切换日夜模式与字号无横向溢出。",
@@ -449,7 +505,7 @@
     },
     {
       "id": "sc-m4-02",
-      "priority": 23,
+      "priority": 25,
       "area": "m4-mount",
       "title": "FastAPI /app 静态挂载与缺失构建产物优雅降级（与旧 /ui 共存）",
       "user_visible_behavior": "访问 /app 与 /app/ 返回构建后的 Vue 前端页面，/app/assets/* 正确提供 JS/CSS 资源并阻断目录穿越；未构建 frontend/dist 时应用仍正常启动并返回受控 503 提示，旧 /ui、/、/health 路由保持原样。",

@@ -56,6 +56,7 @@
            border-radius: 8px; padding: 9px 12px; margin-top: 12px; font-size: 13px; white-space: pre-wrap; }
   .busy { color: var(--blue); font-size: 13px; }
   footer { color: var(--dim); font-size: 12px; padding: 0 24px 30px; }
+  .new-ui-link { color: var(--accent); font-size: 13px; margin-left: auto; }
   code { color: var(--accent); }
 </style>
 </head>
@@ -63,6 +64,7 @@
 <header>
   <h1>幕择 SceneChoice</h1>
   <span class="hint">规则算数 · AI 讲故事 —— 最小可点前端（M3）</span>
+  <a class="new-ui-link" href="/app/">新版竖屏界面（/app）</a>
 </header>
 
 <main>
@@ -110,12 +112,13 @@ const api = {
     const response = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, options));
     let body = null;
     try { body = await response.json(); } catch (_) { /* 非 JSON 响应 */ }
-    if (!response.ok || (body && body.code !== 0)) {
+    if (!response.ok || !body || body.code !== 0) {
+      if (response.ok && !body) throw new Error("服务器未返回有效的 JSON 数据");
       const code = body && body.code !== undefined ? body.code : response.status;
       const message = (body && body.message) || response.statusText || "请求失败";
       throw new Error(`[${response.status}/${code}] ${message}`);
     }
-    return body ? body.data : null;
+    return body.data;
   },
   get(path) { return this.call(path); },
   post(path, payload) { return this.call(path, { method: "POST", body: JSON.stringify(payload) }); },
@@ -143,13 +146,17 @@ async function loadStories() {
     const list = $("storyList");
     if (!data.items.length) { list.className = "placeholder"; list.textContent = "还没有存档。"; return; }
     list.className = "";
-    list.innerHTML = "";
+    list.replaceChildren();
     data.items.forEach((item) => {
       const row = document.createElement("div");
       row.className = "story-item" + (state.story && state.story.public_id === item.public_id ? " active" : "");
-      row.innerHTML = `<div class="t"></div><div class="m"></div>`;
-      row.querySelector(".t").textContent = item.title;
-      row.querySelector(".m").textContent = `${item.genre} · ${item.episode_count} 集 · ${item.status}`;
+      const title = document.createElement("div");
+      title.className = "t";
+      title.textContent = item.title;
+      const meta = document.createElement("div");
+      meta.className = "m";
+      meta.textContent = `${item.genre} · ${item.episode_count} 集 · ${item.status}`;
+      row.append(title, meta);
       row.addEventListener("click", () => openStory(item.public_id));
       list.appendChild(row);
     });
@@ -157,15 +164,15 @@ async function loadStories() {
 }
 
 async function openStory(publicId) {
-  $("ending").replaceChildren();
-  $("ending").hidden = true;
   clearError();
-  $("narration").innerHTML = "";
   try {
     const [detail, storyState] = await Promise.all([
       api.get(`/api/stories/${publicId}`),
       api.get(`/api/stories/${publicId}/state`),
     ]);
+    $("ending").replaceChildren();
+    $("ending").hidden = true;
+    $("narration").replaceChildren();
     state.story = Object.assign({ public_id: publicId }, detail.blueprint);
     state.storyState = storyState;
     render();
@@ -173,16 +180,16 @@ async function openStory(publicId) {
   } catch (error) { showError(error); }
 }
 
-function currentEpisode() {
-  if (!state.storyState) return null;
-  const active = state.storyState.episodes.find((ep) => ep.status === "in_progress");
-  const number = active ? active.number : state.storyState.episodes.length;
-  return state.story.episodes.find((ep) => ep.number === number) || state.story.episodes[0];
+function currentEpisode(story, storyState) {
+  const active = storyState.episodes.find((ep) => ep.status === "in_progress");
+  const number = active ? active.number : storyState.episodes.length;
+  return story.episodes.find((ep) => ep.number === number) || story.episodes[0];
 }
 
 function render() {
-  const story = state.story;
-  const storyState = state.storyState;
+  if (!state.storyState) return;
+  if (!state.story || !state.storyState) return;
+  const { story, storyState } = state;
   const ending = storyState.reached_ending;
   const card = $("ending");
   card.replaceChildren();
@@ -198,19 +205,27 @@ function render() {
   $("storyMeta").className = "";
   $("storyMeta").textContent = `${story.genre} · ${story.theme} —— ${story.logline}`;
 
-  $("metrics").innerHTML = "";
+  $("metrics").replaceChildren();
   storyState.metrics.forEach((metric) => {
     const blueprint = story.metrics.find((m) => m.id === metric.metric_id) || { low_label: "", high_label: "" };
     const card = document.createElement("div");
     card.className = "metric";
-    card.innerHTML = `<div class="k"></div><div class="v"></div><div class="bar"><i></i></div>`;
-    card.querySelector(".k").textContent = `${blueprint.low_label || metric.metric_id} → ${blueprint.high_label || ""}`.trim();
-    card.querySelector(".v").textContent = metric.current_value;
-    card.querySelector(".bar > i").style.width = `${metric.current_value}%`;
+    const key = document.createElement("div");
+    key.className = "k";
+    key.textContent = `${blueprint.low_label || metric.metric_id} → ${blueprint.high_label || ""}`.trim();
+    const value = document.createElement("div");
+    value.className = "v";
+    value.textContent = metric.current_value;
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("i");
+    fill.style.width = `${metric.current_value}%`;
+    bar.appendChild(fill);
+    card.append(key, value, bar);
     $("metrics").appendChild(card);
   });
 
-  $("episodes").innerHTML = "";
+  $("episodes").replaceChildren();
   storyState.episodes.forEach((ep) => {
     const chip = document.createElement("span");
     chip.className = "ep " + ep.status;
@@ -218,42 +233,69 @@ function render() {
     $("episodes").appendChild(chip);
   });
 
-  const episode = currentEpisode();
-  $("objective").innerHTML = "";
+  const episode = currentEpisode(story, storyState);
+  $("objective").replaceChildren();
   if (episode) {
     const box = document.createElement("div");
     box.className = "objective";
-    box.innerHTML = `<div class="lbl">第 ${episode.number} 集目标</div><div class="obj"></div><div class="lbl" style="margin-top:6px">冲突</div><div class="con"></div>`;
-    box.querySelector(".obj").textContent = episode.objective;
-    box.querySelector(".con").textContent = episode.conflict;
+    const objLabel = document.createElement("div");
+    objLabel.className = "lbl";
+    objLabel.textContent = `第 ${episode.number} 集目标`;
+    const obj = document.createElement("div");
+    obj.className = "obj";
+    obj.textContent = episode.objective;
+    const conLabel = document.createElement("div");
+    conLabel.className = "lbl";
+    conLabel.style.marginTop = "6px";
+    conLabel.textContent = "冲突";
+    const con = document.createElement("div");
+    con.className = "con";
+    con.textContent = episode.conflict;
+    box.append(objLabel, obj, conLabel, con);
     $("objective").appendChild(box);
   }
 
-  $("choices").innerHTML = "";
+  $("choices").replaceChildren();
   const finished = storyState.episodes.every((ep) => ep.status === "completed");
   if (finished) {
-    $("choices").innerHTML = `<div class="placeholder">这个故事已经结局了。</div>`;
+    const done = document.createElement("div");
+    done.className = "placeholder";
+    done.textContent = "这个故事已经结局了。";
+    $("choices").appendChild(done);
   } else if (episode) {
     episode.choices.forEach((choice) => {
       const button = document.createElement("button");
       button.className = "choice";
-      button.innerHTML = `<span class="txt"></span><small></small>`;
-      button.querySelector(".txt").textContent = choice.text;
-      button.querySelector("small").textContent = choice.consequence_hint || choice.intent;
+      const txt = document.createElement("span");
+      txt.className = "txt";
+      txt.textContent = choice.text;
+      const hint = document.createElement("small");
+      hint.textContent = choice.consequence_hint || choice.intent;
+      button.append(txt, hint);
       button.addEventListener("click", () => play(choice.id));
       $("choices").appendChild(button);
     });
   }
 
   const latest = storyState.latest_narration;
-  if (latest) renderNarration(latest);
+  if (latest) {
+    renderNarration(latest);
+  } else {
+    $("narration").replaceChildren();
+    $("narration").className = "";
+  }
 }
 
 function renderNarration(narration) {
   const box = $("narration");
   box.className = "narration";
-  box.innerHTML = `<div class="meta">旁白 · 回合锚点 ${narration.sequence} · ${narration.model}</div><div class="text"></div>`;
-  box.querySelector(".text").textContent = narration.text;
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = `旁白 · 回合锚点 ${narration.sequence} · ${narration.model}`;
+  const text = document.createElement("div");
+  text.className = "text";
+  text.textContent = narration.text;
+  box.replaceChildren(meta, text);
 }
 
 async function play(choiceKey) {
@@ -273,12 +315,18 @@ async function play(choiceKey) {
 async function narrate(sequence) {
   const box = $("narration");
   box.className = "narration";
-  box.innerHTML = `<div class="meta">旁白生成中…（这一步才会调用模型）</div>`;
+  const status = document.createElement("div");
+  status.className = "meta";
+  status.textContent = "旁白生成中…（这一步才会调用模型）";
+  box.replaceChildren(status);
   try {
     const narration = await api.post(`/api/stories/${state.story.public_id}/narrations/${sequence}`);
     renderNarration(narration);
   } catch (error) {
-    box.innerHTML = `<div class="meta">旁白没生成出来</div>`;
+    const failed = document.createElement("div");
+    failed.className = "meta";
+    failed.textContent = "旁白没生成出来";
+    box.replaceChildren(failed);
     showError(error);
   }
 }

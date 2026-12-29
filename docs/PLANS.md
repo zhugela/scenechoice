@@ -7,21 +7,18 @@
 | Stage | Content | State |
 |---|---|---|
 | M0 | FastAPI skeleton, config, unified response/exception, request ID, pytest suite | done |
-| M1 | Story-planning PoC — schema, validator, retry loop, preview API, eval set | code complete · 20/20 structure eval · **gate not passed** |
+| M1 | Story-planning PoC — schema, validator, retry loop, preview API, eval set | **done** · 20/20 structure eval · **stage gate passed (2026-12-29)** (`sc-m1-01`..`sc-m1-04` passing) |
 | M2 | Domain model, SQL, persistence, play engine, idempotency, version contract | **code complete** · 读门口述未过（`sc-m2-07/08/09/13/14` blocked） |
-| M3 | Player loop HTTP + prose narration + `/state` carries latest narration + minimal frontend (`/ui`) | **code complete** · 读门口述未过（`sc-m3-01/02/03` blocked） |
+| M3 | Player loop HTTP + prose narration (POST + `no-store`) + `/state` carries latest narration & reached ending + minimal frontend (`/ui`) | **code complete** · 读门口述未过（`sc-m3-01/02/03/04/05` blocked） |
 
 ## Current gate
 
-M1 passes only when **all** hold (see `docs/quality/2026-11-06-scenechoice-m1-acceptance-audit.md`):
-
-1. Structure, business rules, error handling, observability implemented and proven.
-2. Fixed 20-case real-model eval ≥ 16/20. (Currently 20/20.)
-3. Owner completes code reading, hands-on modification, spoken defense.
-4. No DB / frontend / RAG / multi-agent leaked into M1.
-
-**Blocking now:** item 3. Tracked as `sc-m1-03` in `docs/harness/feature_list.json`.
-自测记录在 `docs/learning/m1-gate-self-test.md`（1–4 题已判通过，5–6 题待答）。
+- **M1 stage gate: passed on 2026-12-29** (see `docs/quality/2026-11-06-scenechoice-m1-acceptance-audit.md`):
+  1. Structure, business rules, error handling, observability implemented and proven (`sc-m1-01` passing).
+  2. Fixed 20-case real-model eval ≥ 16/20 — achieved 20/20 (`sc-m1-02` passing).
+  3. Owner completed all 6 checklist items in `docs/learning/scenechoice-m1-learning-review.md` and all 6 spoken defense questions in `docs/learning/m1-gate-self-test.md` (`sc-m1-03` & `sc-m1-04` passing).
+  4. M1 scope boundary preserved prior to gate sign-off.
+- **Blocking now:** M2 / M3 owner read-gates. All 10 user-visible M2/M3 slices (`sc-m2-07/08/09/13/14` and `sc-m3-01/02/03/04/05`) are implemented and mutation-verified, and remain `blocked` in `docs/harness/feature_list.json` until the owner completes spoken defense per `docs/learning/read-gate-m2.md` and `docs/learning/read-gate-m3.md`.
 
 ## Active plans
 

@@ -568,3 +568,142 @@ def test_state_ending_survives_change_limit(api_client, session_factory) -> None
     data = response.json()["data"]
     assert [row["event_type"] for row in data["recent_state_changes"]] == ["story_status_changed"]
     assert data["reached_ending"]["ending_key"] == "comeback"
+
+
+def test_state_does_not_infer_ending_from_high_metrics_without_event(
+    api_client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    public_id = _create_story(session_factory)
+    _play_branch(api_client, public_id, "truth", turns=2)
+    before = _change_count(session_factory)
+
+    state = _state(api_client, public_id)
+
+    assert state["status"] == "in_progress"
+    assert _metrics(state)["reputation"] >= 70  # Already qualifies for comeback.
+    assert state["reached_ending"] is None
+    assert _change_count(session_factory) == before
+    with session_factory() as session:
+        assert session.scalar(
+            select(StoryStateChange.id).where(
+                StoryStateChange.event_type == "ending_reached"
+            )
+        ) is None
+
+
+def test_state_hides_character_secrets_before_completion(
+    api_client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    data = valid_blueprint_data()
+    ready_id = _create_story(session_factory, data)
+    playing_id = _create_story(session_factory, data)
+    _play_branch(api_client, playing_id, "truth", turns=1)
+
+    for public_id in (ready_id, playing_id):
+        response = api_client.get(f"/api/stories/{public_id}/state")
+        assert response.status_code == 200
+        assert response.json()["data"]["unlocked_character_cards"] is None
+        for character in data["characters"]:
+            assert character["secret"] not in response.text
+
+
+def test_state_unlocks_ordered_character_cards_after_completion(
+    api_client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    data = valid_blueprint_data()
+    public_id = _create_story(session_factory, data)
+    _play_branch(api_client, public_id, "truth")
+
+    state = _state(api_client, public_id)
+
+    assert state["status"] == "completed"
+    assert state["reached_ending"] is not None
+    assert state["unlocked_character_cards"] == [
+        {
+            "id": character["id"],
+            "name": character["name"],
+            "role": character["role"],
+            "goal": character["goal"],
+            "hidden_truth": character["secret"],
+        }
+        for character in data["characters"]
+    ]
+
+
+def test_state_character_cards_are_isolated_between_archives(
+    api_client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    first_data = valid_blueprint_data()
+    first_data["characters"][0]["secret"] = "第一份存档的主播底牌"
+    first_data["characters"][1]["secret"] = "第一份存档的对手底牌"
+    second_data = valid_blueprint_data()
+    second_data["characters"][0]["secret"] = "第二份存档的主播底牌"
+    second_data["characters"][1]["secret"] = "第二份存档的对手底牌"
+
+    completed_id = _create_story(session_factory, first_data)
+    unfinished_id = _create_story(session_factory, second_data)
+    _play_branch(api_client, completed_id, "truth")
+    _play_branch(api_client, unfinished_id, "truth", turns=1)
+
+    completed_response = api_client.get(f"/api/stories/{completed_id}/state")
+    unfinished_response = api_client.get(f"/api/stories/{unfinished_id}/state")
+
+    assert completed_response.json()["data"]["unlocked_character_cards"] == [
+        {
+            "id": character["id"],
+            "name": character["name"],
+            "role": character["role"],
+            "goal": character["goal"],
+            "hidden_truth": character["secret"],
+        }
+        for character in first_data["characters"]
+    ]
+    assert unfinished_response.json()["data"]["unlocked_character_cards"] is None
+    for secret in [
+        character["secret"]
+        for character in first_data["characters"] + second_data["characters"]
+    ]:
+        assert secret not in unfinished_response.text
+    for character in second_data["characters"]:
+        assert character["secret"] not in completed_response.text
+
+
+def test_state_does_not_unlock_when_completed_status_has_no_ending(
+    api_client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    data = valid_blueprint_data()
+    public_id = _create_story(session_factory, data)
+    with session_factory() as session:
+        session.execute(
+            text("UPDATE stories SET status = 'completed' WHERE public_id = :id"),
+            {"id": public_id},
+        )
+        session.commit()
+
+    response = api_client.get(f"/api/stories/{public_id}/state")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["unlocked_character_cards"] is None
+    for character in data["characters"]:
+        assert character["secret"] not in response.text
+
+
+def test_state_does_not_unlock_ending_event_with_non_completed_status(
+    api_client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    data = valid_blueprint_data()
+    public_id = _create_story(session_factory, data)
+    _play_branch(api_client, public_id, "truth")
+    with session_factory() as session:
+        session.execute(
+            text("UPDATE stories SET status = 'in_progress' WHERE public_id = :id"),
+            {"id": public_id},
+        )
+        session.commit()
+
+    response = api_client.get(f"/api/stories/{public_id}/state")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["unlocked_character_cards"] is None
+    for character in data["characters"]:
+        assert character["secret"] not in response.text
