@@ -18,6 +18,7 @@ from app.models import Base, Narration, Story, StoryStateChange
 from app.schemas.story_blueprint import StoryBlueprint
 from app.services.story_fork import StoryForkPointError
 from app.services.story_store import save_blueprint
+from app.services.story_store import load_blueprint
 from tests.test_narrations import VALID_NARRATION
 from tests.blueprint_factory import valid_blueprint_data
 
@@ -299,6 +300,165 @@ def test_fork_rolls_back_new_archive_when_replay_fails(
 
     assert response.status_code == 409
     assert response.json()["code"] == 40905
+    assert _counts(session_factory) == before
+
+
+def test_fork_works_with_file_sqlite_and_fresh_sessions(tmp_path) -> None:
+    """The savepoint boundary must also hold with SQLite's normal QueuePool."""
+    database_url = f"sqlite:///{tmp_path / 'fork.db'}"
+    engine = create_engine(
+        database_url,
+        connect_args={"check_same_thread": False},
+    )
+
+    @event.listens_for(engine, "connect")
+    def configure_file_sqlite(dbapi_connection, connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.close()
+
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    app = create_app()
+
+    def override_session() -> Generator[Session, None, None]:
+        with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db_session] = override_session
+    try:
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql("PRAGMA journal_mode").scalar() == "wal"
+            assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+            assert connection.exec_driver_sql("PRAGMA busy_timeout").scalar() == 5000
+
+        with TestClient(app) as client:
+            source_id = _create_story(factory)
+            _play(client, source_id, "e1_truth")
+            with factory() as session:
+                source = session.scalar(
+                    select(Story).where(Story.public_id == source_id)
+                )
+                assert source is not None
+                source_snapshot = (
+                    source.status,
+                    {metric.key: metric.current_value for metric in source.metrics},
+                    [
+                        (change.sequence, change.event_type, change.entity_key)
+                        for change in source.state_changes
+                    ],
+                )
+
+            response = client.post(
+                f"/api/stories/{source_id}/fork", json={"from_episode": 2}
+            )
+            assert response.status_code == 201
+            fork_id = response.json()["data"]["public_id"]
+
+        with factory() as session:
+            source = session.scalar(select(Story).where(Story.public_id == source_id))
+            fork = session.scalar(select(Story).where(Story.public_id == fork_id))
+            assert source is not None and fork is not None
+            assert load_blueprint(session, source_id) is not None
+            assert load_blueprint(session, fork_id) is not None
+            assert (
+                source.status,
+                {metric.key: metric.current_value for metric in source.metrics},
+                [
+                    (change.sequence, change.event_type, change.entity_key)
+                    for change in source.state_changes
+                ],
+            ) == source_snapshot
+            assert fork.status == "in_progress"
+            assert len(fork.state_changes) > 1
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_fork_rejects_corrupted_blueprint_without_writing(
+    fork_client: tuple[TestClient, FakeNarrationClient],
+    session_factory: sessionmaker[Session],
+) -> None:
+    client, _ = fork_client
+    source_id = _create_story(session_factory)
+    with session_factory() as session:
+        session.execute(
+            text(
+                "UPDATE characters SET personality = :personality "
+                "WHERE story_id = (SELECT id FROM stories WHERE public_id = :public_id) "
+                "AND key = 'anchor'"
+            ),
+            {"personality": "abc", "public_id": source_id},
+        )
+        session.commit()
+    before = _counts(session_factory)
+
+    response = client.post(f"/api/stories/{source_id}/fork", json={"from_episode": 1})
+
+    assert response.status_code == 500
+    assert response.json()["code"] == 50003
+    assert _counts(session_factory) == before
+
+
+@pytest.mark.parametrize(
+    ("entity_key", "after_state"),
+    [("e2_truth", {"episode": 2}), ("not_a_choice", {"episode": 1})],
+    ids=["non_contiguous_episode", "invalid_choice_key"],
+)
+def test_fork_rejects_dirty_choice_prefix_without_writing(
+    fork_client: tuple[TestClient, FakeNarrationClient],
+    session_factory: sessionmaker[Session],
+    entity_key: str,
+    after_state: dict[str, int],
+) -> None:
+    client, _ = fork_client
+    source_id = _create_story(session_factory)
+    with session_factory() as session:
+        story = session.scalar(select(Story).where(Story.public_id == source_id))
+        assert story is not None
+        session.add(
+            StoryStateChange(
+                story_id=story.id,
+                sequence=2,
+                entity_type="choice",
+                entity_key=entity_key,
+                event_type="choice_selected",
+                before_state=None,
+                after_state=after_state,
+                source="player",
+            )
+        )
+        session.commit()
+    before = _counts(session_factory)
+
+    response = client.post(f"/api/stories/{source_id}/fork", json={"from_episode": 2})
+
+    assert response.status_code == 409
+    assert response.json()["code"] == 40905
+    assert _counts(session_factory) == before
+
+
+def test_fork_rolls_back_when_result_loading_fails(
+    fork_client: tuple[TestClient, FakeNarrationClient],
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = fork_client
+    source_id = _create_story(session_factory)
+    before = _counts(session_factory)
+
+    import app.services.story_fork as story_fork
+
+    def fail_loading(session: Session, public_id: str) -> Story:
+        raise RuntimeError("simulated result loading failure")
+
+    monkeypatch.setattr(story_fork, "_load_result_story", fail_loading)
+    response = client.post(f"/api/stories/{source_id}/fork", json={"from_episode": 1})
+
+    assert response.status_code == 500
     assert _counts(session_factory) == before
 
 

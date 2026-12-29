@@ -8,8 +8,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
-    Character,
-    Episode,
     Narration,
     StateChangeEntityType,
     StateChangeEventType,
@@ -17,11 +15,8 @@ from app.models import (
     StoryStateChange,
 )
 from app.schemas.story_blueprint import StoryBlueprint
-from app.services.play_engine import PlayError, advance_story
+from app.services.play_engine import advance_story
 from app.services.story_store import (
-    BlueprintCorruptedError,
-    BlueprintStorageError,
-    BlueprintVersionError,
     _start_outer_transaction,
     load_blueprint,
     save_blueprint,
@@ -82,7 +77,7 @@ def _load_source_prefix(
     source_public_id: str,
     blueprint: StoryBlueprint,
     from_episode: int,
-) -> tuple[Story, list[StoryStateChange], dict[int, Narration]]:
+) -> tuple[list[StoryStateChange], dict[int, Narration]]:
     source_story = session.scalar(
         select(Story).where(Story.public_id == source_public_id)
     )
@@ -102,7 +97,7 @@ def _load_source_prefix(
     )
     prefix = _choice_prefix(blueprint, choices, from_episode)
     if not prefix:
-        return source_story, prefix, {}
+        return prefix, {}
 
     anchors = [change.sequence for change in prefix]
     narrations = {
@@ -114,7 +109,7 @@ def _load_source_prefix(
             )
         )
     }
-    return source_story, prefix, narrations
+    return prefix, narrations
 
 
 def _load_result_story(session: Session, public_id: str) -> Story:
@@ -143,7 +138,7 @@ def fork_story(
     if not 1 <= from_episode <= blueprint.episode_count:
         raise StoryForkPointError("from_episode is outside the source story")
 
-    source_story, prefix, source_narrations = _load_source_prefix(
+    prefix, source_narrations = _load_source_prefix(
         session, source_public_id, blueprint, from_episode
     )
 
@@ -172,6 +167,7 @@ def fork_story(
         )
         if len(new_choice_rows) != len(prefix):
             raise StoryForkPointError("fork replay did not produce the expected choices")
+        copied_narrations = 0
         new_last_sequence = inner.scalar(
             select(func.max(StoryStateChange.sequence)).where(
                 StoryStateChange.story_id == forked_story.id
@@ -192,11 +188,8 @@ def fork_story(
                         completion_tokens=narration.completion_tokens,
                     )
                 )
+                copied_narrations += 1
         inner.flush()
-        # Release the inner savepoint so copied rows remain inside the caller's
-        # outer transaction. The outer session still owns the only durable
-        # commit and can roll back the entire fork if anything below fails.
-        inner.commit()
 
         result_story = _load_result_story(inner, forked_story.public_id)
         last_sequence = inner.scalar(
@@ -204,14 +197,16 @@ def fork_story(
                 StoryStateChange.story_id == result_story.id
             )
         ) or 0
+        # Release the inner savepoint so copied rows remain inside the caller's
+        # outer transaction. The outer session still owns the only durable
+        # commit and can roll back the entire fork if anything below fails.
+        inner.commit()
         result = ForkResult(
             public_id=result_story.public_id,
             source_public_id=source_public_id,
             from_episode=from_episode,
             replayed_choices=len(prefix),
-            copied_narrations=sum(
-                1 for change in prefix if change.sequence in source_narrations
-            ),
+            copied_narrations=copied_narrations,
             status=result_story.status,
             title=result_story.title,
             episode_count=result_story.episode_count,
@@ -219,11 +214,11 @@ def fork_story(
             episodes=[(episode.number, episode.status) for episode in result_story.episodes],
             last_sequence=int(last_sequence),
         )
-        inner.close()
         session.commit()
         return result
-    except Exception:
+    except BaseException:
         inner.rollback()
-        inner.close()
         session.rollback()
         raise
+    finally:
+        inner.close()
