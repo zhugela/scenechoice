@@ -6,7 +6,7 @@ import BranchRoadmapSvg from "@/components/BranchRoadmapSvg.vue";
 import CharacterAvatar from "@/components/CharacterAvatar.vue";
 import type { CheckStoryPlanData, CollectedClue, ReachedEnding, StoryBlueprint, StoryState } from "@/types";
 import { buildChronicle } from "@/utils/chronicle";
-import { buildStoryShareUrl, copyShareUrl } from "@/utils/shareLink";
+import { buildStoryShareUrl, copyShareUrl, copyText } from "@/utils/shareLink";
 
 const props = defineProps<{
   open: boolean;
@@ -20,6 +20,7 @@ const checkerLoading = ref(false);
 const checkerError = ref("");
 const exportStatus = ref("");
 const shareStatus = ref("");
+const notesStatus = ref("");
 
 const chronicle = computed(() => buildChronicle(props.storyState.recent_state_changes, props.blueprint));
 const currentEpisode = computed(() => {
@@ -84,6 +85,7 @@ async function exportStory(): Promise<void> {
 async function copyStoryShare(): Promise<void> {
   shareStatus.value = await copyShareUrl(buildStoryShareUrl(props.storyState.public_id));
 }
+async function copyNotes(): Promise<void> { const people = (props.blueprint.characters ?? []).map((character) => `- ${character.name} · ${character.role} · ${character.goal}`).join("\n"); const choices = chronicle.value.map((entry) => `- 第 ${entry.episodeNumber ?? "?"} 集：${entry.choiceText}`).join("\n"); notesStatus.value = await copyText(`# ${props.blueprint.title}\n\n${props.blueprint.logline}\n\n## 人物\n${people || "- 暂无公开人物"}\n\n## 本局选择\n${choices || "- 尚未作出选择"}`, "笔记已复制"); }
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape" && props.open) emit("close");
@@ -187,9 +189,11 @@ onBeforeUnmount(() => {
 
       <section class="drawer-section drawer-export">
         <button class="ghost" type="button" @click="copyStoryShare">复制分享链接</button>
+        <button class="ghost" type="button" @click="copyNotes">复制剧情笔记</button>
         <button class="ghost" type="button" @click="exportStory">导出剧本 JSON</button>
         <span v-if="exportStatus" class="muted" role="status">{{ exportStatus }}</span>
         <span v-if="shareStatus" class="muted" role="status">{{ shareStatus }}</span>
+        <span v-if="notesStatus" class="muted" role="status">{{ notesStatus }}</span>
       </section>
 
       <section class="drawer-section">
@@ -210,3 +214,4 @@ onBeforeUnmount(() => {
     </aside>
   </div>
 </template>
+

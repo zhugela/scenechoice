@@ -594,3 +594,18 @@ def test_o6_starred_items_and_drawer_shortcuts_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o7_json_file_import_and_markdown_notes_contracts() -> None:
+    src = ROOT / "frontend/src"
+    dialog = (src / "components/BlueprintCheckerDialog.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    assert "导入 .json 文件" in dialog and "512 * 1024" in dialog and "512KB" in dialog
+    assert 'accept=".json,application/json"' in dialog and "FileReader" in dialog
+    assert "复制剧情笔记" in drawer and "笔记已复制" in drawer and "copyText" in drawer
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

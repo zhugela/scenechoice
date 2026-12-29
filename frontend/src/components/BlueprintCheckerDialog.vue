@@ -19,7 +19,18 @@ const repairError = ref("");
 const repairSummary = ref("");
 const selectedIssue = ref<RoadmapIssue | null>(null);
 const jsonEditor = ref<HTMLTextAreaElement | null>(null);
+const fileInput = ref<HTMLInputElement | null>(null);
 const canRepair = computed(() => Boolean(result.value && (result.value.dead_end_count > 0 || result.value.unreachable_ending_ids.length > 0 || result.value.validator_issues.length > 0)));
+function importJsonFile(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (file.size > 512 * 1024) { error.value = "文件超过 512KB，请精简后再导入"; input.value = ""; return; }
+  const reader = new FileReader();
+  reader.onload = () => { rawJson.value = String(reader.result ?? ""); result.value = null; checkedBlueprint.value = null; error.value = ""; repairError.value = ""; repairSummary.value = ""; selectedIssue.value = null; input.value = ""; };
+  reader.onerror = () => { error.value = "文件读取失败，请重试。"; input.value = ""; };
+  reader.readAsText(file);
+}
 function formatJson(): void { try { rawJson.value = JSON.stringify(JSON.parse(rawJson.value), null, 2); error.value = ""; } catch { error.value = "JSON 格式不正确，请检查引号、逗号和括号。"; } }
 function clearChecker(): void { rawJson.value = ""; result.value = null; checkedBlueprint.value = null; error.value = ""; repairError.value = ""; repairSummary.value = ""; selectedIssue.value = null; }
 function importCurrentBlueprint(): void { if (!props.currentBlueprint) return; rawJson.value = JSON.stringify(props.currentBlueprint, null, 2); result.value = null; error.value = ""; repairError.value = ""; repairSummary.value = ""; selectedIssue.value = null; }
@@ -115,7 +126,7 @@ onBeforeUnmount(() => {
         <button class="ghost" type="button" aria-label="关闭蓝图体检" @click="close">×</button>
       </header>
       <p class="checker-dialog-copy">粘贴 StoryBlueprint JSON，检查全路径可玩性、死路和结局可达性。</p>
-      <div class="checker-toolbar"><button class="ghost" type="button" @click="formatJson">格式化 JSON</button><button class="ghost" type="button" @click="clearChecker">清空</button><button v-if="props.currentBlueprint" class="ghost" type="button" @click="importCurrentBlueprint">从当前存档导入</button></div>
+      <div class="checker-toolbar"><button class="ghost" type="button" @click="formatJson">格式化 JSON</button><button class="ghost" type="button" @click="clearChecker">清空</button><button v-if="props.currentBlueprint" class="ghost" type="button" @click="importCurrentBlueprint">从当前存档导入</button><button class="ghost" type="button" @click="fileInput?.click()">导入 .json 文件</button><input ref="fileInput" class="sr-only" type="file" accept=".json,application/json" @change="importJsonFile" /></div>
       <textarea ref="jsonEditor" v-model="rawJson" class="checker-json" aria-label="StoryBlueprint JSON" placeholder="在这里粘贴 JSON…" />
       <button class="primary checker-submit" type="button" :disabled="loading" @click="runCheck">{{ loading ? "仿真中…" : "运行全路径仿真" }}</button>
       <p v-if="error" class="checker-error" role="status">{{ error }}</p>
