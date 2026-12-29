@@ -9,14 +9,23 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-28：271 passed）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：330 passed）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
-- 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
+- 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
 - 当前 blocker：M1 阶段门卡在"个人掌握"这一条，实现与真实评测两条已过
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 029（Harness 工程基建完善 · pipeline/harness）
+
+- 2026-12-29 仅修改允许边界内的 harness/scripts/tests/tech-debt 文件，`app/` 与既有测试断言零修改（`--forbid app/ --check-test-deletions` 通过）。
+- 修复 `docs/harness/check.ps1` 仓库根三层定位 bug（由退回 `docs/` 修正为退回仓库根），补齐 `pytest` 退出码校验，并支持按「本地 `.venv` → git 主工作树 `.venv`（含 Windows 低完整性 `.venv` 自动回退 `pyvenv.cfg` 基础 Python + `site-packages`）→ `PATH` python」自动解析解释器；`powershell -File docs/harness/check.ps1` 实跑退出码 0。
+- 升级 `docs/harness/init.sh` 支持 `--skip-install` 与 `SKIP_INSTALL=1`（解决 `tech-debt-tracker` #5），统一纯 LF 换行并支持主工作树 `.venv` 回退；`bash -n docs/harness/init.sh` 退出码 0，`--skip-install` 与 `SKIP_INSTALL=1` 实跑均通过。
+- 新增 `scripts/harness_verify.py`（纯标准库，支持 `--base`、`--forbid`、`--check-test-deletions`、`pytest -q`、`compileall -q app tests scripts`、临时 SQLite 库 `alembic upgrade head && alembic check`、`--json`）与 `tests/test_harness_verify.py`（10 条单测覆盖路径边界、真实 git 仓库跟踪/未跟踪禁改与删行检测、pytest/compileall/alembic 判定与 CLI JSON 输出）。
+- 新增 `tests/test_blueprint_fixtures.py`（49 条测试，解决 `tech-debt-tracker` #3）：覆盖 5 集 4 角色 4 结局双指标通关路径、priority 与展示顺序分离、0/100 夹取、`eq`/`gt` 边界、1 字符最小与全字段 `max_length` 多字节中文最大文本往返及 `+1`/空串拒收。
+- 验证：全量 `330 passed, 2 warnings`（基线 271，净增 59），`compileall -q app tests scripts` 退出码 0，`check.ps1` 退出码 0，`scripts/harness_verify.py --json` 全绿且无 `.pytest-tmp`/临时 `.db` 残留；本批属纯工程基建与测试，按 R14 记为 `passing`。
 
 ### Session 028（M3 第 5 批 · 存档结局卡片）
 

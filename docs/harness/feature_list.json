@@ -1,6 +1,6 @@
 {
   "project": "scenechoice",
-  "last_updated": "2026-12-28",
+  "last_updated": "2026-12-29",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -421,6 +421,26 @@
         "test_state_ending_survives_change_limit 与 test_ui_renders_reached_ending_separately_as_text 通过"
       ],
       "notes": "独立变异验收待执行。"
+    },
+    {
+      "id": "sc-infra-03",
+      "priority": 22,
+      "area": "engineering-infra",
+      "title": "Harness 工程基建完善（check.ps1 修复 + init.sh 离线跳过 + 批量验收脚本 + 高覆盖蓝图 fixtures）",
+      "user_visible_behavior": "对外产品行为零变化。运维与验收收益：check.ps1 仓库根与 worktree 解释器定位修复、init.sh 支持 --skip-install / SKIP_INSTALL=1、scripts/harness_verify.py 一键批量跑禁改/删行/pytest/compileall/临时库 Alembic 并输出 JSON，高覆盖 5 集/双指标/边界文本 fixtures 补齐。",
+      "status": "passing",
+      "verification": [
+        "powershell -File docs/harness/check.ps1",
+        "bash -n docs/harness/init.sh",
+        "python scripts/harness_verify.py --base bdbc429 --forbid app/ --check-test-deletions --json"
+      ],
+      "evidence": [
+        "2026-12-29 基线 271 passed → 收工 330 passed, 2 warnings（新增 test_harness_verify.py 10 条 + test_blueprint_fixtures.py 49 条）",
+        "2026-12-29 powershell -File docs/harness/check.ps1 实跑退出码 0；bash -n docs/harness/init.sh 退出码 0；init.sh --skip-install 与 SKIP_INSTALL=1 实跑通过",
+        "2026-12-29 scripts/harness_verify.py --base bdbc429 --forbid app/ --check-test-deletions --json 实跑 ok=true，临时 SQLite 库 alembic upgrade head && alembic check 无差异，app/ 与既有测试零改动",
+        "2026-12-29 tech-debt-tracker #3 与 #5 已归档至 Closed"
+      ],
+      "notes": "纯工程基建与测试，按 R14 置 passing。注：主工作树共享 .venv/Scripts/python.exe 在本机带有 Windows Low Mandatory Level 标签，check.ps1/init.sh/harness_verify.py 在探测到临时文件不可写时会自动回退到同 pyvenv.cfg 基础 Python 3.11 + 该 venv 的 site-packages。"
     }
   ]
 }
