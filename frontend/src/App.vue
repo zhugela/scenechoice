@@ -19,6 +19,8 @@ const fontStep = ref(Number.isInteger(rawStep) && rawStep >= 0 && rawStep < FONT
 const hasApiKey = ref(Boolean(getActiveApiKey()));
 const apiKeyDialogOpen = ref(false);
 const soundEnabled = ref(readSoundEnabled());
+type Pace = "normal" | "fast" | "instant";
+const pace = ref<Pace>((["normal", "fast", "instant"] as Pace[]).includes(localStorage.getItem("sc-pace") as Pace) ? localStorage.getItem("sc-pace") as Pace : "normal");
 
 function applyTheme() {
   document.documentElement.dataset.theme = theme.value;
@@ -45,6 +47,7 @@ function toggleSound() {
   soundEnabled.value = !soundEnabled.value;
   saveSoundEnabled(soundEnabled.value);
 }
+function cyclePace() { const values: Pace[] = ["normal", "fast", "instant"]; pace.value = values[(values.indexOf(pace.value) + 1) % values.length]; localStorage.setItem("sc-pace", pace.value); }
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
 onMounted(async () => {
@@ -88,10 +91,12 @@ onMounted(async () => {
       :font-step="fontStep"
       :has-api-key="hasApiKey"
       :sound-enabled="soundEnabled"
+      :pace="pace"
       @toggle-theme="toggleTheme"
       @cycle-font="cycleFont"
       @open-api-key="openApiKeyDialog"
       @toggle-sound="toggleSound"
+      @cycle-pace="cyclePace"
     />
     <CreateView v-else />
     <ApiKeyDialog :open="apiKeyDialogOpen" :has-api-key="hasApiKey" @close="apiKeyDialogOpen = false" @saved="onApiKeySaved" />

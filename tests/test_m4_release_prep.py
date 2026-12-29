@@ -510,3 +510,22 @@ def test_o1_theatre_home_hero_search_and_safety_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o2_keyboard_shortcuts_and_pace_contracts() -> None:
+    src = ROOT / "frontend/src"
+    app = (src / "App.vue").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "sc-pace" in app and "cyclePace" in app and "pace" in app
+    for needle in ("keydown", "removeEventListener", "INPUT", "TEXTAREA", "isContentEditable", "choice-key", "drawerOpen.value = !drawerOpen.value", "intertitleEpisode.value = null"):
+        assert needle in player
+    for label in ("标准", "快进", "瞬显"):
+        assert label in player
+    assert "--beat-delay" in player
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

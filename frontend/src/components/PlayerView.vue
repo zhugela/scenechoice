@@ -29,12 +29,14 @@ function showClueToast(clue: CollectedClue): void {
   clueToastTimer = window.setTimeout(() => { clueToast.value = ""; }, 3000);
 }
 type Theme = "dark" | "light";
-const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean; soundEnabled: boolean }>();
+type Pace = "normal" | "fast" | "instant";
+const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean; soundEnabled: boolean; pace: Pace }>();
 const emit = defineEmits<{
   (event: "toggle-theme"): void;
   (event: "cycle-font"): void;
   (event: "open-api-key"): void;
   (event: "toggle-sound"): void;
+  (event: "cycle-pace"): void;
 }>();
 
 const episode = computed(() => store.currentEpisode);
@@ -100,11 +102,13 @@ function restorePosition() {
 onMounted(() => {
   knownClueCount = store.storyState?.collected_clues?.length ?? 0;
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("keydown", onKeydown);
   restorePosition();
 });
 onBeforeUnmount(() => {
   window.clearTimeout(saveTimer);
   window.removeEventListener("scroll", onScroll);
+  window.removeEventListener("keydown", onKeydown);
   savePosition();
   if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
 });
@@ -139,10 +143,19 @@ function choose(choiceKey: string): void {
   playSoundCue("choice", props.soundEnabled);
   void store.play(choiceKey);
 }
+function onKeydown(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null;
+  if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
+  if (intertitleEpisode.value !== null && (event.key === " " || event.key === "Enter")) { event.preventDefault(); intertitleEpisode.value = null; return; }
+  if (event.key.toLowerCase() === "b" && !event.ctrlKey && !event.metaKey && !event.altKey) { drawerOpen.value = !drawerOpen.value; return; }
+  if (!["1", "2", "3"].includes(event.key) || drawerOpen.value || store.playing || store.narrating || store.reachedEnding || store.finished) return;
+  const choice = episode.value?.choices[Number(event.key) - 1];
+  if (choice) choose(choice.id);
+}
 </script>
 
 <template>
-  <section class="player-view" :class="atmosphereClass">
+  <section class="player-view" :class="atmosphereClass" :style="{ '--beat-delay': props.pace === 'normal' ? '160ms' : props.pace === 'fast' ? '50ms' : '0ms' }">
     <div v-if="clueToast" class="clue-toast" role="status">{{ clueToast }}</div>
     <header class="play-topbar">
       <button class="ghost play-back" type="button" title="回到列表" @click="store.backToList()">←</button>
@@ -155,6 +168,7 @@ function choose(choiceKey: string): void {
       <button class="ghost drawer-trigger" type="button" title="字号" aria-label="循环字号" @click="emit('cycle-font')">Aa{{ props.fontStep === 0 ? "" : "+".repeat(props.fontStep) }}</button>
       <button class="ghost drawer-trigger" type="button" :title="props.theme === 'dark' ? '切换日间模式' : '切换暗夜模式'" @click="emit('toggle-theme')">{{ props.theme === "dark" ? "☀" : "☾" }}</button>
       <button class="ghost drawer-trigger sound-entry" type="button" :aria-label="props.soundEnabled ? '关闭音效' : '开启音效'" :aria-pressed="props.soundEnabled" @click="emit('toggle-sound')">{{ props.soundEnabled ? "🔊" : "🔇" }}</button>
+      <button class="ghost drawer-trigger" type="button" title="切换演播节奏" aria-label="切换演播节奏" @click="emit('cycle-pace')">{{ props.pace === "normal" ? "标准" : props.pace === "fast" ? "快进" : "瞬显" }}</button>
     </header>
 
     <div class="progress-thread" aria-label="当前指标">
@@ -250,7 +264,7 @@ function choose(choiceKey: string): void {
       <section v-else class="choices" aria-label="本集选项">
         <TensionBar :active="!store.playing && !store.narrating && (episode?.choices.length ?? 0) > 0" :reset-key="`${episode?.number ?? 0}-${store.storyState?.last_sequence ?? 0}`" />
         <button v-for="choice in episode?.choices ?? []" :key="choice.id" class="choice" type="button" :disabled="store.playing || store.narrating" @click="choose(choice.id)">
-          <span class="choice-text">{{ choice.text }}</span>
+          <span class="choice-text"><kbd class="choice-key">{{ Number(episode?.choices.indexOf(choice)) + 1 }}</kbd>{{ choice.text }}</span>
           <small v-if="choice.intent">{{ choice.intent }}</small>
         </button>
         <div v-if="store.playing" class="muted">推进中…（规则算数，不进模型）</div>
