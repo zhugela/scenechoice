@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**436 passed, 2 warnings**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**441 passed, 2 warnings**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,14 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 041（PR #20 极小收口批：story_fork.py 事务收口清理 + 文件 SQLite/脏数据回归 · pipeline/control 合流）
+
+- 2026-12-29 基于 `3df3097` 完成 `pipeline/dev`（`46b3f01`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `pipeline/control` 更新 PR #20。
+- **改动摘要（仅 2 文件，既有测试 0 删行）**：
+  - `app/services/story_fork.py`：将 `_load_result_story` 与 `last_sequence` 查询前移至 `inner.commit()` 前，统一 `inner.close()` 至 `finally:`、异常分支捕获 `BaseException` 回滚、`copied_narrations` 改为复制循环内累加，清理未使用导入与变量。
+  - `tests/test_story_fork.py`：纯追加 4 个测试函数（5 条展开用例）覆盖真实文件型 SQLite（WAL/`foreign_keys`/`busy_timeout`）、损坏蓝图 `500/50003`、非连续/非法脏选择前缀 `409/40905` 以及结果加载阶段异常原子回滚。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base 3df3097`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`441 passed, 2 warnings`**）全部退出码 0；变异 M1a/M1b（破坏事务隔离与提交边界 → `1 failed` / `6 failed`）与 M2（放宽脏前缀校验 → `2 failed`）均精准击红并精确还原。
 
 ### Session 040（方案 C 后端切片：POST /api/stories/{id}/fork 平行宇宙分叉重玩引擎 · pipeline/control 合流 & 同步 PR #19 master）
 
