@@ -6,7 +6,7 @@
 **更新时机：** 每轮重要会话结束后，或开始新里程碑前。
 **评级标准：** A=验证全绿且干净可读 / B=验证通过但有少量缺口 / C=部分可用有已知缺口 / D=不可用或结构有问题。
 
-> 2026-12-29 刷新（前次 2026-11-12），依据当前 M0–M3 代码现状、`docs/harness/progress.md`（Session 032）、`docs/harness/feature_list.json`（23 项功能：13 `passing`、10 `blocked`、0 `not_started`）与当日总集成实测：`pytest -q` **371 passed**、`compileall -q app tests scripts` 退出码 0、临时 SQLite `alembic upgrade head` + `alembic check` 无差异、`scripts/harness_verify.py --base master --check-test-deletions` 退出码 0、`scripts/harness_gc.py --check-links --check-features` 退出码 0（`broken=0`、`archivable_plans=0`、`active/index.md` 7/7 完整覆盖）。
+> 2026-12-29 刷新（前次 2026-11-12），依据当前 M0–M3 代码现状、`docs/harness/progress.md`（Session 032）、`docs/harness/feature_list.json`（23 项功能：13 `passing`、10 `blocked`、0 `not_started`）与当日总集成实测：`pytest -q` **374 passed**、`compileall -q app tests scripts` 退出码 0、临时 SQLite `alembic upgrade head` + `alembic check` 无差异、`scripts/harness_verify.py --base master --check-test-deletions` 退出码 0、`scripts/harness_gc.py --check-links --check-features` 退出码 0（`broken=0`、`archivable_plans=0`、`active/index.md` 7/7 完整覆盖）。
 
 ---
 
@@ -65,7 +65,7 @@
 ### 2026-12-29
 
 - 变更内容：负责人完成 M1 学习清单与 6 题脱稿口述验收，M1 阶段门正式放行（`sc-m1-03`、`sc-m1-04` 置 `passing`）；落地 M3 加固与 PR #18 架构解耦回灌（`/narrations/` 经 `NoStoreRoute` + `app/middleware.py` 精确叶子路由匹配统一输出 `no-store`，消除 `app/main.py` 对 `get_narration` 反向依赖并补齐同前缀 405 反向守门与全应用 OpenAPI `operationId` 唯一性测试；`/ui` 零 `innerHTML` 与空状态/切换失败防护）、Harness 基建（`check.ps1`/`init.sh --skip-install`/`scripts/harness_verify.py` + 49 条高覆盖蓝图 fixtures）、第 3 层机械护栏（`tests/test_architecture_guard.py` 10 条 AST 守护 + `.github/workflows/ci.yml` 升级）与第 6 层熵减清零（`scripts/harness_gc.py` + 4 份已 `passing` 计划归档至 `docs/exec-plans/completed/` + `active/index.md` & `completed/index.md` 同步 + `docs/harness/session-handoff.md` 与 `docs/generated/db-schema.md` 刷新）；完成 `sc-m3-04`/`sc-m3-05`/V1/V2 共 8 项独立变异验收
-- 提升：测试从 271 passed 增长至 371 passed（+100）；负责人个人掌握从 D 提升至 C（M1 阶段门通过，剩余 M2/M3 共 10 项读懂门待过）；架构边界、迁移、批量验收与核心文档/状态文件漂移全部升级为自动化机械守护
+- 提升：测试从 271 passed 增长至 374 passed（+103）；负责人个人掌握从 D 提升至 C（M1 阶段门通过，剩余 M2/M3 共 10 项读懂门待过）；架构边界、迁移、批量验收与核心文档/状态文件漂移全部升级为自动化机械守护
 - 下降：无
 - 新发现的缺口：`docs/FRONTEND.md` 与独立原型目录 `frontend/` 口径待进入 M6 前统一
 - 已关闭的缺口：`AGENTS.md` 断链已修复；`docs/ARCHITECTURE.md`、`docs/harness/session-handoff.md`、`docs/generated/db-schema.md`、`docs/exec-plans/active/index.md` 与 `docs/exec-plans/completed/index.md` 历史滞后与待归档计划积压已全部清零

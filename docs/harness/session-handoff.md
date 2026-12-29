@@ -11,7 +11,7 @@
   - **M3 叙事旁白与最小前端**：`POST /api/stories/{public_id}/narrations/{sequence}`（含弃用兼容 `GET`，显式唯一 `operationId`）通过 `NoStoreRoute` 声明路由级 `Cache-Control: no-store`，由 `app/middleware.py` 在成功、4xx/5xx 校验或依赖错误以及 `405 Method Not Allowed` 全路径统一强制注入（仅作用于精确匹配且跨候选一致的叶子路由，不污染同前缀非 `NoStoreRoute` 路由）；旁白按回合锚点（`choice_selected.sequence`）缓存回放且绝不向模型泄露角色 `secret`；`GET /api/stories/{public_id}/state` 只读返回 `latest_narration` 与独立查询的 `reached_ending`；`app/static/index.html` 由 FastAPI 在 `/ui` 直接托管（零构建、零 `innerHTML`）。
 - **六层 Harness 工程体系状态**：
   - **第 1–2 层（上下文路由与跨会话状态）**：`AGENTS.md`、`docs/ARCHITECTURE.md`、`docs/PLANS.md`、`docs/harness/agent-loop-playbook.md`、`docs/harness/progress.md`、`docs/harness/feature_list.json`（23 项功能：13 `passing`、10 `blocked`、0 `not_started`）、`docs/harness/failure-catalog.md`（15 条失败模式 + 守门测试）与本文件完全同步。
-  - **第 3–4 层（机械护栏与批量独立验证）**：`tests/test_architecture_guard.py`（AST 机械守护分层导入、唯一出网层、错误码单一来源及 `app/main.py` 仅导入 `app.api.*` 的 `router`）、`tests/test_migration_guard.py`（ORM 与 Alembic 零漂移）、`.github/workflows/ci.yml`、`scripts/harness_verify.py`、全量离线测试 **371 passed**。
+  - **第 3–4 层（机械护栏与批量独立验证）**：`tests/test_architecture_guard.py`（AST 机械守护分层导入、唯一出网层、错误码单一来源及 `app/main.py` 仅导入 `app.api.*` 的 `router`）、`tests/test_migration_guard.py`（ORM 与 Alembic 零漂移）、`.github/workflows/ci.yml`、`scripts/harness_verify.py`、全量离线测试 **374 passed**。
   - **第 5–6 层（自动审查与熵减防漂移）**：`.github/workflows/ai-review.yml` + `scripts/ai_review.py`（单评论 upsert 去重 + diff 截断提示 + CI 失败诊断）；`scripts/harness_gc.py` 核心文档零断链（`broken=0`）、特性表零错误（`errors=0`）、`docs/exec-plans/active/` 待归档计划清零（`archivable_plans=0`）且 `docs/exec-plans/active/index.md` 100% 覆盖。
 
 ## 本轮改动

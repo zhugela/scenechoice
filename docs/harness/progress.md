@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**371 passed**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**374 passed**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -21,7 +21,7 @@
 ### Session 032（PR #18 中间件叶子路由收口 + M1 阶段门文档同步 · pipeline/dev）
 
 - 2026-12-29 基于 `5900b1d` 完成极小收口提交（既有测试 0 删行，禁改清单零改动）。
-- **PR #18 审查阻塞项清零**：加固 `app/middleware.py` 的 `_apply_route_response_headers`，在 `scope["route"] is None`（405 回退）分支仅收集 `Match.PARTIAL` / `Match.FULL` 的精确叶子路由（穿透 `Mount`/`Host`/`_IncludedRouter` 容器，杜绝顶层粗匹配外溢），且仅在该路径全部匹配叶子路由声明一致响应头时应用；为 `app/api/narrations.py` 的 `POST` 与弃用 `GET` 显式声明唯一 `operation_id`；在 `tests/test_narrations.py` 追加同前缀 `PUT /api/stories/{public_id}` 与 `PUT /api/stories/{public_id}/state` 405 反向守门测试、全应用 OpenAPI `operationId` 唯一性测试及 `Mount`/混合叶子路由隔离单测（+3 条，全量 **`371 passed`**）。
+- **PR #18 审查阻塞项清零（`a724480` + `f04dad5`，经 `pipeline/review` B1/B2 拦截修复后复审 PASS + `pipeline/verify` 变异 M1/M2 实测 PASS）**：加固 `app/middleware.py` 的 `_apply_route_response_headers`，在 `call_next` 前快照顶层初始 `scope`、拦截真实 FastAPI 405 `scope["route"]` 快速路径短路、穿透 `Mount`/`Host`/`_IncludedRouter` 容器仅对一致叶子路由应用响应头且阻断 `404` 跨前缀泄漏；为 `app/api/narrations.py` 的 `POST` 与弃用 `GET` 显式声明唯一 `operation_id`；在 `tests/test_narrations.py` 纯追加同前缀 `PUT /api/stories/{public_id}` 与 `/state` 405 反向守门测试、全应用 OpenAPI `operationId` 唯一性测试、以及真实 `FastAPI` + `Mount` 双向注册顺序与 405/404 隔离测试（全量 **`374 passed`**，0 删行）。
 - **M1 阶段门文档合并漂移清零**：对齐 `2d2e922`（`sc-m1-03`/`sc-m1-04` 已于 2026-12-29 置 `passing`），同步刷新 `docs/quality/QUALITY_SCORE.md`（非代码域「负责人个人掌握」由 D 调为 C：M1 已过、剩余 M2/M3 10 项读懂门待过）、`docs/harness/session-handoff.md`、`docs/PLANS.md` 与 `docs/exec-plans/active/index.md`。
 
 ### Session 031（M1 负责人学习验收与阶段门放行）
