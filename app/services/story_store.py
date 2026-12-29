@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -378,9 +378,11 @@ class StoryStateSnapshot:
 
     story: Story
     recent_changes: list[StoryStateChange]
-    latest_narration: Narration | None
+    choice_changes: list[StoryStateChange] = field(default_factory=list)
+    latest_narration: Narration | None = None
     reached_ending: Ending | None = None
     unlocked_characters: list[Character] | None = None
+    choice_changes: list[StoryStateChange] = field(default_factory=list)
 
 
 def load_story_state(
@@ -415,6 +417,7 @@ def load_story_state(
             .limit(change_limit)
         )
     )
+    choice_changes = list(session.scalars(select(StoryStateChange).where(StoryStateChange.story_id == story.id, StoryStateChange.entity_type == "choice").order_by(StoryStateChange.sequence.asc())))
     latest_narration = session.scalar(
         select(Narration)
         .where(Narration.story_id == story.id)
@@ -452,6 +455,7 @@ def load_story_state(
     return StoryStateSnapshot(
         story=story,
         recent_changes=recent_changes,
+        choice_changes=choice_changes,
         latest_narration=latest_narration,
         reached_ending=reached_ending,
         unlocked_characters=unlocked_characters,
@@ -468,3 +472,6 @@ def list_stories(session: Session, *, offset: int, limit: int) -> tuple[list[Sto
         .limit(limit)
     )
     return list(session.scalars(statement)), total
+
+
+

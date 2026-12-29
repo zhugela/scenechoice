@@ -408,7 +408,7 @@ def get_story_state(
     clues = []
     seen = set()
     choices = {choice.key: (episode.number, choice) for episode in story.episodes for choice in episode.choices}
-    for change in sorted(recent_changes, key=lambda item: item.sequence):
+    for change in sorted(getattr(loaded, "choice_changes", recent_changes), key=lambda item: item.sequence):
         if change.entity_type != "choice" or change.entity_key in seen or change.entity_key not in choices:
             continue
         seen.add(change.entity_key)
@@ -591,5 +591,6 @@ def get_story(
     return StoryDetailResponse(
         data=StoryDetailData(public_id=public_id, blueprint=blueprint)
     )
+
 
 
