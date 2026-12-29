@@ -48,6 +48,7 @@ from app.schemas.stories import (
     StoryPresetListResponse,
     StoryPresetSummary,
     UnlockedCharacterCard,
+    CollectedClue, ClueProgress,
     StoryExportData, StoryExportResponse,
 )
 from app.schemas.story_check import (
@@ -404,6 +405,16 @@ def get_story_state(
     latest = loaded.latest_narration
     ending = loaded.reached_ending
     unlocked_characters = loaded.unlocked_characters
+    clues = []
+    seen = set()
+    choices = {choice.key: (episode.number, choice) for episode in story.episodes for choice in episode.choices}
+    for change in sorted(recent_changes, key=lambda item: item.sequence):
+        if change.entity_type != "choice" or change.entity_key in seen or change.entity_key not in choices:
+            continue
+        seen.add(change.entity_key)
+        episode_number, choice = choices[change.entity_key]
+        clues.append(CollectedClue(id=f"clue_ep{episode_number}_{choice.key}", title=choice.consequence_hint or f"?{episode_number}???", episode_number=episode_number, choice_label=choice.text))
+    clue_progress = ClueProgress(collected=len(clues), total=story.episode_count)
     return StoryStateResponse(
         data=StoryStateData(
             public_id=story.public_id,
@@ -417,6 +428,8 @@ def get_story_state(
                 for episode in story.episodes
             ],
             last_sequence=recent_changes[0].sequence if recent_changes else 0,
+            collected_clues=clues,
+            clue_progress=clue_progress,
             reached_ending=(
                 ReachedEnding(
                     ending_key=ending.key,
@@ -578,3 +591,5 @@ def get_story(
     return StoryDetailResponse(
         data=StoryDetailData(public_id=public_id, blueprint=blueprint)
     )
+
+

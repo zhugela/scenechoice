@@ -110,6 +110,18 @@ class UnlockedCharacterCard(BaseModel):
     hidden_truth: str
 
 
+class CollectedClue(BaseModel):
+    id: str
+    title: str
+    episode_number: int
+    choice_label: str
+
+
+class ClueProgress(BaseModel):
+    collected: int = Field(ge=0)
+    total: int = Field(ge=0)
+
+
 class StoryStateData(BaseModel):
     public_id: str
     status: str
@@ -120,6 +132,8 @@ class StoryStateData(BaseModel):
     latest_narration: LatestNarration | None = None
     reached_ending: ReachedEnding | None = None
     unlocked_character_cards: list[UnlockedCharacterCard] | None = None
+    collected_clues: list[CollectedClue] | None = None
+    clue_progress: ClueProgress | None = None
 
 
 class StoryListData(BaseModel):
