@@ -10,7 +10,7 @@ Do not optimize only for writing more code. Every completed module must eventual
 
 - M0 engineering foundation: complete.
 - M1 story-planning PoC implementation: complete.
-- M1 stage gate: not passed.
+- M1 stage gate: passed on 2026-12-29 (20/20 real evaluation + owner learning review complete).
 - Do not begin M2 until both conditions are met:
   1. a real DeepSeek 20-case evaluation reaches at least 16 structural passes;
   2. the owner completes the personal learning checks in `docs/learning/scenechoice-m1-learning-review.md`.

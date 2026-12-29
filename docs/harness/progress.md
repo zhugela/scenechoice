@@ -12,11 +12,18 @@
 - 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**363 passed**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
-- 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
-- 当前 blocker：M1 阶段门卡在"个人掌握"这一条，实现与真实评测两条已过
+- 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
+- 当前阶段门：M1 已于 2026-12-29 通过；`sc-m1-03` 六项学习检查与六题口述验收完成，`sc-m1-04` 已置 `passing`
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 031（M1 负责人学习验收与阶段门放行）
+
+- 负责人完成 M1 自测第 5、6 题脱稿回答：三次重试用于限制成本/延迟并避免死循环，连续失败返回明确生成失败错误且不保存残缺蓝图；固定 20 题真实 DeepSeek 评测按结构验收规则为 20/20（门槛 16/20）。
+- 更新 `docs/learning/scenechoice-m1-learning-review.md` 与 `docs/learning/m1-gate-self-test.md`：六项学习检查、六题口述答辩全部记录为通过。
+- 更新 `docs/harness/feature_list.json`：`sc-m1-03`、`sc-m1-04` 置 `passing`，证据写入；更新 M1 审计结论与 `AGENTS.md` Current Stage。
+- 本轮未修改产品代码、测试或依赖；下一步可按任务书启动 M2 单功能流程，但已有 M2/M3 功能仍需各自读懂门后才能置 `passing`。
 
 ### Session 030（五路并行闭环收口：M3 加固 + Harness L3/L6 + 独立变异与总集成实测）
 
@@ -25,7 +32,7 @@
 - **M3 加固与审查回灌（`pipeline/dev` `813db84` + `a673fc5` + `a9489b1`）**：`app/main.py` 统一为 `/narrations/` 全部成功与错误响应（404/409/422/502/503/50301）加 `Cache-Control: no-store`；`app/services/story_store.py` 核实 `uq_endings_story_key` 唯一约束并加固确定性只读查询；`app/static/index.html` 全页清除 `innerHTML`/`insertAdjacentHTML`、补齐 `render()` 双空守卫与 `api.call` `!body` 判空、`openStory()` 成功后再清 DOM 避免切存档失败撕裂；追加 17 条测试（0 删除行）。
 - **Harness 第 3 层 + 第 6 层（`pipeline/harness-guard` `fa56d06` + `04f2d99`，`sc-infra-04`）**：新增 `tests/test_architecture_guard.py`（8 条 AST 机械护栏）、`scripts/harness_gc.py` + `tests/test_harness_gc.py`（8 条防漂移测试，复审捕获并修复 `lstrip("./")` 点号前缀 bug），升级 `.github/workflows/ci.yml`（`compileall` + 临时 SQLite `alembic check` + `harness_gc.py`），修复 `AGENTS.md` 断链并刷新 `docs/ARCHITECTURE.md` 与 `docs/quality/QUALITY_SCORE.md`。
 - **总集成实测（`pipeline/verify` `9f01367` → 合流 `pipeline/control`）**：`check.ps1`、`init.sh --skip-install`、`scripts/harness_verify.py --base master --check-test-deletions --json`（`ok=true, test_deletions=0, 363 passed, compileall clean, 临时库 alembic check 无差异`）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true, 33 files / 531 refs / broken=0 / errors=0`）全部退出码 0；新增守门变异 V1（注释 `app/main.py` `no-store` → 12 failed）与 V2（`app/schemas/stories.py` 临时导入 `app.models` → `test_architecture_guard.py` 1 failed）均精准击红并零残留还原，终态 **`363 passed, 2 warnings`**。
-- 下一步：推送 `origin/pipeline/control` 并向 `master` 提 PR 交由负责人审阅合并；产品进度层面仍等待负责人完成 M1 学习清单（`sc-m1-03`）与 M2/M3 读懂门口述。
+- 下一步：推送 `origin/pipeline/control` 并向 `master` 提 PR 交由负责人审阅合并；产品进度层面可按 M2 任务书推进，但先保持 M2/M3 既有功能的 `blocked` 读懂门状态。
 
 ### Session 029（Harness 工程基建完善 · pipeline/harness）
 

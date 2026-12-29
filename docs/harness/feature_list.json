@@ -52,14 +52,18 @@
       "area": "learning-acceptance",
       "title": "负责人个人掌握验收：学习清单 6 项 + 口述答辩",
       "user_visible_behavior": "本人能脱稿讲清 Pydantic 与 BlueprintValidator 为什么各管一层、三次重试何时放弃，并亲手改过一处规则。",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "打开 docs/learning/scenechoice-m1-learning-review.md",
         "确认文中 6 个复选项全部勾选，并写下自己的口述要点",
         "由本人脱稿讲一遍 M1 数据流，卡壳处回到对应源码重读"
       ],
-      "evidence": [],
-      "notes": "2026-11-12 查：该文件 6 个复选项 0 已勾选，验收未开始。这是唯一真正卡住 M1 阶段门的东西。"
+      "evidence": [
+        "2026-12-29 docs/learning/scenechoice-m1-learning-review.md 六项验收全部勾选并记录口述要点",
+        "2026-12-29 docs/learning/m1-gate-self-test.md 第 1-6 题全部判定通过；第 5 题确认三次重试的成本/延迟边界与失败不落残缺蓝图，第 6 题确认固定 20 题真实评测 20/20",
+        "2026-12-29 负责人完成第 5、6 题脱稿回答，个人掌握验收通过"
+      ],
+      "notes": "2026-12-29 六项学习检查与口述答辩完成，按 R14 标记 passing。"
     },
     {
       "id": "sc-m1-04",
@@ -67,14 +71,17 @@
       "area": "stage-gate",
       "title": "M1 阶段门判定：是否进入 M2",
       "user_visible_behavior": "M1 四个通过条件全部有证据后，才允许开 M2（数据库/前端/RAG/多智能体）。",
-      "status": "blocked",
+      "status": "passing",
       "verification": [
         "逐条核对 audit 第 1 节的四个条件",
         "确认 sc-m1-01 / sc-m1-02 / sc-m1-03 三条都为 passing",
         "更新 docs/quality 下审计文件结论，并同步 AGENTS.md 的 Current Stage"
       ],
-      "evidence": [],
-      "notes": "被 sc-m1-03 卡住；实现与真实评测两条已过，只差个人掌握。"
+      "evidence": [
+        "2026-12-29 sc-m1-01、sc-m1-02、sc-m1-03 均为 passing",
+        "2026-12-29 M1 阶段门复核：结构/业务/错误处理/可观测性已证明，固定 20 题真实 DeepSeek 评测 20/20，负责人学习验收完成"
+      ],
+      "notes": "2026-12-29 M1 阶段门通过。后续 M2 工作仍需按单功能、读懂门和独立复验流程推进。"
     },
     {
       "id": "sc-m2-05",
