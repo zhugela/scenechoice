@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Build output (served locally by FastAPI at /app, not committed)
+dist/
+
+# Vite cache and local overrides
+.vite/
+*.local
+.env
+.env.*
+npm-debug.log*

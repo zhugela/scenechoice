@@ -3,15 +3,15 @@ import { fileURLToPath, URL } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 
-// 页面挂在 /ui/ 下（FastAPI 直接托管构建产物），dev 时把 /api 代理给后端。
+// 构建产物输出到 frontend/dist，由 FastAPI 挂载在 /app/ 下；本地 dev 代理 /api 与 /health 到后端。
 export default defineConfig({
-  base: "/ui/",
+  base: "/app/",
   plugins: [vue()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   build: {
-    outDir: fileURLToPath(new URL("../app/static/dist", import.meta.url)),
+    outDir: "dist",
     emptyOutDir: true,
   },
   server: {

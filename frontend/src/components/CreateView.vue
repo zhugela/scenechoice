@@ -7,6 +7,15 @@ const store = useStoryStore();
 const inspiration = ref("");
 const episodeCount = ref<3 | 5>(3);
 
+const STORY_STATUS_LABELS: Record<string, string> = {
+  in_progress: "进行中",
+  completed: "已完结",
+};
+
+function storyStatusText(status: string): string {
+  return STORY_STATUS_LABELS[status] ?? status;
+}
+
 async function submit() {
   const text = inspiration.value.trim();
   if (text.length < 5) {
@@ -26,13 +35,18 @@ async function submit() {
       placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑"
       :disabled="store.creating"
     />
-    <div class="row">
-      <select v-model.number="episodeCount" :disabled="store.creating">
+    <div class="create-actions">
+      <select
+        v-model.number="episodeCount"
+        class="episode-select"
+        aria-label="集数选择"
+        :disabled="store.creating"
+      >
         <option :value="3">3 集</option>
         <option :value="5">5 集</option>
       </select>
-      <button class="primary" :disabled="store.creating" @click="submit()">
-        {{ store.creating ? "生成中…" : "生成故事（会真的调用一次模型）" }}
+      <button class="primary" type="button" :disabled="store.creating" @click="submit()">
+        {{ store.creating ? "生成中…" : "生成故事（调用一次模型）" }}
       </button>
     </div>
 
@@ -49,9 +63,18 @@ async function submit() {
     <div v-if="store.loadingList" class="muted">加载中…</div>
     <div v-else-if="store.stories.length === 0" class="muted">还没有存档。</div>
     <div v-else class="story-list">
-      <button v-for="story in store.stories" :key="story.public_id" class="story-item" @click="store.openStory(story.public_id)">
+      <button
+        v-for="story in store.stories"
+        :key="story.public_id"
+        class="story-item"
+        type="button"
+        :disabled="store.opening"
+        @click="store.openStory(story.public_id)"
+      >
         <div class="t">{{ story.title }}</div>
-        <div class="m">{{ story.genre }} · {{ story.episode_count }} 集 · {{ story.status }}</div>
+        <div class="m">
+          {{ story.genre }} · {{ story.episode_count }} 集 · {{ storyStatusText(story.status) }}
+        </div>
       </button>
     </div>
   </section>

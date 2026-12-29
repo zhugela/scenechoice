@@ -24,11 +24,16 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (init?.body !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
   let response: Response;
   try {
     response = await fetch(path, {
-      headers: { "Content-Type": "application/json" },
       ...init,
+      headers,
     });
   } catch (cause) {
     // 断网 / 后端没起：这属于「可恢复错误」，界面要能重试。
@@ -57,13 +62,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ inspiration, episode_count: episodeCount }),
     }),
-  storyDetail: (publicId: string) => request<StoryDetail>(`/api/stories/${publicId}`),
-  storyState: (publicId: string) => request<StoryState>(`/api/stories/${publicId}/state`),
+  storyDetail: (publicId: string) =>
+    request<StoryDetail>(`/api/stories/${encodeURIComponent(publicId)}`),
+  storyState: (publicId: string) =>
+    request<StoryState>(`/api/stories/${encodeURIComponent(publicId)}/state`),
   play: (publicId: string, choiceKey: string) =>
-    request<PlayOutcome>(`/api/stories/${publicId}/play`, {
+    request<PlayOutcome>(`/api/stories/${encodeURIComponent(publicId)}/play`, {
       method: "POST",
       body: JSON.stringify({ choice_key: choiceKey }),
     }),
   narration: (publicId: string, sequence: number) =>
-    request<NarrationData>(`/api/stories/${publicId}/narrations/${sequence}`),
+    request<NarrationData>(
+      `/api/stories/${encodeURIComponent(publicId)}/narrations/${sequence}`,
+      { method: "POST" },
+    ),
 };

@@ -1,25 +1,44 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import type { EndingBlueprint } from "@/types";
+import type { ReachedEnding } from "@/types";
 
-defineProps<{ ending: EndingBlueprint; endingSequence: number | null }>();
-const emit = defineEmits<{ (event: "again"): void }>();
+const props = defineProps<{
+  ending: ReachedEnding;
+  endingSequence: number | null;
+}>();
 
-const categoryLabel = computed(() => ({ low: "低线结局", high: "高线结局", mixed: "混合结局" }));
+const emit = defineEmits<{
+  (event: "back"): void;
+  (event: "again"): void;
+}>();
 
-defineExpose({ categoryLabel });
+const CATEGORY_LABELS: Record<string, string> = {
+  low: "低线结局",
+  high: "高线结局",
+  mixed: "混合结局",
+};
+
+const categoryText = computed(
+  () => CATEGORY_LABELS[props.ending.category] ?? props.ending.category,
+);
 </script>
 
 <template>
-  <section class="panel">
-    <h2>结局卡片</h2>
+  <section class="panel ending-panel" aria-label="结局卡片">
+    <h2>已达成结局</h2>
     <div class="ending">
-      <div class="cat">{{ categoryLabel[ending.category] }} · {{ ending.id }}</div>
+      <div class="ending-badge">
+        <span class="cat-pill">{{ categoryText }}</span>
+        <span class="ending-key">{{ ending.ending_key }}</span>
+      </div>
       <h3>{{ ending.title }}</h3>
-      <p>{{ ending.summary }}</p>
-      <p v-if="endingSequence" class="muted">你在回合 {{ endingSequence }} 走到了这一步。</p>
-      <button class="primary" @click="emit('again')">再写一个故事</button>
+      <p class="ending-summary">{{ ending.summary }}</p>
+      <p v-if="endingSequence" class="muted ending-seq">你在第 {{ endingSequence }} 步事件走到了这里。</p>
+      <div class="ending-actions">
+        <button class="ghost" type="button" @click="emit('back')">返回列表</button>
+        <button class="primary" type="button" @click="emit('again')">再写一个故事</button>
+      </div>
     </div>
   </section>
 </template>
