@@ -49,6 +49,8 @@ logger = logging.getLogger(__name__)
 
 MIN_NARRATION_HANZI = 120
 MAX_NARRATION_HANZI = 400
+PREVIOUS_NARRATIONS_LIMIT = 3
+MAX_PREVIOUS_NARRATION_CHARS = 450
 
 
 class CompletionClient(Protocol):
@@ -95,6 +97,12 @@ class MetricShift:
 
 
 @dataclass(frozen=True)
+class PreviousNarration:
+    sequence: int
+    text: str
+
+
+@dataclass(frozen=True)
 class NarrationContext:
     """The redacted, prompt-ready description of one player turn."""
 
@@ -114,6 +122,7 @@ class NarrationContext:
     choice_text: str
     consequence_hint: str
     metric_shifts: tuple[MetricShift, ...]
+    previous_narrations: tuple[PreviousNarration, ...] = ()
 
 
 def _count_hanzi(text: str) -> int:
@@ -246,6 +255,29 @@ def load_context(
     if choice_event is None:
         return None
 
+    previous_rows = list(
+        session.scalars(
+            select(Narration)
+            .where(
+                Narration.story_id == story.id,
+                Narration.sequence < choice_event.sequence,
+            )
+            .order_by(Narration.sequence.desc())
+            .limit(PREVIOUS_NARRATIONS_LIMIT)
+        )
+    )
+    previous_narrations = tuple(
+        PreviousNarration(
+            sequence=row.sequence,
+            text=(
+                row.text.strip()[: MAX_PREVIOUS_NARRATION_CHARS - 1] + "…"
+                if len(row.text.strip()) > MAX_PREVIOUS_NARRATION_CHARS
+                else row.text.strip()
+            ),
+        )
+        for row in reversed(previous_rows)
+    )
+
     after_choice = choice_event.after_state or {}
     try:
         episode_number = int(after_choice["episode"])
@@ -323,6 +355,7 @@ def load_context(
         choice_text=str(after_choice.get("text") or choice.text),
         consequence_hint=choice.consequence_hint,
         metric_shifts=tuple(shifts),
+        previous_narrations=previous_narrations,
     )
 
 

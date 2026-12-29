@@ -41,12 +41,21 @@ def build_messages(context: "NarrationContext") -> list[dict[str, str]]:
     else:
         shift_lines = "- 这一选择没有带来明显变化"
 
+    previous_lines = ""
+    if context.previous_narrations:
+        previous_lines = (
+            "前情回顾（请保持人物细节与情节连贯，不要重复复述）：\n"
+            + "\n".join(item.text for item in context.previous_narrations)
+            + "\n"
+        )
+
     user_content = (
         f"故事标题：{context.title}\n"
         f"类型：{context.genre}\n"
         f"主题：{context.theme}\n"
         f"第 {context.episode_number} 集目标：{context.episode_objective}\n"
         f"本集冲突：{context.episode_conflict}\n"
+        f"{previous_lines}"
         f"出场人物（只可用这些名字与身份）：\n{character_lines}\n"
         f"玩家刚才的选择：{context.choice_text}\n"
         f"这一步的后果提示：{context.consequence_hint}\n"
