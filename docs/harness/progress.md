@@ -1086,3 +1086,7 @@
 ### Session 033 (B1 export tests)
 - Added tests/test_story_export_and_presets.py covering export redaction/completion/errors and preset mood/accent metadata.
 
+
+### Session 034 (B2 clue tests)
+- Added story clue state regression coverage.
+
