@@ -10,6 +10,7 @@ from app.errors import (
     AppError,
     IDEMPOTENCY_IN_PROGRESS,
     IDEMPOTENCY_KEY_REUSED,
+    STORY_FORK_POINT_INVALID,
     STORY_ARCHIVE_CORRUPTED,
     STORY_NOT_FOUND,
     STORY_PLAN_INVALID,
@@ -21,6 +22,9 @@ from app.schemas.response import ApiResponse
 from app.schemas.stories import (
     CreateStoryRequest,
     EpisodeState,
+    ForkStoryData,
+    ForkStoryRequest,
+    ForkStoryResponse,
     LatestNarration,
     MetricState,
     ReachedEnding,
@@ -50,6 +54,13 @@ from app.services.provider_errors import (
     provider_error_to_app_error,
 )
 from app.services.story_planner import StoryPlanner, StoryPlanningError
+from app.services.play_engine import PlayError
+from app.services.play_errors import play_error_to_app_error
+from app.services.story_fork import (
+    StoryForkPointError,
+    StoryForkSourceNotFound,
+    fork_story,
+)
 from app.services.story_store import (
     BlueprintCorruptedError,
     BlueprintStorageError,
@@ -314,6 +325,77 @@ def get_story_state(
                 )
                 for change in recent_changes
             ],
+        )
+    )
+
+
+@router.post(
+    "/{public_id}/fork",
+    response_model=ForkStoryResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Fork a story into a deterministic parallel replay",
+    responses={
+        404: {"model": ApiResponse, "description": "Source story not found"},
+        409: {"model": ApiResponse, "description": "Fork point or blueprint version conflict"},
+        500: {"model": ApiResponse, "description": "Stored story archive is corrupted"},
+    },
+)
+def fork_story_endpoint(
+    public_id: str,
+    request: ForkStoryRequest,
+    session: Session = Depends(get_db_session),
+) -> ForkStoryResponse:
+    try:
+        result = fork_story(session, public_id, request.from_episode)
+    except StoryForkSourceNotFound as exc:
+        raise AppError("story not found", code=STORY_NOT_FOUND, status_code=404) from exc
+    except BlueprintVersionError as exc:
+        raise AppError(
+            f"this story archive uses blueprint version {exc.stored}; "
+            f"this server supports version {exc.supported}",
+            code=STORY_VERSION_UNSUPPORTED,
+            status_code=409,
+        ) from exc
+    except StoryForkPointError as exc:
+        raise AppError(
+            "story cannot be forked from this episode",
+            code=STORY_FORK_POINT_INVALID,
+            status_code=409,
+        ) from exc
+    except BlueprintCorruptedError as exc:
+        raise AppError(
+            "this story archive is corrupted and cannot be opened",
+            code=STORY_ARCHIVE_CORRUPTED,
+            status_code=500,
+        ) from exc
+    except BlueprintStorageError as exc:
+        raise AppError(
+            "this story archive is corrupted and cannot be forked",
+            code=STORY_ARCHIVE_CORRUPTED,
+            status_code=500,
+        ) from exc
+    except PlayError as exc:
+        raise play_error_to_app_error(exc) from exc
+
+    return ForkStoryResponse(
+        data=ForkStoryData(
+            public_id=result.public_id,
+            source_public_id=result.source_public_id,
+            from_episode=result.from_episode,
+            replayed_choices=result.replayed_choices,
+            copied_narrations=result.copied_narrations,
+            status=result.status,
+            title=result.title,
+            episode_count=result.episode_count,
+            metrics=[
+                MetricState(metric_id=key, current_value=value)
+                for key, value in result.metrics
+            ],
+            episodes=[
+                EpisodeState(number=number, status=episode_status)
+                for number, episode_status in result.episodes
+            ],
+            last_sequence=result.last_sequence,
         )
     )
 

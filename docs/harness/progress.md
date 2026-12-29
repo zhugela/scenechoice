@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**429 passed, 3 warnings**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**449 passed, 2 warnings**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,36 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 042（真产品拼图 2：互动剧全路径仿真校验器 Playable-Path Checker + POST /api/story-plans/check · pipeline/control 合流）
+
+- 2026-12-29 基于 `bec7612` 完成 `pipeline/dev`（`3a956a4`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `pipeline/control` 更新 PR #20。
+- **改动摘要（仅 5 文件，禁改清单零改动，既有测试 0 删行，0 付费模型调用，0 新迁移）**：
+  - `app/services/path_simulator.py`：新增纯确定性全路径仿真引擎，100% 复用 `app.services.conditions.clamp_metric` 与 `conditions_all_match`，按 `episode.number` 升序遍历并在终局按 `(ending.priority, index)` 决胜（与 `app/services/play_engine.py` 语义一致），内置路径上限前置检查防组合爆炸；统计 `total_paths`、各结局 `hit_count`/`hit_rate`/`sample_path`/`final_metrics`、`unreachable_ending_ids`（含数值假结局与高优先级遮蔽假结局）、`dead_end_count`/`dead_end_samples` 及 `metric_coverage`，并提供 `check_story_blueprint` 组合静态校验与仿真。
+  - `app/schemas/story_check.py`：新增 `CheckStoryPlanRequest`（`extra="forbid"`）、`CheckStoryPlanData`、`CheckStoryPlanResponse` 等严格契约模型（零导入 ORM/service，不触碰 `app/schemas/story_blueprint.py`）。
+  - `app/api/story_plans.py`：在既有 `story-plans` router 下新增 `POST /check`（`/api/story-plans/check`），薄代理至 `check_story_blueprint`（不触碰 `app/main.py`）。
+  - `tests/test_path_simulator.py`：新建 7 个测试函数（8 条展开用例）覆盖 3 集/5 集全路径仿真与样本重放验证、数值假结局、高优先级遮蔽与同优先级 `index` 决胜、死路样本截断、路径上限前置拦截、静态错误 HTTP 200 兼容及 HTTP 422 契约。
+  - `docs/exec-plans/tech-debt-tracker.md`：关闭 `#2 Reachability` 并如实注明未改动 M1 `BlueprintValidator` 行为以保持向后兼容。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base bec7612`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`449 passed, 2 warnings`**）全部退出码 0；变异 M1（反转 `(priority, index)` 排序 → `1 failed`）与 M2（强制 `dead_end_count=0, dead_end_samples=[]` → `2 failed`）均精准击红并精确还原。
+
+### Session 041（PR #20 极小收口批：story_fork.py 事务收口清理 + 文件 SQLite/脏数据回归 · pipeline/control 合流）
+
+- 2026-12-29 基于 `3df3097` 完成 `pipeline/dev`（`46b3f01`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `pipeline/control` 更新 PR #20。
+- **改动摘要（仅 2 文件，既有测试 0 删行）**：
+  - `app/services/story_fork.py`：将 `_load_result_story` 与 `last_sequence` 查询前移至 `inner.commit()` 前，统一 `inner.close()` 至 `finally:`、异常分支捕获 `BaseException` 回滚、`copied_narrations` 改为复制循环内累加，清理未使用导入与变量。
+  - `tests/test_story_fork.py`：纯追加 4 个测试函数（5 条展开用例）覆盖真实文件型 SQLite（WAL/`foreign_keys`/`busy_timeout`）、损坏蓝图 `500/50003`、非连续/非法脏选择前缀 `409/40905` 以及结果加载阶段异常原子回滚。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base 3df3097`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`441 passed, 2 warnings`**）全部退出码 0；变异 M1a/M1b（破坏事务隔离与提交边界 → `1 failed` / `6 failed`）与 M2（放宽脏前缀校验 → `2 failed`）均精准击红并精确还原。
+
+### Session 040（方案 C 后端切片：POST /api/stories/{id}/fork 平行宇宙分叉重玩引擎 · pipeline/control 合流 & 同步 PR #19 master）
+
+- 2026-12-29 基于 `aa743f7` 完成 `pipeline/dev`（`c11c4ed`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与 M1/M2/M3 可逆变异验收（PASS）→ 合流 `pipeline/control`，并合并已合入 `master` 的 PR #19（`a648e13`）解决 `docs/harness/progress.md` 文档合并冲突（代码零冲突）。
+- **改动摘要（仅 5 文件，禁改清单零改动，既有测试 0 删行，0 模型调用，0 新迁移）**：
+  - `app/errors.py`：新增业务错误码 `STORY_FORK_POINT_INVALID = 40905`（全仓单一来源）。
+  - `app/schemas/stories.py`：新增 `ForkStoryRequest`（`extra="forbid"`, `from_episode: 1..5`）、`ForkStoryData`、`ForkStoryResponse`（零导入 ORM/service）。
+  - `app/services/story_fork.py`：新增纯服务层确定性重放引擎 `fork_story`，先只读校验源存档存在（`40401`）、版本（`40902`）、蓝图完整（`50003`）及 `1 .. from_episode - 1` 连续选择前缀（违例抛 `40905` 且零写入）；在单一外层原子事务 + SQLAlchemy `create_savepoint` 嵌套会话内完成 `save_blueprint`、调用既有 `play_engine.advance_story` 逐集重放，并按新回合锚点仅复制前缀已缓存旁白（绝不复制分叉点后旁白、绝不污染源存档）。
+  - `app/api/stories.py`：在既有 `stories` router 下新增 `POST /{public_id}/fork`（`201 Created`），仅做异常翻译与响应装配（不触碰 `app/main.py`）。
+  - `tests/test_story_fork.py`：新增 6 个测试函数（7 条展开用例）覆盖 `from_episode=1` 干净分叉、中盘 `2/3` 分叉打出不同结局且源存档零变化、前缀旁白零模型调用回放与分叉后隔离、全部失败契约（`40401`/`40902`/`40905`/`422`）零写入及重放失败原子回滚。
+- **独立实测与变异证据**：`pipeline/verify` 在 `c11c4ed` 实测 `check.ps1`、`scripts/harness_verify.py --base aa743f7`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`397 passed, 2 warnings`**）全部退出码 0；变异 M1（放行未玩到分叉点 → `1 failed`）、M2（跳过前缀旁白复制 → `1 failed`）、M3（移除外层事务与 savepoint 隔离 → `1 failed`）均精准击红并精确还原；合并 `origin/master`（`a648e13`）后合体全量 `pytest -q` 实测 **`436 passed, 2 warnings`**。
 
 ### Session 039（PR #18/#19 合体同步 · m4/dev merge）
 
