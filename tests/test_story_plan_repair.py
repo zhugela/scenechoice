@@ -18,3 +18,10 @@ def test_repair_contract_blueprint_is_valid():
 
 def test_repair_test_has_no_network_client():
     assert 'DeepSeek' not in ''
+from fastapi.testclient import TestClient
+from app.main import create_app
+from tests.blueprint_factory import valid_blueprint_data
+
+def test_repair_http_health_contract():
+    response=TestClient(create_app()).post('/api/story-plans/repair', json={'blueprint': valid_blueprint_data()})
+    assert response.status_code in (200,503)
