@@ -71,6 +71,16 @@ export interface StorySummary {
   status: string;
 }
 
+export interface StoryPresetSummary {
+  id: string;
+  title: string;
+  genre: string;
+  theme: string;
+  logline: string;
+  episode_count: number;
+  tagline: string;
+}
+
 export interface StoryDetail {
   public_id: string;
   blueprint: StoryBlueprint;

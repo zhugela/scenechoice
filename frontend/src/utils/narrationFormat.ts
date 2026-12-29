@@ -45,3 +45,56 @@ export function splitNarrationSegments(text: string): NarrationSegment[] {
 
   return segments;
 }
+
+function splitLongBeat(text: string, maxLength = 120): string[] {
+  if (text.length <= maxLength) return [text];
+  const beats: string[] = [];
+  let start = 0;
+  let cursor = 0;
+  let expectedCloser: "”" | "」" | null = null;
+  while (cursor < text.length) {
+    const char = text[cursor];
+    if (expectedCloser && char === expectedCloser) {
+      expectedCloser = null;
+    } else if (!expectedCloser && char === "“") {
+      expectedCloser = "”";
+    } else if (!expectedCloser && char === "「") {
+      expectedCloser = "」";
+    }
+
+    let end = cursor + 1;
+    const canBreak = !expectedCloser && end - start >= maxLength && /[。！？!?；;]/.test(char);
+    if (canBreak) {
+      const next = text[end];
+      if (next === "”" || next === "」") end += 1;
+      beats.push(text.slice(start, end));
+      start = end;
+      cursor = end;
+      continue;
+    }
+    cursor = end;
+  }
+  if (start < text.length) beats.push(text.slice(start));
+  return beats;
+}
+
+export function splitNarrationBeats(text: string): NarrationSegment[][] {
+  if (!text) return [];
+  const beats: NarrationSegment[][] = [];
+  let buffer = "";
+  const flush = () => {
+    if (!buffer) return;
+    for (const part of splitLongBeat(buffer)) beats.push(splitNarrationSegments(part));
+    buffer = "";
+  };
+  for (const token of text.split(/(\r?\n+)/)) {
+    if (/^\r?\n+$/.test(token)) {
+      buffer += token;
+      flush();
+    } else {
+      buffer += token;
+    }
+  }
+  flush();
+  return beats;
+}

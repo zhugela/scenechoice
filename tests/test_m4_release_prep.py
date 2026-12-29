@@ -276,3 +276,33 @@ def test_m5_1_frontend_minimal_theater_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_p0_frontend_immersion_and_preset_contracts() -> None:
+    src = ROOT / "frontend/src"
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    narration = (src / "utils/narrationFormat.ts").read_text(encoding="utf-8")
+    types = (src / "types.ts").read_text(encoding="utf-8")
+    api = (src / "api.ts").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    progress = (ROOT / "frontend/PROGRESS.md").read_text(encoding="utf-8")
+
+    assert "objective-strip" not in player
+    assert "consequence_hint" not in player
+    assert "第一幕" in player and "开场引子" in player
+    assert "narration-beat" in player and "splitNarrationBeats" in player
+    assert "export function splitNarrationBeats" in narration
+    assert "StoryPresetSummary" in types
+    assert "listPresets" in api and "/api/stories/presets" in api and "status === 404" in api
+    assert "startPreset" in api and "/start" in api
+    assert "loadPresets" in store and "startPreset" in store
+    assert "精选剧目" in create
+    assert "一句话写自己的剧（约 15 秒生成专属剧本，消耗一次模型）" in create
+    assert progress.strip()
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
