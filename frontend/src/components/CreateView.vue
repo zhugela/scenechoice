@@ -167,7 +167,7 @@ onMounted(async () => {
     </section>
 
     <section ref="listPanel" class="archive-section">
-      <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部</span></div>
+      <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部 <b v-if="store.stories.length" class="achievement-pill">已开演 {{ store.stories.length }} 部 · 已通关 {{ store.stories.filter((story) => story.status === 'completed').length }} 部</b></span></div>
       <div v-if="store.loadingList" class="muted">加载中…</div>
       <div v-else-if="filteredStories.length === 0" class="muted empty-archive">没有匹配的剧目</div>
       <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>

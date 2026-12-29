@@ -549,3 +549,19 @@ def test_o3_inspiration_capsules_and_checker_tools_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o4_ending_share_text_and_theatre_achievement_contracts() -> None:
+    src = ROOT / "frontend/src"
+    share = (src / "utils/shareLink.ts").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    assert "buildEndingShareText" in share and "copyText" in share
+    assert "复制战绩" in ending and "战绩已复制" in ending
+    assert "已开演" in create and "已通关" in create and "achievement-pill" in create
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
