@@ -864,8 +864,8 @@
 
 ### Session 030（M4-3 发布准备闭环）
 
-- 日期：2026-12-29；m4/dev 提交 01f1b0 + 修复 4dc7f3c，m4-review 复审 PASS，m4-verify 独立验收 PASS。
+- 日期：2026-12-29；m4/dev 提交 a01f1b0 + 修复 4dc7f3c，m4-review 复审 PASS，m4-verify 独立验收 PASS。
 - 合流：m4/control merge commit（当前 HEAD 见 git log），PR #19 继续开放。
-- 证据：前端 npm install/typecheck/build 全部 0；pytest **294 passed, 2 warnings**；发布专项 **30 passed**；compileall 通过；HTTP erify_m4_e2e.py PASS；Docker USER 与 verifier 错误契约变异均真实失败后还原，git diff/MUTATION 零残留。
+- 证据：前端 npm install/typecheck/build 全部 0；pytest **294 passed, 2 warnings**；发布专项 **30 passed**；compileall 通过；HTTP verify_m4_e2e.py PASS；Docker USER 与 verifier 错误契约变异均真实失败后还原，git diff/MUTATION 零残留。
 - 限制：Python Playwright/Chromium 未安装，390x844 浏览器阶段按脚本跳过；未调用真实 DeepSeek。
-- 状态：M4 用户可见功能继续按 R14 保持 locked，等待负责人读懂门。
+- 状态：M4 用户可见功能继续按 R14 保持 blocked，等待负责人读懂门。
