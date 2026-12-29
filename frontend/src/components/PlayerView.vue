@@ -109,6 +109,7 @@ onMounted(() => {
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("keydown", onKeydown);
   restorePosition();
+  onScroll();
 });
 onBeforeUnmount(() => {
   window.clearTimeout(saveTimer);
