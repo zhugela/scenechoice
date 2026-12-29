@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-28：271 passed）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：285 passed）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
@@ -17,6 +17,21 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 029（M4 流水线 · M4-1 手机竖屏 Vue 前端 + M4-2 FastAPI `/app` 静态挂载）
+
+- 日期：2026-12-29（分支 `m4/control`，代码合流自 `m4/dev` `d84ec1c`，基线 `bdbc429`）
+- 目标：完成 M4-1（手机竖屏 Vue 3 + TypeScript + Vite 前端升级，对齐 `POST /narrations/{seq}` 与 `/state.reached_ending`）与 M4-2（FastAPI `/app` 静态挂载、缺失 `frontend/dist` 优雅降级、防目录穿越，与旧 `/ui` 共存），严格走串行双门闭环（`m4-dev` → `m4-review` 至 PASS → `m4-verify` 至 PASS → `m4/control` → PR）。
+- 核心改动（3 笔提交：`3bd1a49`、`10cfdc5`、`d84ec1c`）：
+  - `frontend/`：`vite.config.ts` 改为 `base: "/app/"`、`build.outDir: "dist"`；`api.ts` 旁白改用 `POST`；`types.ts` 与 `stores/story.ts` 对齐 `reached_ending` 与 `#story=<id>` 只读刷新恢复；`m4-review`（Gemini Carbon High）首轮拦下两处阻塞真 bug——`[B-1]` 未开局 `ready`（全集 `planned`）存档 `currentEpisode` 误落最后一集导致剧透终章且点击必报 `400/40001`、`[B-2]` 异步切档/返列表导致 loading 锁死及跨存档串台调用 `POST /narrations/{seq}`——经 `m4-dev` 一次性修完并复审通过；新增 `frontend/README.md` 与 `frontend/.gitignore`。
+  - `app/main.py` & `tests/test_app_mount.py`：新增 `create_app(frontend_dist_dir: Path | None = None)` 支持 `/app`、`/app/`、`/app/assets/{asset_path:path}` 动态检查挂载；显式映射 `.js`/`.css` MIME 防 Windows 注册表拒载 ES Module；三重路径安全校验（`_is_safe_asset_path` + `.resolve().is_relative_to()` + `is_file()`）阻断目录穿越与 Windows 保留设备名；缺失 `frontend/dist` 或 `index.html` 时启动不崩溃并返回受控 `503`（零内部绝对路径泄露）；保留 `/ui`、`/`（307→`/ui`）、`/health` 与全部 `/api/*` 原样不变。
+- 独立验收证据（`m4-verify` 实跑 + `m4-control` 合流复跑，零付费模型调用）：
+  - 前端：`npm install` / `npm run typecheck` / `npm run build` 退出码全 `0`，`frontend/dist/index.html` 引用 `/app/assets/index-*.js` 与 `/app/assets/index-*.css`。
+  - 后端：`pytest -q` 改前 `271 passed` → 改后 **`285 passed, 2 warnings`**（新增 `tests/test_app_mount.py` 14 条用例），`compileall -q app tests` 退出码 `0`。
+  - 禁改清单（`play_engine.py`、`story_blueprint.py`、`alembic/`、`requirements.txt`）0 diff；既有测试 0 删除行；前端安全与防剧透扫描（`v-html`/`innerHTML`/`insertAdjacentHTML`/`alert(`/ `document.write`/`secret`）0 命中。
+  - **4 条独立变异测试全部打红并 SHA256 核对还原复绿**：M1 路径穿越防线放行 → `5 failed`；M2 缺失 `dist` 降级改 200 并拼绝对路径 → `4 failed`；M3 删除 `StoryState.reached_ending` → `vue-tsc` `TS2339` 退出码 `2`；M4 `.js` MIME 改 `text/plain` → `1 failed`；全部还原后 `git diff` 为空、全量复跑 `285 passed`。
+  - **真实无头 Chrome 手机竖屏（390×844）本地测试服实测**：零 JS console error / pageerror；列表/游玩/结局/最大字号下 `scrollWidth == 390 <= 390`；待开局存档 A 准确显示第 1 集并通过 `POST /play` 推进到第 2 集；已完结存档 B 渲染结局卡片与缓存旁白，`page.reload()` 后完整保留且 0 次模型调用；`/ui` 与 `/` 共存正常。
+- 状态：按 R14 规则，`sc-m4-01` 与 `sc-m4-02` 属用户可见功能，均挂 `blocked` 等负责人读懂门（R18 三问自检）；既往 M1/M2/M3 读懂门状态原样保留。
 
 ### Session 028（M3 第 5 批 · 存档结局卡片）
 
