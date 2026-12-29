@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -118,3 +119,11 @@ def test_readme_documents_m4_entrypoints_and_release_commands() -> None:
         "docker build",
     ):
         assert needle in readme
+
+
+def test_feature_list_is_valid_utf8_json_without_garbled_evidence() -> None:
+    feature_list = ROOT / "docs/harness/feature_list.json"
+    payload = json.loads(feature_list.read_text(encoding="utf-8"))
+    assert isinstance(payload.get("features"), list)
+    serialized = feature_list.read_text(encoding="utf-8")
+    assert "??" not in serialized

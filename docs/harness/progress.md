@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：285 passed）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：298 passed, 2 warnings）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml` + `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh`（在 git-bash 里跑；会装依赖 + 跑全部测试 + 打印启动命令）。`check.ps1` 当前有仓库根定位 bug，修复前请勿作为有效体检依据
 - 当前最高优先级未完成功能：`sc-m1-03` 负责人个人掌握验收（学习清单 6 项未勾）；M2 第 7/8/9 批（`sc-m2-07` 推进端点、`sc-m2-08` 版本契约、`sc-m2-09` 口径对齐）代码已完成并验证，**三批都在等负责人读懂门（队列 3 批）**；第 10 批（`sc-m2-10`）是纯收尾，无新用户可见行为，已 passing
@@ -17,6 +17,18 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 031（M4-4 · feature_list JSON 修复 + AI Review 噪声过滤）
+
+- 日期：2026-12-29（`m4/dev` 已先 fast-forward 对齐 `m4/control` `4b1e12b`）
+- 目标：修复 `feature_list.json` 的字面 `\\n` 尾缀与 M4-3 乱码证据；统一 AI Review 对锁文件、dist、node_modules、压缩产物的噪声判定；在 clip 前按 diff hunk 过滤并提示被过滤文件；整理前端硬规则为中文且保留兼容标识符；同步本栏验证基线。
+- 改动：
+  - `docs/harness/feature_list.json`：尾部恢复为标准 JSON；将 `106864d` 证据恢复为 UTF-8 中文；所有既有 `status` / `blocked_by` 原样保留。
+  - `scripts/ai_review.py`：新增 `_is_noise_path()`、`_path_priority()`、`filter_noise_diff()`；`changed_file_context()` 与 `collect_pr()` 共用噪声规则；非标准短 diff 原样保留；PR_SYSTEM 前端规则改为中文并保留 `v-html`、`reached_ending`、`non-blocking` 等兼容标识符。
+  - `tests/test_ai_review.py`：纯追加 3 组噪声/非标准 diff 回归测试；`tests/test_m4_release_prep.py`：纯追加 feature_list UTF-8 JSON 与乱码检查。
+- 验证：`pytest -q` → **298 passed, 2 warnings**；`pytest -q tests/test_ai_review.py tests/test_m4_release_prep.py` → **34 passed**；`compileall -q app tests scripts` 通过；feature_list `json.loads` → `JSON_OK`。
+- 约束：未改 `app/`、`frontend/src/`、`alembic/`、`requirements.txt`；既有测试删除行 0；未调用真实模型；R14 `blocked` 状态未变。
+- 下一步：由验收方执行至少两条独立变异，重点检查噪声过滤发生在 clip 前且截断提示的原有口径不变。
 
 ### Session 029（M4 流水线 · M4-1 手机竖屏 Vue 前端 + M4-2 FastAPI `/app` 静态挂载）
 

@@ -410,3 +410,67 @@ def test_step_summary_writer_appends(ai_review, tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(target))
     ai_review._write_step_summary("## report")
     assert target.read_text(encoding="utf-8") == "## report\n"
+
+
+def test_noise_paths_are_skipped_from_source_context(ai_review, tmp_path):
+    (tmp_path / "frontend/src").mkdir(parents=True)
+    (tmp_path / "frontend/src/App.vue").write_text("source vue", encoding="utf-8")
+    (tmp_path / "frontend/package-lock.json").write_text("lock", encoding="utf-8")
+    (tmp_path / "frontend/dist").mkdir(parents=True)
+    (tmp_path / "frontend/dist/app.js").write_text("bundle", encoding="utf-8")
+    (tmp_path / "vendor/node_modules").mkdir(parents=True)
+    (tmp_path / "vendor/node_modules/lib.py").write_text("vendor", encoding="utf-8")
+    (tmp_path / "frontend/src/app.min.js").write_text("minified", encoding="utf-8")
+
+    context = ai_review.changed_file_context(
+        [
+            "frontend/package-lock.json",
+            "frontend/dist/app.js",
+            "vendor/node_modules/lib.py",
+            "frontend/src/app.min.js",
+            "frontend/src/App.vue",
+        ],
+        tmp_path,
+    )
+
+    assert "source vue" in context
+    for marker in ("lock", "bundle", "vendor", "minified"):
+        assert marker not in context
+    assert ai_review._is_noise_path("frontend/package-lock.json")
+    assert ai_review._is_noise_path("packages/foo/dist/app.js")
+    assert ai_review._is_noise_path("packages/foo/node_modules/lib.js")
+    assert ai_review._is_noise_path("frontend/src/app.min.js")
+
+
+def test_filter_noise_diff_before_clip_preserves_sources_and_names_noise(ai_review, tmp_path, monkeypatch):
+    monkeypatch.setattr(ai_review, "MAX_DIFF_CHARS", 120)
+    diff = "\n".join(
+        [
+            "diff --git a/frontend/package-lock.json b/frontend/package-lock.json",
+            "+" + "lock" * 200,
+            "diff --git a/frontend/dist/app.js b/frontend/dist/app.js",
+            "+" + "bundle" * 200,
+            "diff --git a/frontend/src/App.vue b/frontend/src/App.vue",
+            "+const source = true",
+            "",
+        ]
+    )
+    path = tmp_path / "noise.diff"
+    path.write_text(diff, encoding="utf-8")
+
+    filtered, paths = ai_review.filter_noise_diff(diff)
+    assert "frontend/package-lock.json" in paths
+    assert "frontend/dist/app.js" in paths
+    assert "const source = true" in filtered
+    assert "lock" not in filtered and "bundle" not in filtered
+
+    context = ai_review.collect_pr(0, str(path))
+    assert "frontend/package-lock.json" in context
+    assert "frontend/dist/app.js" in context
+    assert "const source = true" in context
+    assert "本次 diff 已截断" not in context
+
+
+def test_filter_noise_diff_leaves_non_git_short_diff_unchanged(ai_review):
+    raw = '+"x" * 200\n'
+    assert ai_review.filter_noise_diff(raw) == (raw, [])

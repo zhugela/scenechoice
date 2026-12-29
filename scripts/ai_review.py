@@ -97,7 +97,12 @@ diff/日志里出现 `***REDACTED***` 是脚本自动脱敏的结果，不是源
 - 具体要补哪个测试（名字给出），断言什么
 
 没有内容的小节写「无」。
-Frontend hard rules: v-html innerHTML insertAdjacentHTML alert( document.write secret. Narration POST /api/stories/{id}/narrations/{seq}; state.latest_narration state.reached_ending. Missing dist is controlled 503. Truncated context is non-blocking only.
+前端与上下文硬规则（违反要报出来）：
+- `frontend/src/` 禁止 `v-html`、`innerHTML`、`insertAdjacentHTML`、`alert(`、`document.write`，也禁止读取或展示角色 `secret`。
+- 旁白生成唯一走 `POST /api/stories/{id}/narrations/{seq}`；刷新或重开只读
+  `state.latest_narration` 与 `state.reached_ending`，不得自动触发模型计费。
+- `/app` 静态挂载必须拦截目录穿越；缺失 dist 时返回受控 `503`，不崩溃、不泄露服务器绝对路径。
+- diff 被截断或上下文不完整时，只能作为非阻塞提示（non-blocking），不能写进阻塞问题。
 """
 
 CI_SYSTEM = """你是一个值班的高级工程师。CI 在 master 或 PR 上跑挂了，你要根据失败日志给出根因和最小修复路径。
@@ -181,6 +186,44 @@ MAX_FILE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 40_000
 
 
+def _is_noise_path(raw_path: str) -> bool:
+    """Return whether a path is generated dependency/build noise.
+
+    GitHub returns repository-relative paths while ``git diff`` headers use
+    ``a/`` and ``b/`` prefixes, so this helper deliberately normalizes both
+    separators and those optional prefixes before inspecting path components.
+    """
+
+    normalized = raw_path.replace("\\", "/").strip()
+    if normalized.startswith(("a/", "b/")):
+        normalized = normalized[2:]
+    normalized = normalized.lstrip("./")
+    parts = tuple(part for part in normalized.split("/") if part and part != ".")
+    if not parts:
+        return False
+    basename = parts[-1].lower()
+    if basename in {"package-lock.json", "yarn.lock", "pnpm-lock.yaml"}:
+        return True
+    if basename.endswith(".lock"):
+        return True
+    if "node_modules" in parts or "dist" in parts:
+        return True
+    return bool(re.search(r"\.min\.[^./]+$", basename))
+
+
+def _path_priority(raw_path: str) -> tuple[int, str]:
+    normalized = raw_path.replace("\\", "/")
+    if _is_noise_path(normalized):
+        return (99, normalized)
+    if normalized.startswith(("app/", "frontend/src/", "frontend/vite.config.", "scripts/", ".github/workflows/", "Dockerfile")):
+        return (0, normalized)
+    if normalized.startswith("tests/"):
+        return (1, normalized)
+    if normalized.startswith(("docs/", "README")) or normalized.endswith(".md"):
+        return (2, normalized)
+    return (1, normalized)
+
+
 def changed_file_context(paths: list[str], root: Path | None = None) -> str:
     """把改动文件的完整内容附在 diff 后面。
 
@@ -191,20 +234,8 @@ def changed_file_context(paths: list[str], root: Path | None = None) -> str:
     root = root or Path.cwd()
     chunks: list[str] = []
     total = 0
-    def priority(raw_path: str) -> tuple[int, str]:
-        normalized = raw_path.replace("\\", "/")
-        if normalized.startswith(("package-lock.json", "frontend/dist/", "node_modules/")):
-            return (99, normalized)
-        if normalized.startswith(("app/", "frontend/src/", "frontend/vite.config.", "scripts/", ".github/workflows/", "Dockerfile")):
-            return (0, normalized)
-        if normalized.startswith("tests/"):
-            return (1, normalized)
-        if normalized.startswith(("docs/", "README")) or normalized.endswith(".md"):
-            return (2, normalized)
-        return (1, normalized)
-
-    for raw_path in sorted(paths, key=priority):
-        if priority(raw_path)[0] >= 99:
+    for raw_path in sorted(paths, key=_path_priority):
+        if _path_priority(raw_path)[0] >= 99:
             continue
         path = root / raw_path
         if path.suffix not in SOURCE_SUFFIXES or not path.is_file():
@@ -224,6 +255,36 @@ def changed_file_context(paths: list[str], root: Path | None = None) -> str:
     return "\n\n## 改动文件当前完整内容（用来核对上下文，不要要求更多文件）\n\n" + "\n\n".join(chunks)
 
 
+def filter_noise_diff(diff: str) -> tuple[str, list[str]]:
+    """Remove generated file hunks before the diff consumes the clip budget.
+
+    A short non-git diff (for example ``+"x" * 200`` in a unit test) has no
+    ``diff --git`` header and is returned byte-for-byte unchanged.
+    """
+
+    headers = list(re.finditer(r"^diff --git .*$", diff, flags=re.MULTILINE))
+    if not headers:
+        return diff, []
+
+    kept: list[str] = []
+    filtered: list[str] = []
+    if headers[0].start() > 0:
+        kept.append(diff[: headers[0].start()])
+    for index, header in enumerate(headers):
+        end = headers[index + 1].start() if index + 1 < len(headers) else len(diff)
+        block = diff[header.start() : end]
+        first_line = block.splitlines()[0]
+        match = re.match(r"diff --git a/(.+) b/(.+)$", first_line)
+        candidates = [match.group(1), match.group(2)] if match else []
+        noise_path = next((path for path in candidates if _is_noise_path(path)), None)
+        if noise_path is not None:
+            if noise_path not in filtered:
+                filtered.append(noise_path)
+            continue
+        kept.append(block)
+    return "".join(kept), filtered
+
+
 def collect_pr(number: int, diff_file: str | None) -> str:
     context = ""
     if diff_file:
@@ -236,13 +297,21 @@ def collect_pr(number: int, diff_file: str | None) -> str:
         files = ", ".join(paths[:40])
         meta = redact(f"标题：{meta_d['title']}\nPR 描述：{meta_d['body'] or '(空)'}\n改动文件：{files}")
         context = changed_file_context(paths)
-    notice = ""
-    if len(diff) > MAX_DIFF_CHARS:
-        notice = (
-            f"⚠ 本次 diff 已截断：原始 {len(diff)} 字符，只送入 {MAX_DIFF_CHARS} 字符；"
-            "未送入的部分没有参与审查。\n\n"
+    filtered_diff, filtered_paths = filter_noise_diff(diff)
+    notices: list[str] = []
+    if filtered_paths:
+        notices.append(
+            "⚠ 已过滤噪声 diff 文件（未占用审查预算）：" + ", ".join(filtered_paths)
         )
-    return f"{notice}{meta}\n\n```diff\n{clip(redact(diff), MAX_DIFF_CHARS, 'diff')}\n```{context}"
+    if len(filtered_diff) > MAX_DIFF_CHARS:
+        notices.append(
+            f"⚠ 本次 diff 已截断：原始 {len(filtered_diff)} 字符，只送入 {MAX_DIFF_CHARS} 字符；"
+            "未送入的部分没有参与审查。"
+        )
+    notice = "\n\n".join(notices)
+    if notice:
+        notice += "\n\n"
+    return f"{notice}{meta}\n\n```diff\n{clip(redact(filtered_diff), MAX_DIFF_CHARS, 'diff')}\n```{context}"
 
 
 def _write_step_summary(body: str) -> None:
