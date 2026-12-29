@@ -299,3 +299,114 @@ def test_ignored_dot_prefixed_artifacts_and_markdown_link(
     assert report["ok"] is True
     assert report["links"]["broken_count"] == 0
     assert report["links"]["skipped_artifacts"] >= 4
+
+
+def test_m4_root_entries_are_whitelisted(harness_gc, tmp_path: Path) -> None:
+    repo = _make_minimal_repo(tmp_path)
+    (repo / "Dockerfile").write_text("FROM python:3.12\n", encoding="utf-8")
+    (repo / "frontend").mkdir()
+
+    result = harness_gc.scan_repo_hygiene(repo, {})
+
+    assert result.root_unexpected == []
+
+
+def test_frontend_dist_artifacts_are_ignored_in_paths_and_doc_links(
+    harness_gc, tmp_path: Path
+) -> None:
+    assert harness_gc.is_ignored_artifact_path("frontend/dist") is True
+    assert harness_gc.is_ignored_artifact_path("frontend/dist/assets/app.js") is True
+    assert harness_gc.is_ignored_artifact_path("./frontend/dist/index.html") is True
+
+    repo = _make_minimal_repo(tmp_path)
+    (repo / "docs" / "harness" / "frontend-note.md").write_text(
+        "Build output: [bundle](frontend/dist/assets/app.js)\n",
+        encoding="utf-8",
+    )
+
+    result = harness_gc.check_doc_links(repo)
+
+    assert result.broken_links == []
+    assert result.skipped_artifacts >= 1
+
+
+def _run_feature_check_cli(repo: Path) -> tuple[int, dict[str, object]]:
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(PROJECT_ROOT / "scripts" / "harness_gc.py"),
+            "--repo-root",
+            str(repo),
+            "--json",
+            "--check-features",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.returncode, json.loads(proc.stdout)
+
+
+@pytest.mark.parametrize("trailing", ["\n垃圾", "\n}"])
+def test_feature_list_trailing_garbage_fails_with_line_and_column(
+    tmp_path: Path, trailing: str
+) -> None:
+    repo = _make_minimal_repo(tmp_path)
+    feature_file = repo / "docs" / "harness" / "feature_list.json"
+    feature_file.write_text(feature_file.read_text(encoding="utf-8") + trailing, encoding="utf-8")
+
+    exit_code, payload = _run_feature_check_cli(repo)
+
+    assert exit_code == 1
+    errors = "\n".join(payload["features"]["errors"])
+    assert "invalid JSON" in errors
+    assert "line " in errors and ", column " in errors
+
+
+@pytest.mark.parametrize(
+    ("label", "mutate", "codepoint"),
+    [
+        ("replacement", lambda text: text.replace("Baseline", "Base\ufffdline"), "U+FFFD"),
+        ("nul", lambda text: text.replace("Baseline", "Base\x00line"), "U+0000"),
+        ("bell", lambda text: text.replace("Baseline", "Base\x07line"), "U+0007"),
+    ],
+)
+def test_feature_list_text_integrity_errors_include_location_and_codepoint(
+    tmp_path: Path, label: str, mutate, codepoint: str
+) -> None:
+    del label
+    repo = _make_minimal_repo(tmp_path)
+    feature_file = repo / "docs" / "harness" / "feature_list.json"
+    feature_file.write_text(mutate(feature_file.read_text(encoding="utf-8")), encoding="utf-8")
+
+    exit_code, payload = _run_feature_check_cli(repo)
+
+    assert exit_code == 1
+    errors = "\n".join(payload["features"]["errors"])
+    assert "line " in errors and ", column " in errors
+    assert codepoint in errors
+
+
+def test_feature_list_invalid_utf8_fails_with_line_and_column(tmp_path: Path) -> None:
+    repo = _make_minimal_repo(tmp_path)
+    feature_file = repo / "docs" / "harness" / "feature_list.json"
+    feature_file.write_bytes(feature_file.read_bytes() + b"\n\xff")
+
+    exit_code, payload = _run_feature_check_cli(repo)
+
+    assert exit_code == 1
+    errors = "\n".join(payload["features"]["errors"])
+    assert "invalid UTF-8" in errors
+    assert "line " in errors and ", column " in errors
+
+
+def test_feature_list_allows_crlf_and_tab_whitespace(harness_gc, tmp_path: Path) -> None:
+    repo = _make_minimal_repo(tmp_path)
+    feature_file = repo / "docs" / "harness" / "feature_list.json"
+    text = feature_file.read_text(encoding="utf-8")
+    feature_file.write_bytes(text.replace("  ", "\t").replace("\n", "\r\n").encode("utf-8"))
+
+    result, exit_code = harness_gc.run_gc(repo, check_features=True)
+
+    assert exit_code == 0
+    assert result["features"]["errors"] == []

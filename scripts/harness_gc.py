@@ -65,6 +65,7 @@ KNOWN_ROOT_FILES: frozenset[str] = frozenset(
     {
         "AGENTS.md",
         "CLAUDE.md",
+        "Dockerfile",
         "README.md",
         "PLAN.md",
         "requirements.txt",
@@ -87,6 +88,7 @@ EXPECTED_ROOT_ENTRIES: frozenset[str] = KNOWN_ROOT_FILES | frozenset(
         "app",
         "docs",
         "evals",
+        "frontend",
         "scripts",
         "tests",
     }
@@ -103,6 +105,7 @@ IGNORED_ARTIFACT_PREFIXES: tuple[str, ...] = (
     ".pytest-tmp",
     ".pytest_tmp",
     "node_modules",
+    "frontend/dist",
 )
 
 TEMP_JUNK_PATTERNS: tuple[str, ...] = (
@@ -369,9 +372,52 @@ def check_feature_list(repo_root: Path) -> tuple[FeatureCheckResult, dict[str, s
         return result, id_to_status
 
     try:
-        payload = json.loads(feature_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        result.errors.append(f"{result.file}: invalid JSON ({exc})")
+        raw = feature_path.read_bytes()
+    except OSError as exc:
+        result.errors.append(f"{result.file}: unable to read ({exc})")
+        return result, id_to_status
+
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        prefix = raw[: exc.start].decode("utf-8", errors="ignore")
+        line = prefix.count("\n") + 1
+        column = len(prefix.rsplit("\n", 1)[-1]) + 1
+        bad_byte = raw[exc.start] if exc.start < len(raw) else None
+        byte_label = f"0x{bad_byte:02X}" if bad_byte is not None else "EOF"
+        result.errors.append(
+            f"{result.file}: invalid UTF-8 at line {line}, column {column} "
+            f"(byte {byte_label}; {exc})"
+        )
+        return result, id_to_status
+
+    for index, char in enumerate(text):
+        codepoint = ord(char)
+        if char == "\ufffd" or (
+            (codepoint < 0x20 and char not in {"\r", "\n", "\t"})
+            or codepoint == 0x7F
+        ):
+            line = text.count("\n", 0, index) + 1
+            previous_newline = text.rfind("\n", 0, index)
+            column = index - previous_newline
+            if char == "\ufffd":
+                reason = "Unicode replacement character"
+            else:
+                reason = "illegal control character"
+            result.errors.append(
+                f"{result.file}: {reason} at line {line}, column {column} "
+                f"(U+{codepoint:04X})"
+            )
+    if result.errors:
+        return result, id_to_status
+
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError as exc:
+        result.errors.append(
+            f"{result.file}: invalid JSON at line {exc.lineno}, column {exc.colno} "
+            f"({exc.msg})"
+        )
         return result, id_to_status
 
     if not isinstance(payload, dict):
