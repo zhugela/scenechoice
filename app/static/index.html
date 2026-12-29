@@ -177,16 +177,15 @@ async function openStory(publicId) {
   } catch (error) { showError(error); }
 }
 
-function currentEpisode() {
-  if (!state.storyState) return null;
-  const active = state.storyState.episodes.find((ep) => ep.status === "in_progress");
-  const number = active ? active.number : state.storyState.episodes.length;
-  return state.story.episodes.find((ep) => ep.number === number) || state.story.episodes[0];
+function currentEpisode(story, storyState) {
+  const active = storyState.episodes.find((ep) => ep.status === "in_progress");
+  const number = active ? active.number : storyState.episodes.length;
+  return story.episodes.find((ep) => ep.number === number) || story.episodes[0];
 }
 
 function render() {
-  const story = state.story;
-  const storyState = state.storyState;
+  if (!state.storyState) return;
+  const { story, storyState } = state;
   const ending = storyState.reached_ending;
   const card = $("ending");
   card.replaceChildren();
@@ -230,7 +229,7 @@ function render() {
     $("episodes").appendChild(chip);
   });
 
-  const episode = currentEpisode();
+  const episode = currentEpisode(story, storyState);
   $("objective").replaceChildren();
   if (episode) {
     const box = document.createElement("div");

@@ -431,8 +431,13 @@ def load_story_state(
         .limit(1)
         .scalar_subquery()
     )
+    # uq_endings_story_key makes this lookup unique. Only replay the recorded
+    # event; never infer or persist an ending from current metrics on a read.
     reached_ending = session.scalar(
-        select(Ending).where(Ending.story_id == story.id, Ending.key == ending_key)
+        select(Ending)
+        .where(Ending.story_id == story.id, Ending.key == ending_key)
+        .order_by(Ending.id.desc())
+        .limit(1)
     )
     return StoryStateSnapshot(
         story=story,

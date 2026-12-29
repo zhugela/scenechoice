@@ -11,7 +11,7 @@ anchor (the ``choice_selected`` sequence), so clients learn the single value
 that addresses that turn.
 """
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -120,7 +120,6 @@ NARRATION_ERRORS = {
 async def get_narration(
     public_id: str,
     sequence: int,
-    response: Response,
     session: Session = Depends(get_db_session),
     client: CompletionClient = Depends(get_narration_client),
 ) -> NarrationResponse:
@@ -159,7 +158,6 @@ async def get_narration(
     except DeepSeekClientError as exc:
         raise provider_error_to_app_error(exc) from exc
 
-    response.headers["Cache-Control"] = "no-store"
     return NarrationResponse(
         data=NarrationData(
             public_id=public_id,

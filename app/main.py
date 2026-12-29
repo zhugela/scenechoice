@@ -1,11 +1,13 @@
-from fastapi import FastAPI
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, RedirectResponse
-from pathlib import Path
 from starlette.exceptions import HTTPException
 
 from app.config import get_settings
-from app.api.narrations import router as narrations_router
+from app.api.narrations import get_narration, router as narrations_router
 from app.api.play import router as play_router
 from app.api.stories import router as stories_router
 from app.api.story_plans import router as story_plans_router
@@ -23,7 +25,17 @@ def create_app() -> FastAPI:
     settings = get_settings()
     application = FastAPI(title=settings.app_name, debug=settings.debug)
 
-    application.middleware("http")(add_request_context)
+    @application.middleware("http")
+    async def apply_response_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await add_request_context(request, call_next)
+        # Both narration methods share this endpoint, even when validation
+        # or a dependency fails before the handler runs.
+        if request.scope.get("endpoint") is get_narration:
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     application.add_exception_handler(AppError, handle_app_error)
     application.add_exception_handler(HTTPException, handle_http_error)
     application.add_exception_handler(RequestValidationError, handle_validation_error)

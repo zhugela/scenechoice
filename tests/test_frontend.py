@@ -92,3 +92,16 @@ def test_ui_preserves_ending_card_and_narration_containers() -> None:
     assert '<div id="narration"></div>' in body
     assert '$("ending")' in body
     assert '$("narration")' in body
+
+
+def test_ui_render_returns_early_without_story_state() -> None:
+    import re
+
+    with TestClient(create_app()) as client:
+        body = client.get("/ui").text
+
+    assert re.search(
+        r"function\s+render\s*\(\s*\)\s*\{\s*"
+        r"if\s*\(\s*!\s*state\.storyState\s*\)\s*\{?\s*return\b",
+        body,
+    )

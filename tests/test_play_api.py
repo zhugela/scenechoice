@@ -568,3 +568,24 @@ def test_state_ending_survives_change_limit(api_client, session_factory) -> None
     data = response.json()["data"]
     assert [row["event_type"] for row in data["recent_state_changes"]] == ["story_status_changed"]
     assert data["reached_ending"]["ending_key"] == "comeback"
+
+
+def test_state_does_not_infer_ending_from_high_metrics_without_event(
+    api_client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    public_id = _create_story(session_factory)
+    _play_branch(api_client, public_id, "truth", turns=2)
+    before = _change_count(session_factory)
+
+    state = _state(api_client, public_id)
+
+    assert state["status"] == "in_progress"
+    assert _metrics(state)["reputation"] >= 70  # Already qualifies for comeback.
+    assert state["reached_ending"] is None
+    assert _change_count(session_factory) == before
+    with session_factory() as session:
+        assert session.scalar(
+            select(StoryStateChange.id).where(
+                StoryStateChange.event_type == "ending_reached"
+            )
+        ) is None

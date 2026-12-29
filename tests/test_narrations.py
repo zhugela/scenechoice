@@ -749,3 +749,60 @@ def test_post_model_failures_write_nothing(
     assert response.json()["code"] == code
     assert len(fake_client.calls) == len(outputs)
     assert _narration_count(session_factory) == 0
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_narration_lookup_and_validation_errors_are_not_cached(
+    api_client: TestClient, method: str
+) -> None:
+    for path, status in [
+        (_url("missing", 1), 404),
+        ("/api/stories/missing/narrations/invalid", 422),
+    ]:
+        response = api_client.request(method, path)
+        assert response.status_code == status
+        assert response.headers.get("Cache-Control") == "no-store"
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+@pytest.mark.parametrize(
+    "outputs, status",
+    [
+        ([" "] * 3, 422),
+        ([DeepSeekClientError("unavailable", retryable=False, status_code=502)], 502),
+        ([DeepSeekClientError("denied", retryable=False, status_code=401)], 503),
+    ],
+)
+def test_narration_generation_errors_are_not_cached(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+    method: str,
+    outputs: list[str | Exception],
+    status: int,
+) -> None:
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    fake_client.outputs = outputs.copy()
+
+    response = api_client.request(method, _url(public_id, sequence))
+
+    assert response.status_code == status
+    assert response.headers.get("Cache-Control") == "no-store"
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_narration_version_conflict_is_not_cached(
+    api_client: TestClient, session_factory: sessionmaker[Session], method: str
+) -> None:
+    public_id = _create_story(session_factory)
+    sequence = _advance(session_factory, public_id)
+    with session_factory() as session:
+        story = session.scalar(select(Story).where(Story.public_id == public_id))
+        story.blueprint_version = 0
+        session.commit()
+
+    response = api_client.request(method, _url(public_id, sequence))
+
+    assert response.status_code == 409
+    assert response.headers.get("Cache-Control") == "no-store"
