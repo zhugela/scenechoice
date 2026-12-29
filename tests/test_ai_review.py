@@ -563,3 +563,33 @@ def test_pr_system_has_m4_7_grading_and_context_boundaries(ai_review):
         "既有测试 0 删行",
     ):
         assert needle in ai_review.PR_SYSTEM
+
+
+def test_pr_system_uses_only_the_new_nonblocking_reference_structure(ai_review):
+    for forbidden in ("## 结论", "有阻塞问题", "## 阻塞问题", "## 非阻塞建议", "## 缺失的测试"):
+        assert forbidden not in ai_review.PR_SYSTEM
+    for heading in (
+        "## 改动概览",
+        "## 值得留意的地方（仅供参考，非阻塞）",
+        "## 可选补充测试",
+    ):
+        assert heading in ai_review.PR_SYSTEM
+    assert "最多列出 3 条" in ai_review.PR_SYSTEM
+    assert "最多列出 2 条" in ai_review.PR_SYSTEM
+    assert "永不下「阻塞/不许合并」定论" in ai_review.PR_SYSTEM
+
+
+def test_stub_mode_uses_the_new_three_section_reference_structure(ai_review, monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    monkeypatch.setenv("AI_REVIEW_STUB", "1")
+
+    output = ai_review.call_deepseek("system", "user")
+
+    assert "STUB" in output
+    assert "## 改动概览" in output
+    assert "## 值得留意的地方（仅供参考，非阻塞）" in output
+    assert "## 可选补充测试" in output
+    assert "## 阻塞问题" not in output
+    assert "有阻塞问题" not in output
+    assert "自动生成" in output
+    assert "自動生成" not in output

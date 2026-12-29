@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: scenechoice
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: SCENECHOICE_DATABASE_URL
+        value: sqlite:////var/data/scenechoice.db
+      - key: SCENECHOICE_TRUST_PROXY_HEADERS
+        value: "true"
+      - key: SCENECHOICE_CORS_ORIGINS
+        sync: false
+      - key: SCENECHOICE_DEEPSEEK_API_KEY
+        sync: false
+      - key: SCENECHOICE_RATE_LIMIT_ENABLED
+        value: "true"
+    disk:
+      name: scenechoice-data
+      mountPath: /var/data
+      sizeGB: 1

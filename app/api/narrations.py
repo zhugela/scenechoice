@@ -13,19 +13,23 @@ that addresses that turn.
 
 from typing import ClassVar
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.clients.deepseek import DeepSeekClient, DeepSeekClientError
 from app.config import get_settings
-from app.dependencies import get_db_session
+from app.dependencies import (
+    DEEPSEEK_API_KEY_HEADER,
+    get_db_session,
+    rate_limit_narration,
+    resolve_deepseek_api_key,
+)
 from app.errors import (
     AppError,
     NARRATION_EVENT_NOT_FOUND,
     NARRATION_REJECTED,
-    STORY_MODEL_NOT_CONFIGURED,
     STORY_NOT_FOUND,
     STORY_VERSION_UNSUPPORTED,
 )
@@ -89,18 +93,14 @@ class NarrationResponse(BaseModel):
     data: NarrationData
 
 
-def get_narration_client() -> CompletionClient:
+def get_narration_client(
+    x_deepseek_api_key: str | None = Header(default=None, alias=DEEPSEEK_API_KEY_HEADER),
+) -> CompletionClient:
     """Build the provider client, or fail with the shared not-configured code."""
     settings = get_settings()
-    api_key = settings.deepseek_api_key
-    if api_key is None or not api_key.get_secret_value().strip():
-        raise AppError(
-            "narration service is not configured",
-            code=STORY_MODEL_NOT_CONFIGURED,
-            status_code=503,
-        )
+    api_key = resolve_deepseek_api_key(x_deepseek_api_key)
     return DeepSeekClient(
-        api_key=api_key.get_secret_value(),
+        api_key=api_key,
         base_url=settings.deepseek_base_url,
         model=settings.deepseek_model,
         timeout=settings.deepseek_timeout_seconds,
@@ -135,6 +135,7 @@ NARRATION_ERRORS = {
 async def get_narration(
     public_id: str,
     sequence: int,
+    _: None = Depends(rate_limit_narration),
     session: Session = Depends(get_db_session),
     client: CompletionClient = Depends(get_narration_client),
 ) -> NarrationResponse:

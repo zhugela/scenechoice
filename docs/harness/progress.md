@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**470 passed, 2 warnings**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**488 passed, 2 warnings**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,25 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 047（拼图 3 后端：滑动窗口限流 + 用户自带 X-DeepSeek-API-Key + 公网部署配置 · backend/control 合流）
+
+- 2026-12-29 基于已同步 `origin/master`（`8112a48`，含 PR #24）的 `c25c7a3` 完成 `backend/dev`（`c5d6be9`）→ `backend/review` 安全审查拦截 B1/B2 → `backend/dev` 修复（`4f10c28`）→ `backend/review` 复审 PASS → `backend/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `backend/control` 更新 PR #25。
+- **改动摘要（14 文件，纯标准库零新依赖，禁改清单零改动，既有测试 0 删行）**：
+  - `app/errors.py` & `app/exception_handlers.py`：新增 `RATE_LIMITED = 42901`（单一来源），为 `AppError` 与 `error_response` 增加向后兼容可选 `headers` 透传。
+  - `app/config.py` & `.env.example`：新增 6 项可配置限流与反代信任参数（`rate_limit_enabled`、`rate_limit_window_seconds`、`rate_limit_story_create`、`rate_limit_narration`、`rate_limit_preset_start`、`trust_proxy_headers=False`）。
+  - `app/services/rate_limit.py`、`app/dependencies.py`、`app/main.py`、`app/api/stories.py`、`app/api/story_plans.py`、`app/api/narrations.py`：实现零框架耦合的纯内存滑动窗口限流器（`threading.Lock` + `deque` + 可注入 `clock`），挂载于 `application.state.rate_limiter`（每实例隔离，非全局单例）；默认不盲信 `X-Forwarded-For` 防伪造绕过；保护 4 个写/模型接口（`create_story` 采用路由级前置依赖确保先于 planner/DB 执行），超限返回 `429 / 42901` + `Retry-After` + `Cache-Control: no-store`；支持可选 `X-DeepSeek-API-Key` 请求头（`.strip()` 前严格校验原始长度 `<= 256` 与合法单行 ASCII，仅当次请求生效，绝不写库、不改全局 `settings`、不入日志、不回显明文），并加入 CORS `allow_headers`。
+  - `render.yaml` & `docs/DEPLOYMENT.md`：新增单容器 `Dockerfile` 公网一键部署配置与 5 分钟中文部署指南（含持久化卷、SQLite `-wal`/`-shm` 备份、反代与安全核查清单）。
+  - `tests/conftest.py` & `tests/test_production_guard.py`：隔离 6 个新环境变量（0 删行），新增 15 条展开用例覆盖全部限流、实例隔离、XFF 防伪造、前置依赖顺序、BYOK 注入/零泄露/原始控制字符与超长头 `422` 及 CORS 预检放行。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base c25c7a3`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`488 passed, 2 warnings`**）全部退出码 0；变异 M1（破坏 `trust_proxy_headers=False` 守卫 → `1 failed`）与 M2（跳过 BYOK 注入分支 → `9 failed`）均精准击红并精确还原。
+
+### Session 046（AI 审查脚本改为纯温和参考提示模式 · backend/control 合流）
+
+- 2026-12-29 基于 `c4765b9`（PR #23 已合入）完成 `backend/dev`（`6d91cf8`）→ `backend/review` 只读审查（PASS，零阻塞项）→ `backend/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `backend/control`。
+- **改动摘要（仅 2 文件，禁改清单零改动，既有测试 0 删行）**：
+  - `scripts/ai_review.py`：`PR_SYSTEM` 彻底移除 `## 结论`、`有阻塞问题`、`## 阻塞问题`、`## 非阻塞建议`、`## 缺失的测试`，精简为「`## 改动概览` / `## 值得留意的地方（仅供参考，非阻塞）`（最多 3 条）/ `## 可选补充测试`（最多 2 条）」三段纯温和参考提示结构，明确永不下「阻塞/不许合并」定论并平滑保留既有前端与 M4.7 参考边界锚点；`AI_REVIEW_STUB=1` 同步输出新三段结构与「自动生成」落款。
+  - `tests/test_ai_review.py`：纯追加 2 条测试（+30/-0）守住无旧阻塞标题、新三段结构、条数上限、永不下阻塞定论声明及 STUB 输出格式。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base c4765b9`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`472 passed, 2 warnings`**）全部退出码 0；变异 M1（插回 `## 阻塞问题` → `1 failed`）与 M2（STUB 回退旧格式 → `1 failed`）均精准击红并精确还原。
 
 ### Session 045（P0 后端沉浸体验升级：前情旁白记忆防失忆 + 3 部官方预置剧本接口 · backend/control 合流）
 

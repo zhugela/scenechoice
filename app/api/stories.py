@@ -5,7 +5,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.clients.deepseek import DeepSeekClientError
-from app.dependencies import get_db_session, get_story_planner
+from app.dependencies import (
+    get_db_session,
+    get_story_planner,
+    rate_limit_preset_start,
+    rate_limit_story_create,
+)
 from app.errors import (
     AppError,
     IDEMPOTENCY_IN_PROGRESS,
@@ -98,6 +103,7 @@ def _summary(story: Story) -> StorySummary:
     "",
     response_model=StoryCreatedResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_story_create)],
     summary="Generate and persist a complete story",
     responses={
         400: {"model": ApiResponse, "description": "Story model rejected the request"},
@@ -284,6 +290,7 @@ def get_story_presets() -> StoryPresetListResponse:
 )
 def start_story_preset(
     preset_id: str,
+    _: None = Depends(rate_limit_preset_start),
     session: Session = Depends(get_db_session),
 ) -> StoryCreatedResponse:
     try:

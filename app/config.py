@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     cors_origins: str = Field(
         default="http://localhost:5173,http://127.0.0.1:5173"
     )
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    rate_limit_story_create: int = Field(default=5, ge=1, le=1000)
+    rate_limit_narration: int = Field(default=20, ge=1, le=1000)
+    rate_limit_preset_start: int = Field(default=30, ge=1, le=1000)
+    trust_proxy_headers: bool = False
 
     @field_validator("cors_origins")
     @classmethod

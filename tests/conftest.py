@@ -21,8 +21,18 @@ def isolate_test_environment(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
         "SCENECHOICE_STORY_PLANNING_RETRY_BASE_SECONDS",
         "SCENECHOICE_STORY_PLANNING_RETRY_MAX_SECONDS",
         "SCENECHOICE_CORS_ORIGINS",
+        "SCENECHOICE_RATE_LIMIT_ENABLED",
+        "SCENECHOICE_RATE_LIMIT_WINDOW_SECONDS",
+        "SCENECHOICE_RATE_LIMIT_STORY_CREATE",
+        "SCENECHOICE_RATE_LIMIT_NARRATION",
+        "SCENECHOICE_RATE_LIMIT_PRESET_START",
+        "SCENECHOICE_TRUST_PROXY_HEADERS",
     ):
         monkeypatch.delenv(name, raising=False)
+
+    # Existing endpoint contract tests exercise provider behavior repeatedly;
+    # production-guard tests opt in explicitly to the new limiter.
+    monkeypatch.setenv("SCENECHOICE_RATE_LIMIT_ENABLED", "false")
 
     # Settings loads `.env` relative to cwd. A clean temp cwd prevents a
     # developer's local key from changing test behavior.
