@@ -45,3 +45,41 @@ export function splitNarrationSegments(text: string): NarrationSegment[] {
 
   return segments;
 }
+
+function splitLongBeat(text: string, maxLength = 120): string[] {
+  if (text.length <= maxLength) return [text];
+  const beats: string[] = [];
+  let start = 0;
+  let cursor = 0;
+  while (cursor < text.length) {
+    cursor += 1;
+    const shouldBreak = cursor - start >= maxLength && /[。！？!?；;]/.test(text[cursor - 1] ?? "");
+    if (shouldBreak || cursor === text.length) {
+      beats.push(text.slice(start, cursor));
+      start = cursor;
+    }
+  }
+  if (start < text.length) beats.push(text.slice(start));
+  return beats;
+}
+
+export function splitNarrationBeats(text: string): NarrationSegment[][] {
+  if (!text) return [];
+  const beats: NarrationSegment[][] = [];
+  let buffer = "";
+  const flush = () => {
+    if (!buffer) return;
+    for (const part of splitLongBeat(buffer)) beats.push(splitNarrationSegments(part));
+    buffer = "";
+  };
+  for (const token of text.split(/(\r?\n+)/)) {
+    if (/^\r?\n+$/.test(token)) {
+      buffer += token;
+      flush();
+    } else {
+      buffer += token;
+    }
+  }
+  flush();
+  return beats;
+}

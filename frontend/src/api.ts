@@ -5,6 +5,7 @@ import type {
   PlayOutcome,
   StoryDetail,
   StoryState,
+  StoryPresetSummary,
   StorySummary,
 } from "@/types";
 
@@ -58,6 +59,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   listStories: (limit = 20) => request<{ items: StorySummary[] }>(`/api/stories?limit=${limit}`),
+  listPresets: async (): Promise<StoryPresetSummary[]> => {
+    try {
+      const data = await request<{ items: StoryPresetSummary[] }>("/api/stories/presets");
+      return data.items;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return [];
+      return [];
+    }
+  },
+  startPreset: (presetId: string) =>
+    request<StorySummary>(`/api/stories/presets/${encodeURIComponent(presetId)}/start`, {
+      method: "POST",
+    }),
   createStory: (inspiration: string, episodeCount: 3 | 5) =>
     request<StorySummary>("/api/stories", {
       method: "POST",

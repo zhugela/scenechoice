@@ -53,10 +53,33 @@ onMounted(async () => {
         </div>
         <button class="shoot-button" type="button" :disabled="store.creating || store.opening" @click="submit()">{{ store.creating ? "生成中…" : "开拍 →" }}</button>
       </div>
-      <p class="muted model-note">会调用一次模型生成蓝图，之后每次选择由规则推进。</p>
+      <p class="muted model-note">一句话写自己的剧（约 15 秒生成专属剧本，消耗一次模型）</p>
       <ol v-if="store.creating || store.stages.some((stage) => stage.state !== 'pending')" class="stages">
         <li v-for="stage in store.stages" :key="stage.key" :class="stage.state"><span>{{ stage.state === "done" ? "✓" : stage.state === "active" ? "…" : "·" }}</span><span>{{ stage.label }}</span></li>
       </ol>
+    </section>
+
+    <section v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
+      <div class="preset-heading">
+        <h3>精选剧目 · 免等待直接开演</h3>
+        <span>3 秒入戏</span>
+      </div>
+      <div class="preset-grid">
+        <button
+          v-for="preset in store.presets"
+          :key="preset.id"
+          class="preset-card"
+          type="button"
+          :disabled="store.startingPresetId !== null || store.creating || store.opening"
+          @click="store.startPreset(preset.id)"
+        >
+          <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
+          <strong>{{ preset.title }}</strong>
+          <p>{{ preset.tagline }}</p>
+          <p>{{ preset.logline }}</p>
+          <span class="preset-play">{{ store.startingPresetId === preset.id ? "正在入戏…" : "直接开演 →" }}</span>
+        </button>
+      </div>
     </section>
 
     <section ref="listPanel" class="archive-section">

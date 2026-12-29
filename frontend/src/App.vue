@@ -34,6 +34,7 @@ onMounted(() => {
   applyTheme();
   applyFont();
   void store.loadStories();
+  void store.loadPresets();
   const initialStoryId = readStoryIdFromHash();
   if (initialStoryId) void store.openStory(initialStoryId);
 });

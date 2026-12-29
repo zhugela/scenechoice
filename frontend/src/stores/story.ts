@@ -6,6 +6,7 @@ import type {
   PlayOutcome,
   ReachedEnding,
   StoryBlueprint,
+  StoryPresetSummary,
   StoryState,
   StorySummary,
 } from "@/types";
@@ -67,6 +68,9 @@ export const useStoryStore = defineStore("story", {
   state: () => ({
     stories: [] as StorySummary[],
     loadingList: false,
+    presets: [] as StoryPresetSummary[],
+    loadingPresets: false,
+    startingPresetId: null as string | null,
     opening: false,
     /**
      * 当前打开的故事。blueprint 来自 /stories/{id}（不可变），state 来自 /state（可变进度）。
@@ -140,6 +144,38 @@ export const useStoryStore = defineStore("story", {
       }
     },
 
+    async loadPresets() {
+      this.loadingPresets = true;
+      try {
+        this.presets = await api.listPresets();
+      } catch {
+        this.presets = [];
+      } finally {
+        this.loadingPresets = false;
+      }
+    },
+
+    async startPreset(presetId: string) {
+      if (this.creating || this.opening || this.startingPresetId) return;
+      const activeSeq = viewSeq;
+      this.startingPresetId = presetId;
+      this.error = null;
+      try {
+        const created = await api.startPreset(presetId);
+        if (activeSeq !== viewSeq) return;
+        await this.openStory(created.public_id);
+        this.startingPresetId = null;
+        if (this.publicId === created.public_id) void this.loadStories();
+      } catch (error) {
+        if (activeSeq !== viewSeq) return;
+        this.error = `剧目暂时无法开演：${errorText(error)}`;
+      } finally {
+        if (activeSeq === viewSeq && this.startingPresetId === presetId) {
+          this.startingPresetId = null;
+        }
+      }
+    },
+
     async createStory(inspiration: string, episodeCount: 3 | 5) {
       if (this.creating || this.opening) return;
       const activeSeq = ++viewSeq;
@@ -190,6 +226,7 @@ export const useStoryStore = defineStore("story", {
       this.playing = false;
       this.narrating = false;
       this.forking = false;
+      this.startingPresetId = null;
       this.opening = true;
       try {
         const [detail, state] = await Promise.all([
@@ -373,6 +410,7 @@ export const useStoryStore = defineStore("story", {
       this.playing = false;
       this.narrating = false;
       this.forking = false;
+      this.startingPresetId = null;
       this.publicId = null;
       this.blueprint = null;
       this.storyState = null;
