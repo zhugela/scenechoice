@@ -2,9 +2,9 @@ import { defineStore } from "pinia";
 
 import { api, ApiError } from "@/api";
 import type {
-  EndingBlueprint,
   NarrationData,
   PlayOutcome,
+  ReachedEnding,
   StoryBlueprint,
   StoryState,
   StorySummary,
@@ -16,12 +16,24 @@ export type GenerationStage = {
   state: "pending" | "active" | "done";
 };
 
+export type FailedAction =
+  | { kind: "create" }
+  | { kind: "open"; publicId: string }
+  | { kind: "play"; publicId: string; choiceKey: string }
+  | { kind: "narration"; publicId: string; sequence: number };
+
+export type HomeFocus = "list" | "create";
+
 const DEFAULT_STAGES: GenerationStage[] = [
   { key: "request", label: "发送灵感", state: "pending" },
   { key: "model", label: "模型生成蓝图（约 10–30 秒）", state: "pending" },
   { key: "validate", label: "校验结构 + 故事规则", state: "pending" },
   { key: "save", label: "保存存档", state: "pending" },
 ];
+
+const STORY_HASH_PREFIX = "#story=";
+let viewSeq = 0;
+let narrateSeq = 0;
 
 function freshStages(): GenerationStage[] {
   return DEFAULT_STAGES.map((stage) => ({ ...stage }));
@@ -31,10 +43,31 @@ function errorText(error: unknown): string {
   return error instanceof ApiError ? error.label : String(error);
 }
 
+function syncStoryHash(publicId: string | null): void {
+  if (typeof window === "undefined") return;
+  const base = `${window.location.pathname}${window.location.search}`;
+  const target = publicId ? `${base}${STORY_HASH_PREFIX}${encodeURIComponent(publicId)}` : base;
+  window.history.replaceState(null, "", target);
+}
+
+export function readStoryIdFromHash(): string | null {
+  if (typeof window === "undefined") return null;
+  const hash = window.location.hash;
+  if (!hash.startsWith(STORY_HASH_PREFIX)) return null;
+  const raw = hash.slice(STORY_HASH_PREFIX.length).trim();
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
 export const useStoryStore = defineStore("story", {
   state: () => ({
     stories: [] as StorySummary[],
     loadingList: false,
+    opening: false,
     /**
      * 当前打开的故事。blueprint 来自 /stories/{id}（不可变），state 来自 /state（可变进度）。
      * 两者分开存，避免把「规则算出来的数」和「模型写的故事」混成一个对象。
@@ -42,18 +75,19 @@ export const useStoryStore = defineStore("story", {
     publicId: null as string | null,
     blueprint: null as StoryBlueprint | null,
     storyState: null as StoryState | null,
-    endingKey: null as string | null,
     narration: null as NarrationData | null,
     /** 生成故事时的分阶段状态：让用户看到「到哪一步了」，而不是干转圈。 */
     stages: freshStages(),
     creating: false,
     playing: false,
     narrating: false,
+    narratedThroughSequence: 0,
+    homeFocus: null as HomeFocus | null,
     error: null as string | null,
     /** 上次「新建」用的输入：重试时不必让用户再打一遍。 */
     lastCreate: null as null | { inspiration: string; episodeCount: 3 | 5 },
     /** 上一次失败的动作，界面用它决定「重试」按钮重试什么。 */
-    lastFailedAction: null as null | { kind: "create" } | { kind: "play"; choiceKey: string } | { kind: "narration" },
+    lastFailedAction: null as FailedAction | null,
   }),
 
   getters: {
@@ -61,20 +95,34 @@ export const useStoryStore = defineStore("story", {
       const storyState = state.storyState;
       const blueprint = state.blueprint;
       if (!storyState || !blueprint) return null;
-      const inProgress = storyState.episodes.find((episode) => episode.status === "in_progress");
-      const number = inProgress
-        ? inProgress.number
-        : (storyState.episodes[storyState.episodes.length - 1]?.number ?? 1);
+      const ordered = [...storyState.episodes].sort((a, b) => a.number - b.number);
+      const inProgress = ordered.find((episode) => episode.status === "in_progress");
+      const planned = ordered.find((episode) => episode.status === "planned");
+      const number =
+        inProgress?.number ??
+        planned?.number ??
+        ordered[ordered.length - 1]?.number ??
+        1;
       return blueprint.episodes.find((episode) => episode.number === number) ?? blueprint.episodes[0] ?? null;
     },
+    reachedEnding(state): ReachedEnding | null {
+      return state.storyState?.reached_ending ?? null;
+    },
     finished(state): boolean {
+      if (state.storyState?.reached_ending) return true;
+      if (state.storyState?.status === "completed") return true;
       const episodes = state.storyState?.episodes ?? [];
       return episodes.length > 0 && episodes.every((episode) => episode.status === "completed");
     },
-    ending(state): EndingBlueprint | null {
-      const key = state.endingKey;
-      if (!key || !state.blueprint) return null;
-      return state.blueprint.endings.find((ending) => ending.id === key) ?? null;
+    needsNarration(state): boolean {
+      if (state.narrating || state.playing) return false;
+      const storyState = state.storyState;
+      if (!storyState || storyState.status === "ready" || storyState.last_sequence <= 0) return false;
+      if (!state.narration) return true;
+      return (
+        state.narration.sequence < storyState.last_sequence &&
+        state.narratedThroughSequence < storyState.last_sequence
+      );
     },
   },
 
@@ -92,6 +140,9 @@ export const useStoryStore = defineStore("story", {
     },
 
     async createStory(inspiration: string, episodeCount: 3 | 5) {
+      if (this.creating || this.opening) return;
+      const activeSeq = ++viewSeq;
+      this.homeFocus = null;
       this.error = null;
       this.creating = true;
       this.lastFailedAction = null;
@@ -99,17 +150,19 @@ export const useStoryStore = defineStore("story", {
       this.stages = freshStages();
       this.stages[0].state = "active";
       const tick = window.setTimeout(() => {
-        if (this.stages[1]) this.stages[1].state = "active";
+        if (activeSeq === viewSeq && this.stages[1]) this.stages[1].state = "active";
       }, 800);
       try {
         const created = await api.createStory(inspiration, episodeCount);
+        if (activeSeq !== viewSeq) return;
+        this.stages[0].state = "done";
         this.stages[1].state = "done";
         this.stages[2].state = "done";
-        this.stages[3].state = "active";
         this.stages[3].state = "done";
         await this.openStory(created.public_id);
         await this.loadStories();
       } catch (error) {
+        if (activeSeq !== viewSeq) return;
         this.stages.forEach((stage) => {
           if (stage.state === "active") stage.state = "pending";
         });
@@ -121,57 +174,150 @@ export const useStoryStore = defineStore("story", {
       }
     },
 
+    /**
+     * 同时拉取 detail + state，全部成功后才原子切换展示态。
+     * 失败时保留原画面不变，避免残留上一份存档的过期旁白或半残状态。
+     * 刷新/重开只读 /state.latest_narration 与 /state.reached_ending，绝不自动 POST 旁白。
+     */
     async openStory(publicId: string) {
+      const requestSeq = ++viewSeq;
+      narrateSeq += 1;
+      this.homeFocus = null;
+      this.narratedThroughSequence = 0;
       this.error = null;
+      this.lastFailedAction = null;
+      this.playing = false;
+      this.narrating = false;
+      this.opening = true;
       try {
-        const detail = await api.storyDetail(publicId);
+        const [detail, state] = await Promise.all([
+          api.storyDetail(publicId),
+          api.storyState(publicId),
+        ]);
+        if (requestSeq !== viewSeq) return;
         this.publicId = publicId;
         this.blueprint = detail.blueprint;
-        this.endingKey = null;
-        await this.refreshState();
+        this.storyState = state;
+        this.narration = state.latest_narration;
+        this.playing = false;
+        this.narrating = false;
+        syncStoryHash(publicId);
       } catch (error) {
+        if (requestSeq !== viewSeq) return;
+        this.lastFailedAction = { kind: "open", publicId };
         this.error = errorText(error);
+      } finally {
+        if (requestSeq === viewSeq) {
+          this.opening = false;
+        }
       }
     },
 
-    async refreshState() {
-      if (!this.publicId) return;
-      const state = await api.storyState(this.publicId);
+    async refreshState(expectedPublicId?: string, expectedViewSeq?: number): Promise<boolean> {
+      const targetId = expectedPublicId ?? this.publicId;
+      const activeSeq = expectedViewSeq ?? viewSeq;
+      if (!targetId) return false;
+      const state = await api.storyState(targetId);
+      if (this.publicId !== targetId || activeSeq !== viewSeq) return false;
       this.storyState = state;
       this.narration = state.latest_narration;
+      return true;
     },
 
     async play(choiceKey: string) {
       if (!this.publicId || this.playing) return;
+      const targetId = this.publicId;
+      const activeSeq = viewSeq;
       this.error = null;
       this.playing = true;
+      this.narratedThroughSequence = 0;
       this.lastFailedAction = null;
+      let outcome: PlayOutcome;
       try {
-        const outcome: PlayOutcome = await api.play(this.publicId, choiceKey);
-        this.endingKey = outcome.ending_key;
-        await this.refreshState();
-        await this.loadStories();
-        await this.narrate(outcome.sequence);
+        outcome = await api.play(targetId, choiceKey);
       } catch (error) {
-        this.lastFailedAction = { kind: "play", choiceKey };
-        this.error = errorText(error);
-      } finally {
-        this.playing = false;
+        if (this.publicId === targetId && activeSeq === viewSeq) {
+          this.lastFailedAction = { kind: "play", publicId: targetId, choiceKey };
+          this.error = errorText(error);
+          this.playing = false;
+        }
+        return;
       }
+
+      if (this.publicId !== targetId || activeSeq !== viewSeq) {
+        return;
+      }
+
+      try {
+        const synced = await this.refreshState(targetId, activeSeq);
+        if (!synced) return;
+      } catch (error) {
+        if (this.publicId === targetId && activeSeq === viewSeq) {
+          this.lastFailedAction = { kind: "open", publicId: targetId };
+          this.error = `进度已推进，但刷新状态失败：${errorText(error)}`;
+        }
+        return;
+      } finally {
+        if (this.publicId === targetId && activeSeq === viewSeq) {
+          this.playing = false;
+        }
+      }
+
+      if (this.publicId !== targetId || activeSeq !== viewSeq) {
+        return;
+      }
+
+      void this.loadStories();
+      await this.narrate(outcome.sequence, targetId, activeSeq);
     },
 
-    async narrate(sequence: number) {
-      if (!this.publicId) return;
+    async narrate(sequence: number, expectedPublicId?: string, expectedViewSeq?: number) {
+      const targetId = expectedPublicId ?? this.publicId;
+      const activeSeq = expectedViewSeq ?? viewSeq;
+      if (!targetId || this.publicId !== targetId || activeSeq !== viewSeq) return;
+      const activeNarrateSeq = ++narrateSeq;
       this.narrating = true;
       this.lastFailedAction = null;
       try {
-        this.narration = await api.narration(this.publicId, sequence);
+        const data = await api.narration(targetId, sequence);
+        if (
+          this.publicId !== targetId ||
+          activeSeq !== viewSeq ||
+          activeNarrateSeq !== narrateSeq
+        ) {
+          return;
+        }
+        this.narration = data;
+        this.narratedThroughSequence = Math.max(
+          this.narratedThroughSequence,
+          sequence,
+          data.sequence,
+        );
+        if (this.storyState) {
+          this.storyState = {
+            ...this.storyState,
+            latest_narration: data,
+          };
+        }
       } catch (error) {
         // 推进已经成功、只是旁白没写出来：提示可以重试，不要把整局游戏判死。
-        this.lastFailedAction = { kind: "narration" };
+        if (
+          this.publicId !== targetId ||
+          activeSeq !== viewSeq ||
+          activeNarrateSeq !== narrateSeq
+        ) {
+          return;
+        }
+        this.lastFailedAction = { kind: "narration", publicId: targetId, sequence };
         this.error = `旁白没生成出来：${errorText(error)}`;
       } finally {
-        this.narrating = false;
+        if (
+          this.publicId === targetId &&
+          activeSeq === viewSeq &&
+          activeNarrateSeq === narrateSeq
+        ) {
+          this.narrating = false;
+        }
       }
     },
 
@@ -180,19 +326,35 @@ export const useStoryStore = defineStore("story", {
       if (!failed) return;
       if (failed.kind === "create" && this.lastCreate) {
         await this.createStory(this.lastCreate.inspiration, this.lastCreate.episodeCount);
-      } else if (failed.kind === "play") await this.play(failed.choiceKey);
-      else if (failed.kind === "narration" && this.storyState) {
-        await this.narrate(this.storyState.last_sequence);
+      } else if (failed.kind === "open") {
+        await this.openStory(failed.publicId);
+      } else if (failed.kind === "play") {
+        if (this.publicId !== failed.publicId) return;
+        await this.play(failed.choiceKey);
+      } else if (failed.kind === "narration") {
+        if (this.publicId !== failed.publicId) return;
+        await this.narrate(failed.sequence, failed.publicId, viewSeq);
       }
     },
 
-    backToList() {
+    backToList(focus: HomeFocus = "list") {
+      viewSeq += 1;
+      narrateSeq += 1;
+      this.homeFocus = focus;
+      this.narratedThroughSequence = 0;
+      this.opening = false;
+      this.playing = false;
+      this.narrating = false;
       this.publicId = null;
       this.blueprint = null;
       this.storyState = null;
       this.narration = null;
-      this.endingKey = null;
       this.error = null;
+      this.lastFailedAction = null;
+      syncStoryHash(null);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0 });
+      }
     },
   },
 });

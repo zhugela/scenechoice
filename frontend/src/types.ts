@@ -84,6 +84,21 @@ export interface NarrationData {
   model: string;
 }
 
+export interface ReachedEnding {
+  ending_key: string;
+  title: string;
+  summary: string;
+  category: string;
+}
+
+export interface UnlockedCharacterCard {
+  id: string;
+  name: string;
+  role: string;
+  goal: string;
+  hidden_truth: string;
+}
+
 export interface StoryState {
   public_id: string;
   status: string;
@@ -91,6 +106,8 @@ export interface StoryState {
   episodes: EpisodeState[];
   last_sequence: number;
   latest_narration: NarrationData | null;
+  reached_ending: ReachedEnding | null;
+  unlocked_character_cards?: UnlockedCharacterCard[] | null;
 }
 
 export interface PlayOutcome {

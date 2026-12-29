@@ -1,4 +1,4 @@
-name: AI Review
+﻿name: AI Review
 
 # 两件事：PR 开了就审查改动有没有问题；CI 挂了就诊断根因。
 # 没有配置 DEEPSEEK_API_KEY 时脚本打印 skipped 并退出 0，工作流保持绿，不会挡住合并。
@@ -12,7 +12,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["CI", "Frontend CI"]
     types: [completed]
 
 permissions:
