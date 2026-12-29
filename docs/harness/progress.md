@@ -9,14 +9,23 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**374 passed**）
-- 自动检查：push/PR 走 `.github/workflows/ci.yml`（含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**383 passed**）
+- 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
 - 当前阶段门：M1 已于 2026-12-29 通过；`sc-m1-03` 六项学习检查与六题口述验收完成，`sc-m1-04` 已置 `passing`
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 033（Harness L3/L6 防漂移加固与 CI 超时护栏升级 · pipeline/control 合流）
+
+- 2026-12-29 基于 `524af3b` 完成 `pipeline/dev`（`f7501df`）→ `pipeline/review` 只读审查（PASS，零阻塞项）→ `pipeline/verify` 独立实测与可逆变异验收（PASS）→ 合流 `pipeline/control`。
+- **改动摘要（仅 3 文件，禁改清单零改动，既有测试 0 删行）**：
+  - `.github/workflows/ci.yml`：为 `jobs.test` 增加 `timeout-minutes: 10` 超时护栏。
+  - `scripts/harness_gc.py`：兼容 M4 根目录合法项（`KNOWN_ROOT_FILES` 加入 Dockerfile、`EXPECTED_ROOT_ENTRIES` 加入 frontend、`IGNORED_ARTIFACT_PREFIXES` 加入 `frontend/dist`）；加固 `check_feature_list` 对非法 UTF-8、`U+FFFD` 替换字符、非法控制字符（除 CR/LF/Tab）以及非法 JSON（含尾随垃圾）的行列与码点报错阻断。
+  - `tests/test_harness_gc.py`：纯追加 6 个测试函数（9 条用例）覆盖 M4 白名单、`frontend/dist` 忽略、JSON 尾随垃圾行列报错、UTF-8 与控制字符拦截。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base 524af3b --forbid app/ alembic/ requirements.txt scripts/ai_review.py --check-test-deletions --json`（`ok=true`, `test_deletions=0`, `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`383 passed, 2 warnings`**）全部退出码 0；变异 M1（撤回 Dockerfile/frontend 白名单 → 1 failed）与 M2（撤回 `U+FFFD`/控制字符拦截 → 3 failed）均精准击红并精确还原。
 
 ### Session 032（PR #18 中间件叶子路由收口 + M1 阶段门文档同步 · pipeline/dev）
 
