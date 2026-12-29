@@ -9,7 +9,7 @@
 
 - 仓库根目录：`D:\zhugela-hub\scenechoice`
 - 标准启动路径：`.venv/Scripts/python.exe -m uvicorn app.main:app --reload`
-- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**470 passed, 2 warnings**）
+- 标准验证路径：`.venv/Scripts/python.exe -m pytest -q`（2026-12-29：**472 passed, 2 warnings**）
 - 自动检查：push/PR 走 `.github/workflows/ci.yml`（`timeout-minutes: 10`，含 `compileall` + 临时库 `alembic check` + `harness_gc.py` + `pytest -q`）+ `.github/workflows/ai-review.yml`（AI 审查 + CI 失败诊断），说明见 `docs/harness/ai-review.md`
 - 一键体检：`./docs/harness/init.sh [--skip-install]`（支持 `SKIP_INSTALL=1` 跳过离线/沙箱安装）；`powershell -File docs/harness/check.ps1`（已修复仓库根三层定位 bug 与 git 主工作树/PATH 回退）；批量验收：`python scripts/harness_verify.py [--base <ref>] [--forbid <path>...] [--check-test-deletions] [--json]`；防漂移检查：`python scripts/harness_gc.py --check-links --check-features [--json]`
 - 当前最高优先级未完成功能：M2/M3 共 10 项用户可见功能（`sc-m2-07/08/09/13/14`、`sc-m3-01/02/03/04/05`）代码与独立变异验收均已完成，**均按 R14 挂 `blocked` 等负责人读懂门**
@@ -17,6 +17,14 @@
 - M2 第 1 批数据层骨架（2026-11-15）：已建库验证；SQLAlchemy 2.1.8 + Alembic 1.20.1，迁移 `20261115_0001`，7 张业务表 + 1 张 Alembic 记账表，`alembic check` 无差异，121 passed
 
 ## 会话记录
+
+### Session 046（AI 审查脚本改为纯温和参考提示模式 · backend/control 合流）
+
+- 2026-12-29 基于 `c4765b9`（PR #23 已合入）完成 `backend/dev`（`6d91cf8`）→ `backend/review` 只读审查（PASS，零阻塞项）→ `backend/verify` 独立实测与 M1/M2 可逆变异验收（PASS）→ 合流 `backend/control`。
+- **改动摘要（仅 2 文件，禁改清单零改动，既有测试 0 删行）**：
+  - `scripts/ai_review.py`：`PR_SYSTEM` 彻底移除 `## 结论`、`有阻塞问题`、`## 阻塞问题`、`## 非阻塞建议`、`## 缺失的测试`，精简为「`## 改动概览` / `## 值得留意的地方（仅供参考，非阻塞）`（最多 3 条）/ `## 可选补充测试`（最多 2 条）」三段纯温和参考提示结构，明确永不下「阻塞/不许合并」定论并平滑保留既有前端与 M4.7 参考边界锚点；`AI_REVIEW_STUB=1` 同步输出新三段结构与「自动生成」落款。
+  - `tests/test_ai_review.py`：纯追加 2 条测试（+30/-0）守住无旧阻塞标题、新三段结构、条数上限、永不下阻塞定论声明及 STUB 输出格式。
+- **独立实测与变异证据**：`check.ps1`、`scripts/harness_verify.py --base c4765b9`（`ok=true`, `test_deletions=0`, 禁改清单零违例, 临时库 `alembic check` 无差异）、`scripts/harness_gc.py --check-links --check-features --json`（`ok=true`, `broken_count=0`, `errors=[]`）、全量 `pytest -q`（**`472 passed, 2 warnings`**）全部退出码 0；变异 M1（插回 `## 阻塞问题` → `1 failed`）与 M2（STUB 回退旧格式 → `1 failed`）均精准击红并精确还原。
 
 ### Session 045（P0 后端沉浸体验升级：前情旁白记忆防失忆 + 3 部官方预置剧本接口 · backend/control 合流）
 
