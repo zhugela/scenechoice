@@ -58,3 +58,37 @@ def test_ui_renders_reached_ending_separately_as_text() -> None:
     assert "card.append(title, summary)" in render
     assert "insertAdjacentHTML" not in body
     assert "outcome.ending_key" not in body
+
+
+def test_ui_renders_narration_meta_with_text_content_only() -> None:
+    with TestClient(create_app()) as client:
+        body = client.get("/ui").text
+
+    assert "innerHTML" not in body
+    assert "insertAdjacentHTML" not in body
+    narration_fn = body.split("function renderNarration(narration) {", 1)[1].split(
+        "async function play(", 1
+    )[0]
+    assert "meta.textContent" in narration_fn
+    assert "narration.sequence" in narration_fn
+    assert "narration.model" in narration_fn
+    assert "text.textContent = narration.text" in narration_fn
+    assert "box.replaceChildren(meta, text)" in narration_fn
+
+
+def test_ui_includes_mobile_viewport_meta() -> None:
+    with TestClient(create_app()) as client:
+        body = client.get("/ui").text
+
+    head = body.split("<head>", 1)[1].split("</head>", 1)[0]
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1"' in head
+
+
+def test_ui_preserves_ending_card_and_narration_containers() -> None:
+    with TestClient(create_app()) as client:
+        body = client.get("/ui").text
+
+    assert '<section id="ending" class="objective" hidden></section>' in body
+    assert '<div id="narration"></div>' in body
+    assert '$("ending")' in body
+    assert '$("narration")' in body
