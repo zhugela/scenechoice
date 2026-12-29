@@ -202,7 +202,10 @@ def is_placeholder_path(target: str) -> bool:
 
 def is_ignored_artifact_path(clean_target: str) -> bool:
     """Return True for gitignored local runtime/eval paths absent in fresh checkouts."""
-    normalized = clean_target.lstrip("./").rstrip("/")
+    normalized = clean_target
+    while normalized.startswith("./"):
+        normalized = normalized.removeprefix("./")
+    normalized = normalized.rstrip("/")
     for prefix in IGNORED_ARTIFACT_PREFIXES:
         if normalized == prefix or normalized.startswith(f"{prefix}/"):
             return True

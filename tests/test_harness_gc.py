@@ -2,14 +2,26 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
 import sys
 from pathlib import Path
 
-from scripts import harness_gc
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = PROJECT_ROOT / "scripts" / "harness_gc.py"
+
+
+@pytest.fixture(scope="module")
+def harness_gc():
+    spec = importlib.util.spec_from_file_location("harness_gc_script", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def _make_minimal_repo(root: Path) -> Path:
@@ -73,7 +85,7 @@ def _make_minimal_repo(root: Path) -> Path:
     return root
 
 
-def test_clean_repo_passes_all_checks(tmp_path: Path) -> None:
+def test_clean_repo_passes_all_checks(harness_gc, tmp_path: Path) -> None:
     repo = _make_minimal_repo(tmp_path)
 
     report, exit_code = harness_gc.run_gc(
@@ -88,7 +100,9 @@ def test_clean_repo_passes_all_checks(tmp_path: Path) -> None:
     assert report["features"]["errors"] == []
 
 
-def test_broken_link_fails_check_links_but_not_check_features(tmp_path: Path) -> None:
+def test_broken_link_fails_check_links_but_not_check_features(
+    harness_gc, tmp_path: Path
+) -> None:
     repo = _make_minimal_repo(tmp_path)
     (repo / "AGENTS.md").write_text(
         "# Agents\n- Broken code: `docs/QUALITY_SCORE.md`\n- Broken md: [x](docs/nope.md)\n",
@@ -111,7 +125,9 @@ def test_broken_link_fails_check_links_but_not_check_features(tmp_path: Path) ->
     assert code_features == 0
 
 
-def test_fenced_code_blocks_and_placeholders_are_ignored(tmp_path: Path) -> None:
+def test_fenced_code_blocks_and_placeholders_are_ignored(
+    harness_gc, tmp_path: Path
+) -> None:
     repo = _make_minimal_repo(tmp_path)
     (repo / "docs" / "sample.md").write_text(
         (
@@ -131,7 +147,7 @@ def test_fenced_code_blocks_and_placeholders_are_ignored(tmp_path: Path) -> None
 
 
 def test_feature_list_detects_passing_without_evidence_and_duplicates_and_bad_status(
-    tmp_path: Path,
+    harness_gc, tmp_path: Path
 ) -> None:
     repo = _make_minimal_repo(tmp_path)
     bad_features = {
@@ -190,7 +206,7 @@ def test_feature_list_detects_passing_without_evidence_and_duplicates_and_bad_st
 
 
 def test_hygiene_advisories_surface_entropy_without_failing_ci_checks(
-    tmp_path: Path,
+    harness_gc, tmp_path: Path
 ) -> None:
     repo = _make_minimal_repo(tmp_path)
     # Create root temp junk, unexpected folder, and an archivable active plan.
@@ -238,7 +254,9 @@ def test_cli_json_and_exit_codes_via_subprocess(tmp_path: Path) -> None:
     assert payload["links"]["broken_count"] == 0
 
 
-def test_missing_or_invalid_feature_list_fails_check_features(tmp_path: Path) -> None:
+def test_missing_or_invalid_feature_list_fails_check_features(
+    harness_gc, tmp_path: Path
+) -> None:
     repo = _make_minimal_repo(tmp_path)
     feature_file = repo / "docs" / "harness" / "feature_list.json"
     feature_file.write_text("{not valid json", encoding="utf-8")
@@ -251,3 +269,33 @@ def test_missing_or_invalid_feature_list_fails_check_features(tmp_path: Path) ->
     report_missing, exit_code_missing = harness_gc.run_gc(repo, check_features=True)
     assert exit_code_missing == 1
     assert any("missing required state file" in err for err in report_missing["features"]["errors"])
+
+
+def test_ignored_dot_prefixed_artifacts_and_markdown_link(
+    harness_gc, tmp_path: Path
+) -> None:
+    assert harness_gc.is_ignored_artifact_path(".venv/Scripts/python.exe") is True
+    assert harness_gc.is_ignored_artifact_path("./.venv/bin/python") is True
+    assert harness_gc.is_ignored_artifact_path("././.venv/bin/python") is True
+    assert harness_gc.is_ignored_artifact_path(".pytest_cache/v") is True
+    assert harness_gc.is_ignored_artifact_path(".pytest-tmp/x") is True
+    assert harness_gc.is_ignored_artifact_path("app/main.py") is False
+
+    repo = _make_minimal_repo(tmp_path)
+    (repo / "docs" / "env_note.md").write_text(
+        (
+            "# Env Note\n"
+            "- Python: [venv](.venv/Scripts/python.exe)\n"
+            "- Cache: [cache](./.pytest_cache/v)\n"
+            "- Temp: [tmp](.pytest-tmp/x)\n"
+        ),
+        encoding="utf-8",
+    )
+
+    report, exit_code = harness_gc.run_gc(
+        repo, check_links=True, check_features=True
+    )
+    assert exit_code == 0
+    assert report["ok"] is True
+    assert report["links"]["broken_count"] == 0
+    assert report["links"]["skipped_artifacts"] >= 4
