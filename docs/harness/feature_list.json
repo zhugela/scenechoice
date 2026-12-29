@@ -458,7 +458,8 @@
       "evidence": [
         "2026-12-29 m4-verify 与 m4-control 实跑全量 pytest -q：271 → 285 passed, 2 warnings（新增 tests/test_app_mount.py 14 条，既有测试 0 删除行），compileall 退出码 0",
         "2026-12-29 禁改清单（play_engine.py/story_blueprint.py/alembic/requirements.txt）0 diff",
-        "2026-12-29 三条后端独立变异全部打红并 SHA256 还原复绿：M1 放行路径穿越 → 5 failed；M2 缺失 dist 改 200 拼绝对路径 → 4 failed；M4 .js MIME 改 text/plain → 1 failed；还原后 285 passed"
+        "2026-12-29 三条后端独立变异全部打红并 SHA256 还原复绿：M1 放行路径穿越 → 5 failed；M2 缺失 dist 改 200 拼绝对路径 → 4 failed；M4 .js MIME 改 text/plain → 1 failed；还原后 285 passed",
+        "2026-12-29 M4-3 ?? 106864d ?? m4/control ???Frontend CI?Python CI?AI Review ????289 passed????? R14 blocked?????? M4 ???"
       ],
       "notes": "按 R14 挂 blocked 等负责人读懂门。frontend/dist 产物在 frontend/.gitignore 忽略不入仓，CI 无需先跑 npm build 即可全绿。"
     }

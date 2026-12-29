@@ -854,3 +854,10 @@
   - `pip-install-*` / `pip-build-tracker-*` / `pip-ephem-wheel-cache-*` 等空目录、`pytest-of-Administrator`（pytest 临时目录）、`.venv.new/` 均已删除，根目录干净。
   - `AGENTS.md` 第 27 行的"current task is adding a validator rule that rejects duplicate character_ids"曾过时（`a6b08cf` 已做），本轮已改为"该规则已完成"，指向学习清单下一项。
 - 下一步最佳动作：做 `sc-m1-03`——打开 `docs/learning/scenechoice-m1-learning-review.md`，按 6 项逐条自查勾选，再脱稿讲一遍 M1 数据流
+
+### Session 030（M4-3 工作流与发布准备）
+- 基线 `ef7cda1` 上接手反重力未完成的 M4-3，提交 `106864d` 已合入 `m4/control` 并推送 `origin/m4/control`，PR #19 已更新。
+- 新增独立 `Frontend CI`，补齐前端 typecheck/build、安全扫描、真实 `/app` 挂载冒烟。升级 AI Review 的 `.ts/.vue/.css/.html` 源码上下文排序、M4 规则和 `GITHUB_STEP_SUMMARY`。
+- 新增 `scripts/verify_m4_e2e.py`、多阶段非 root `Dockerfile`、`.dockerignore`、发布准备测试。
+- 本地验证：前端 typecheck/build 通过，`pytest -q` 为 **289 passed, 2 warnings**，`compileall` 通过，一键 `/app` 烟测通过；两条独立变异均按预期打红并还原复绿。
+- GitHub PR #19 三路检查已通过：Python CI、Frontend CI、AI Review 均 pass。下一步等待负责人审阅并合并 PR，未直接改动 `master`。
