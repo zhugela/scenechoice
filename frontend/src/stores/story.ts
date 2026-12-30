@@ -35,8 +35,15 @@ const DEFAULT_STAGES: GenerationStage[] = [
 ];
 
 const STORY_HASH_PREFIX = "#story=";
+const AUTOSAVE_STORY_KEY = "sc-autosave-story";
 let viewSeq = 0;
 let narrateSeq = 0;
+
+export function readAutosaveStoryId(): string | null {
+  if (typeof window === "undefined") return null;
+  const value = window.localStorage.getItem(AUTOSAVE_STORY_KEY)?.trim();
+  return value || null;
+}
 
 function freshStages(): GenerationStage[] {
   return DEFAULT_STAGES.map((stage) => ({ ...stage }));
@@ -255,6 +262,7 @@ export const useStoryStore = defineStore("story", {
         this.narration = state.latest_narration;
         this.playing = false;
         this.narrating = false;
+        window.localStorage.setItem(AUTOSAVE_STORY_KEY, publicId);
         syncStoryUrl(publicId);
       } catch (error) {
         if (requestSeq !== viewSeq) return;

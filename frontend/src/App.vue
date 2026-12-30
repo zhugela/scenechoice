@@ -4,12 +4,15 @@ import { onMounted, ref, watch } from "vue";
 import CreateView from "@/components/CreateView.vue";
 import ApiKeyDialog from "@/components/ApiKeyDialog.vue";
 import PlayerView from "@/components/PlayerView.vue";
-import { readStoryIdFromHash, useStoryStore } from "@/stores/story";
+import { readAutosaveStoryId, readStoryIdFromHash, useStoryStore } from "@/stores/story";
 import { readLaunchTarget, syncStoryUrl } from "@/utils/shareLink";
 import { getActiveApiKey } from "@/utils/apiKeyStorage";
 import { readSoundEnabled, saveSoundEnabled } from "@/utils/soundCue";
 
 const store = useStoryStore();
+type Screen = "splash" | "menu" | "home" | "play";
+const screen = ref<Screen>("splash");
+const menuNotice = ref("");
 type Theme = "dark" | "light";
 const FONT_STEPS = [15, 17, 20];
 const savedTheme = localStorage.getItem("sc-theme");
@@ -48,8 +51,22 @@ function toggleSound() {
   saveSoundEnabled(soundEnabled.value);
 }
 function cyclePace() { const values: Pace[] = ["normal", "fast", "instant"]; pace.value = values[(values.indexOf(pace.value) + 1) % values.length]; localStorage.setItem("sc-pace", pace.value); }
+function enterMenu() { screen.value = "menu"; menuNotice.value = ""; }
+function startNewGame() { menuNotice.value = ""; store.backToList("create"); screen.value = "home"; }
+async function continueGame() {
+  const savedId = readAutosaveStoryId();
+  if (!savedId) { menuNotice.value = "还没有可继续的存档，先开始一局新故事吧。"; return; }
+  menuNotice.value = "";
+  screen.value = "play";
+  await store.openStory(savedId);
+  if (!store.publicId) { screen.value = "menu"; menuNotice.value = "最近存档暂时无法打开，请稍后重试。"; }
+}
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
+watch(() => store.publicId, (publicId) => {
+  if (publicId) screen.value = "play";
+  else if (screen.value === "play") screen.value = "menu";
+});
 onMounted(async () => {
   applyTheme();
   applyFont();
@@ -58,9 +75,11 @@ onMounted(async () => {
   const launch = readLaunchTarget();
   const initialStoryId = launch.storyId ?? readStoryIdFromHash();
   if (initialStoryId) {
+    screen.value = "play";
     await store.openStory(initialStoryId);
     if (!store.publicId) syncStoryUrl(null);
   } else if (launch.presetId) {
+    screen.value = "play";
     await store.startPreset(launch.presetId);
     if (!store.publicId) syncStoryUrl(null);
   }
@@ -69,6 +88,22 @@ onMounted(async () => {
 
 <template>
   <div class="shell">
+    <section v-if="screen === 'splash'" class="start-screen" aria-label="游戏启动页">
+      <p class="brand-kicker">幕择 · SCENECHOICE</p>
+      <h1>每一次选择，都会留下回声。</h1>
+      <p class="muted">一款由你决定走向的互动叙事游戏。</p>
+      <button class="primary start-button" type="button" @click="enterMenu">开始游戏</button>
+    </section>
+    <section v-else-if="screen === 'menu'" class="main-menu" aria-label="主菜单">
+      <p class="brand-kicker">幕择 · SCENECHOICE</p>
+      <h1>主菜单</h1>
+      <div class="menu-actions">
+        <button class="primary" type="button" @click="continueGame">继续游戏</button>
+        <button class="ghost" type="button" @click="startNewGame">新游戏</button>
+      </div>
+      <p v-if="menuNotice" class="muted menu-notice" role="status">{{ menuNotice }}</p>
+    </section>
+    <template v-else>
     <header v-if="!store.publicId" class="topbar">
       <h1>幕择 <span>SCENECHOICE</span></h1>
       <button class="ghost topbar-btn key-entry" type="button" title="设置 DeepSeek Key" @click="openApiKeyDialog">Key<span v-if="hasApiKey" class="key-dot" aria-label="已填写"></span></button>
@@ -98,7 +133,8 @@ onMounted(async () => {
       @toggle-sound="toggleSound"
       @cycle-pace="cyclePace"
     />
-    <CreateView v-else />
+    <CreateView v-else-if="screen === 'home'" />
     <ApiKeyDialog :open="apiKeyDialogOpen" :has-api-key="hasApiKey" @close="apiKeyDialogOpen = false" @saved="onApiKeySaved" />
+    </template>
   </div>
 </template>
