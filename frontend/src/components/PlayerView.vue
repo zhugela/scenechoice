@@ -170,6 +170,23 @@ function choose(choiceKey: string): void {
       <button class="ghost drawer-trigger sound-entry" type="button" :aria-label="props.soundEnabled ? '关闭音效' : '开启音效'" :aria-pressed="props.soundEnabled" @click="emit('toggle-sound')">{{ props.soundEnabled ? "🔊" : "🔇" }}</button>
     </header>
 
+    <div class="play-workbench">
+      <aside class="episode-rail" aria-label="剧集进度">
+        <span class="eyebrow">剧集进度</span>
+        <strong class="episode-rail-title">{{ store.blueprint?.title }}</strong>
+        <ol class="episode-list">
+          <li
+            v-for="number in episodeProgress.total"
+            :key="number"
+            :class="{ active: number === episodeProgress.current, completed: number < episodeProgress.current }"
+          >
+            <span>{{ String(number).padStart(2, "0") }}</span>
+            <b>第 {{ number }} 集</b>
+            <small>{{ number < episodeProgress.current ? "已完成" : number === episodeProgress.current ? "正在演出" : "未解锁" }}</small>
+          </li>
+        </ol>
+      </aside>
+
     <div class="progress-thread" aria-label="当前指标">
       <div v-for="metric in metrics" :key="metric.key" class="thread-metric">
         <div class="thread-label"><span>{{ metric.name }}</span><b>{{ metric.value }}</b></div>
@@ -289,6 +306,21 @@ function choose(choiceKey: string): void {
         </div>
       </section>
     </main>
+
+      <aside class="story-info-rail" aria-label="剧集资料">
+        <span class="eyebrow">剧集资料</span>
+        <h2>{{ store.blueprint?.genre }}</h2>
+        <p>{{ store.blueprint?.theme }}</p>
+        <div class="info-divider"></div>
+        <span class="eyebrow">本集目标</span>
+        <p class="info-objective">{{ episode?.objective ?? "等待下一幕" }}</p>
+        <div class="info-divider"></div>
+        <span class="eyebrow">登场人物</span>
+        <ul class="info-cast">
+          <li v-for="character in store.blueprint?.characters?.slice(0, 4) ?? []" :key="character.id">{{ character.name }}</li>
+        </ul>
+      </aside>
+    </div>
 
     <StoryDrawer
       v-if="store.blueprint && store.storyState"
