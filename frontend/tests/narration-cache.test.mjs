@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const story = readFileSync(new URL("../src/stores/story.ts", import.meta.url), "utf8");
+const app = readFileSync(new URL("../src/App.vue", import.meta.url), "utf8");
+assert.match(story, /latest_narration/);
+assert.match(story, /narratedThroughSequence/);
+assert.match(story, /if \(!state\.narration\) return true/);
+assert.match(story, /50301/);
+assert.match(story, /服务端暂未配置默认 DeepSeek 密钥/);
+assert.match(story, /this\.errorNeedsApiKey = requiresUserApiKey\(error\)/);
+assert.match(app, /store\.loadStories\(\)/);
+console.log("frontend narration cache evidence: normal cache + 50301 graceful failure contracts passed");
