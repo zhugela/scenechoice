@@ -79,13 +79,13 @@ onMounted(async () => {
 
 <template>
   <main class="home-view">
-    <section class="home-hero">
+    <section id="home-home" class="home-hero">
       <div class="brand-kicker">幕择 · SCENECHOICE</div>
       <h2>写一句灵感，演完一部互动短剧。</h2>
       <p>规则决定走向与结局，AI 只负责把这一幕写活。</p>
     </section>
 
-    <section v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
+    <section id="home-featured" v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
       <div class="preset-heading">
         <h3>精选剧目 · 免等待直接开演</h3>
         <span>3 秒入戏</span>
@@ -113,7 +113,7 @@ onMounted(async () => {
         </article>
       </div>
     </section>
-    <section class="inspiration-card">
+    <section id="home-create" class="inspiration-card">
       <label for="inspiration">你的灵感</label>
       <textarea id="inspiration" ref="inspirationInput" v-model="inspiration" maxlength="500" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" :disabled="busy" />
       <div class="create-bar">
@@ -161,7 +161,7 @@ onMounted(async () => {
 
 
 
-    <section ref="listPanel" class="archive-section">
+    <section id="home-archive" ref="listPanel" class="archive-section">
       <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部</span></div>
       <div v-if="store.loadingList" class="muted">加载中…</div>
       <div v-else-if="filteredStories.length === 0" class="muted empty-archive">没有匹配的剧目</div>

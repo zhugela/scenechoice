@@ -44,6 +44,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: 240px; poi
 .topbar h1 { flex: 1; min-width: 0; margin: 0; font-size: 16px; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar h1 span { color: var(--dim); font-size: 11px; letter-spacing: .12em; }
 .topbar-btn { flex-shrink: 0; min-height: 40px; min-width: 40px; padding: 6px 10px; display: inline-flex; align-items: center; justify-content: center; }
+.desktop-home-nav { display: none; }
 .key-entry { display: inline-flex; align-items: center; gap: 5px; color: var(--dim); }
 .key-dot { display: inline-block; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; min-height: 44px; padding: 10px 14px; cursor: pointer; touch-action: manipulation; transition: background-color .15s ease, border-color .15s ease, opacity .15s ease, transform .15s ease; }
@@ -250,6 +251,12 @@ textarea { min-height: 130px; resize: vertical; margin-bottom: 12px; }
 .free-action textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 76px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--bg); font: inherit; line-height: 1.55; }
 .free-action textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
 @media (max-width: 560px) { .free-action-heading, .free-action-footer { align-items: flex-start; flex-direction: column; } .free-action-footer .primary { width: 100%; } }
+
+@media (min-width: 900px) {
+  .desktop-home-nav { display: flex; position: sticky; top: 0; z-index: 9; justify-content: flex-end; gap: 6px; margin: -12px 0 8px; padding: 6px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); }
+  .desktop-home-nav button { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--dim); }
+  .desktop-home-nav button:hover { color: var(--text); background: var(--accent-bg); }
+}
 
 @media (min-width: 900px) {
   .shell { max-width: 1120px; }
