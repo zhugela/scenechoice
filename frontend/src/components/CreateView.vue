@@ -85,6 +85,34 @@ onMounted(async () => {
       <p>规则决定走向与结局，AI 只负责把这一幕写活。</p>
     </section>
 
+    <section v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
+      <div class="preset-heading">
+        <h3>精选剧目 · 免等待直接开演</h3>
+        <span>3 秒入戏</span>
+      </div>
+      <div class="preset-grid">
+        <article
+          v-for="preset in filteredPresets"
+          :key="preset.id"
+          class="preset-card"
+          :style="presetStyle(preset)"
+          role="button"
+          tabindex="0"
+          :aria-disabled="busy"
+          @click="!busy && store.startPreset(preset.id)"
+          @keydown.enter.prevent="!busy && store.startPreset(preset.id)"
+        >
+          <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
+          <span class="preset-mood">{{ presetMood(preset) }}</span>
+          <strong>{{ preset.title }}</strong>
+          <p>{{ preset.tagline }}</p>
+          <p>{{ preset.logline }}</p>
+          <span class="preset-play">{{ store.startingPresetId === preset.id ? "正在入戏…" : "直接开演 →" }}</span>
+          <button class="ghost preset-share-button" type="button" :disabled="busy" @click.stop="copyPresetShare(preset.id)">复制分享链接</button>
+          <span v-if="presetShareStatus[preset.id]" class="muted preset-share-status" role="status">{{ presetShareStatus[preset.id] }}</span>
+        </article>
+      </div>
+    </section>
     <section class="inspiration-card">
       <label for="inspiration">你的灵感</label>
       <textarea id="inspiration" ref="inspirationInput" v-model="inspiration" maxlength="500" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" :disabled="busy" />
@@ -131,34 +159,7 @@ onMounted(async () => {
     </section>
     <button class="ghost blueprint-checker-entry" type="button" @click="checkerOpen = true">蓝图体检</button>
 
-    <section v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
-      <div class="preset-heading">
-        <h3>精选剧目 · 免等待直接开演</h3>
-        <span>3 秒入戏</span>
-      </div>
-      <div class="preset-grid">
-        <article
-          v-for="preset in filteredPresets"
-          :key="preset.id"
-          class="preset-card"
-          :style="presetStyle(preset)"
-          role="button"
-          tabindex="0"
-          :aria-disabled="busy"
-          @click="!busy && store.startPreset(preset.id)"
-          @keydown.enter.prevent="!busy && store.startPreset(preset.id)"
-        >
-          <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
-          <span class="preset-mood">{{ presetMood(preset) }}</span>
-          <strong>{{ preset.title }}</strong>
-          <p>{{ preset.tagline }}</p>
-          <p>{{ preset.logline }}</p>
-          <span class="preset-play">{{ store.startingPresetId === preset.id ? "正在入戏…" : "直接开演 →" }}</span>
-          <button class="ghost preset-share-button" type="button" :disabled="busy" @click.stop="copyPresetShare(preset.id)">复制分享链接</button>
-          <span v-if="presetShareStatus[preset.id]" class="muted preset-share-status" role="status">{{ presetShareStatus[preset.id] }}</span>
-        </article>
-      </div>
-    </section>
+
 
     <section ref="listPanel" class="archive-section">
       <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部</span></div>
