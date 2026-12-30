@@ -34,6 +34,50 @@ Before ending a session:
 2. Update the feature status in `docs/harness/feature_list.json`. `passing` requires evidence recorded in its `evidence` field.
 3. Never weaken tests, or the M1 stage gate, to make progress look better.
 
+## 浏览器使用规则（硬约束）
+
+- Agent 启动浏览器做网页访问、联调、验收、截图或自动化测试时，统一使用 **ego-browser（ego-lite）**：先运行 `ego-browser skill` 并按其指南操作。
+- 可使用 ego-browser 的多窗口/多标签能力，为每个任务开独立窗口（例如移动端验收、双人联机各开一个），互不干扰。
+- 不要启动或占用系统 Chrome（谷歌）、Microsoft Edge（微软）等用户浏览器窗口/Profile，也不要用它们替代 ego-browser。
+- ego-browser 无法启动或连接失败时，按其参考文档排查并等待，不要自行改用其他浏览器。
+
+## 省 Token 作业规范（硬约束）
+
+> 目标：任务本身花的 token 应占大头，历史上下文重复发送和冗长汇报越少越好。
+
+0. **派发前先判复杂度**：总控拆单时先标 `简单 / 普通 / 复杂`：
+   - **简单任务**（单文件/文档/文案/样式微调、无契约变化）：用**最便宜的可用模型**，只派 1 个 worker，复用现有对应 dev 工位/分支，**不新建分支/worktree、不拆 review/verify 多工位**，control 抽检即可；
+   - **普通任务**：Codex `gpt-6.3-astra` low，走 dev + verify（合并 review 抽查）；
+   - **复杂任务**：才申请提档并走完整流水线。
+   - **不复述目标**：任务书只写一次一句话目标 + 边界 + 验收 + 引用路径；后续工位只引用进度板/文件，不每站重复转述用户原话或整段需求。
+
+1. **任务级上下文重置**：每个任务/批次开始前清空上下文或新开会话，不沿用已有数百条历史的长会话；**单个 chat 超过 100 条消息或完成一个任务后即换新会话**；旧会话及时关闭；跨会话状态只写进 `docs/harness/progress.md`、`docs/harness/feature_list.json`、`docs/harness/session-handoff.md` 等文件。
+2. **短任务书**：新会话先读 `AGENTS.md` 与当前进度文件，不把大段文档全文粘进聊天；任务书统一短模板：`目标 / 可改文件边界 / 验收标准 / 参考文件路径`，禁止整段回传已有文档。
+3. **分级流水线**（避免所有任务都走四级）：
+   | 任务类型 | 最小流程 |
+   |---|---|
+   | 纯文档/学习卡/文案 | 1 个 dev 实现 → control 抽检（跳过独立 review/verify） |
+   | 普通功能/小修 | control → dev → verify（verify 只读验收并合并 review 抽查，不拆两个长会话） |
+   | 高风险/跨模块/契约改动 | control → dev → review → verify（完整闭环） |
+   一次只派一个主目标；能合并的小改动合并成一批；发现阻塞打回不超过 2 轮，第 3 轮仍不过升级 control 决策。
+4. **输出与汇报控量**：测试用 `pytest -q`、`npm run build` 摘要、`git diff --stat`、`tail/head`；完整日志写入文件，聊天只回摘要+退出码。汇报固定短格式：`PASS/FAIL + 改动文件 + 证据路径/关键命令 + 残余风险`，正文 ≤10 行；禁止贴长日志/整份报告。
+5. **证据落盘共享**：报告、审查清单、验收证据写入仓库文档，control 只在需要时读文件；多工位引用同一文件路径，不反复全文转发；浏览器验收只报文件路径与结论，不贴大量 DOM/console 文本。
+6. **会话与模型**：闲置/重复的旧会话及时关闭，存档以仓库文件为准；默认 Codex `gpt-6.3-astra` low，长篇上下文/低判断任务可等额度重置或经负责人批准分流，只有复杂任务才申请提档；不让 master/control 代做可交给 worker 的重复阅读/整理。
+7. **并发与额度预算**：
+   - 同一时间只允许**一条线一个主目标**在跑；前后端、两个项目不要同时并行开工，除非负责人明确批准；
+   - 周额度日均消耗目标 **≤9%**；单日读数超过 10% 时立即暂停非 P0 任务并向负责人报告，优先只做 P0；
+   - 每晚 RSI 自动扫描等后台自动化任务**默认停用**，恢复需负责人批准；
+   - 每个批次开始前关闭闲置/重复旧会话；每批结束在进度板记一行当前额度读数与下次预算提醒。
+
+## 附：节省 Token 执行检查清单
+
+- [ ] 本轮是否只跑一条线一个主目标？是否避免了多线并行？
+- [ ] 是否新开会话/重置上下文（未沿用超 100 条消息的旧 chat）？
+- [ ] 任务书是否用短模板且只写一次目标、未复述用户原话？
+- [ ] 是否按复杂度评级选了最便宜模型并跳过不必要的 review/verify？
+- [ ] 日志是否写文件、汇报是否 ≤10 行且只给证据路径？
+- [ ] 闲置旧会话是否已关闭、后台自动化是否未擅自开启？
+
 ## Documentation Routing
 
 `AGENTS.md` is a short router, not the source of truth. Read the specific doc when the task touches it.
