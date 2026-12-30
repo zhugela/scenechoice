@@ -13,6 +13,7 @@ const store = useStoryStore();
 type Screen = "splash" | "menu" | "home" | "play";
 const screen = ref<Screen>("splash");
 const menuNotice = ref("");
+const continuing = ref(false);
 type Theme = "dark" | "light";
 const FONT_STEPS = [15, 17, 20];
 const savedTheme = localStorage.getItem("sc-theme");
@@ -54,12 +55,22 @@ function cyclePace() { const values: Pace[] = ["normal", "fast", "instant"]; pac
 function enterMenu() { screen.value = "menu"; menuNotice.value = ""; }
 function startNewGame() { menuNotice.value = ""; store.backToList("create"); screen.value = "home"; }
 async function continueGame() {
+  if (continuing.value) return;
   const savedId = readAutosaveStoryId();
   if (!savedId) { menuNotice.value = "还没有可继续的存档，先开始一局新故事吧。"; return; }
   menuNotice.value = "";
+  continuing.value = true;
   screen.value = "play";
-  await store.openStory(savedId);
-  if (!store.publicId) { screen.value = "menu"; menuNotice.value = "最近存档暂时无法打开，请稍后重试。"; }
+  try {
+    await store.openStory(savedId);
+    if (!store.publicId) { screen.value = "menu"; menuNotice.value = "最近存档暂时无法打开，请稍后重试。"; }
+  } finally {
+    continuing.value = false;
+  }
+}
+function handleReturnToMenu() {
+  screen.value = "menu";
+  menuNotice.value = "";
 }
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
@@ -98,7 +109,7 @@ onMounted(async () => {
       <p class="brand-kicker">幕择 · SCENECHOICE</p>
       <h1>主菜单</h1>
       <div class="menu-actions">
-        <button class="primary" type="button" @click="continueGame">继续游戏</button>
+        <button class="primary" type="button" :disabled="continuing" @click="continueGame">{{ continuing ? "正在读取…" : "继续游戏" }}</button>
         <button class="ghost" type="button" @click="startNewGame">新游戏</button>
       </div>
       <p v-if="menuNotice" class="muted menu-notice" role="status">{{ menuNotice }}</p>
@@ -132,6 +143,7 @@ onMounted(async () => {
       @open-api-key="openApiKeyDialog"
       @toggle-sound="toggleSound"
       @cycle-pace="cyclePace"
+      @return-menu="handleReturnToMenu"
     />
     <CreateView v-else-if="screen === 'home'" />
     <ApiKeyDialog :open="apiKeyDialogOpen" :has-api-key="hasApiKey" @close="apiKeyDialogOpen = false" @saved="onApiKeySaved" />

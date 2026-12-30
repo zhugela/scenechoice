@@ -38,6 +38,7 @@ const emit = defineEmits<{
   (event: "open-api-key"): void;
   (event: "toggle-sound"): void;
   (event: "cycle-pace"): void;
+  (event: "return-menu"): void;
 }>();
 
 const episode = computed(() => store.currentEpisode);
@@ -151,6 +152,10 @@ function choose(choiceKey: string): void {
   playSoundCue("choice", props.soundEnabled);
   void store.play(choiceKey);
 }
+function returnToMenu(): void {
+  store.backToList();
+  emit("return-menu");
+}
 function onKeydown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement | null;
   if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
@@ -167,7 +172,7 @@ function onKeydown(event: KeyboardEvent): void {
     <div v-if="clueToast" class="clue-toast" role="status">{{ clueToast }}</div>
     <button v-if="showTopButton" class="back-to-top" type="button" aria-label="回到顶部" @click="scrollToTop">↑</button>
     <header class="play-topbar">
-      <button class="ghost play-back" type="button" title="回到列表" @click="store.backToList()">←</button>
+      <button class="ghost play-back" type="button" title="回到主菜单" aria-label="回到主菜单" @click="returnToMenu">←</button>
       <div class="play-heading">
         <strong>{{ store.blueprint?.title }}</strong>
         <span>第 {{ episodeProgress.current }} / {{ episodeProgress.total }} 集</span>
@@ -264,7 +269,7 @@ function onKeydown(event: KeyboardEvent): void {
         :episode-count="store.blueprint?.episode_count ?? completedEpisodes"
         :forking="store.forking"
         :unlocked-character-cards="store.storyState?.unlocked_character_cards ?? null"
-        @back="store.backToList()"
+        @back="returnToMenu"
         @again="store.backToList('create')"
         @sequel="store.backToList('create', `《${store.blueprint?.title ?? ''}》续集（${store.blueprint?.genre ?? '都市'}）：真相曝光后的下一夜，新的危机悄然逼近`)"
         @fork="store.forkFromEpisode($event)"
@@ -273,7 +278,7 @@ function onKeydown(event: KeyboardEvent): void {
       <section v-else-if="store.finished" class="ending-panel">
         <h2>故事已完结</h2>
         <p class="muted">这个存档的所有集数已经结束，可以返回列表重温或创作新故事。</p>
-        <button class="primary" type="button" @click="store.backToList()">返回列表</button>
+        <button class="primary" type="button" @click="returnToMenu">返回主菜单</button>
       </section>
 
       <section v-else class="choices" aria-label="本集选项">

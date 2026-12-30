@@ -41,8 +41,12 @@ let narrateSeq = 0;
 
 export function readAutosaveStoryId(): string | null {
   if (typeof window === "undefined") return null;
-  const value = window.localStorage.getItem(AUTOSAVE_STORY_KEY)?.trim();
-  return value || null;
+  try {
+    const value = window.localStorage.getItem(AUTOSAVE_STORY_KEY)?.trim();
+    return value || null;
+  } catch {
+    return null;
+  }
 }
 
 function freshStages(): GenerationStage[] {
@@ -262,7 +266,11 @@ export const useStoryStore = defineStore("story", {
         this.narration = state.latest_narration;
         this.playing = false;
         this.narrating = false;
-        window.localStorage.setItem(AUTOSAVE_STORY_KEY, publicId);
+        try {
+          window.localStorage.setItem(AUTOSAVE_STORY_KEY, publicId);
+        } catch {
+          // 存储不可用时仍保留当前回合，菜单会温和提示无法继续。
+        }
         syncStoryUrl(publicId);
       } catch (error) {
         if (requestSeq !== viewSeq) return;

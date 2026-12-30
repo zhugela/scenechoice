@@ -207,7 +207,7 @@ watch(
         </div>
       </div>
       <div class="ending-actions">
-        <button class="ghost" type="button" @click="emit('back')">返回列表</button>
+        <button class="ghost" type="button" @click="emit('back')">返回主菜单</button>
         <button class="primary" type="button" @click="emit('again')">再写一个故事</button>
         <button class="ghost" type="button" @click="emit('sequel')">同题材再拍</button>
         <button class="ghost poster-button" type="button" @click="savePoster">保存结局海报</button>
