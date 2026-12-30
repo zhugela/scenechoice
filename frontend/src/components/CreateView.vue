@@ -146,12 +146,14 @@ onMounted(async () => {
     </section>
     <button class="ghost blueprint-checker-entry" type="button" @click="checkerOpen = true">蓝图体检</button>
 
-    <section v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
+    <section v-if="store.loadingPresets || store.presets.length > 0 || store.presetLoadFailed" class="preset-section" aria-label="精选剧目">
       <div class="preset-heading">
         <h3>精选剧目 · 免等待直接开演</h3>
         <span>3 秒入戏</span>
       </div>
-      <div class="preset-grid">
+      <p v-if="store.loadingPresets" class="muted">正在为你寻找可开演剧目…</p>
+      <p v-else-if="store.presetLoadFailed" class="muted">精选剧目暂时不可用，可以继续写下你的灵感。</p>
+      <div v-else class="preset-grid">
         <article
           v-for="preset in filteredPresets"
           :key="preset.id"

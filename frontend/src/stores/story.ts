@@ -74,6 +74,7 @@ export const useStoryStore = defineStore("story", {
     loadingList: false,
     presets: [] as StoryPresetSummary[],
     loadingPresets: false,
+    presetLoadFailed: false,
     startingPresetId: null as string | null,
     errorNeedsApiKey: false,
     opening: false,
@@ -154,10 +155,12 @@ export const useStoryStore = defineStore("story", {
 
     async loadPresets() {
       this.loadingPresets = true;
+      this.presetLoadFailed = false;
       try {
         this.presets = await api.listPresets();
       } catch {
         this.presets = [];
+        this.presetLoadFailed = true;
       } finally {
         this.loadingPresets = false;
       }
