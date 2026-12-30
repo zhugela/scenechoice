@@ -17,11 +17,13 @@ class StoryPreset:
     id: str
     tagline: str
     blueprint: StoryBlueprint
+    mood: str
+    accent_color: str
 
 
 def _make_preset(
     *, preset_id: str, title: str, genre: str, theme: str, logline: str,
-    tagline: str, characters: list[dict], metric: dict, secondary_metric: dict,
+    tagline: str, mood: str, accent_color: str, characters: list[dict], metric: dict, secondary_metric: dict,
     episodes: list[tuple[str, str, str, str, str, str]], choice_prefix: str,
     endings: list[dict],
 ) -> StoryPreset:
@@ -49,12 +51,12 @@ def _make_preset(
         "metrics": [metric, secondary_metric], "episodes": episode_data,
         "endings": endings,
     })
-    return StoryPreset(id=preset_id, tagline=tagline, blueprint=blueprint)
+    return StoryPreset(id=preset_id, tagline=tagline, mood=mood, accent_color=accent_color, blueprint=blueprint)
 
 
 _PRESETS: tuple[StoryPreset, ...] = (
     _make_preset(
-        preset_id="midnight_echo", title="深夜回声", genre="科幻悬疑", theme="记忆与自我",
+        preset_id="midnight_echo", mood="noir", accent_color="#38bdf8", title="深夜回声", genre="科幻悬疑", theme="记忆与自我",
         logline="凌晨三点，独立开发者怀疑测试接口回应的是三年前被辞退前的自己。",
         tagline="每一次回声，都像是另一个你在替你做决定。",
         characters=[
@@ -75,7 +77,7 @@ _PRESETS: tuple[StoryPreset, ...] = (
         ],
     ),
     _make_preset(
-        preset_id="promotion_eve", title="晋升答辩前夜", genre="职场暗战", theme="署名与代价",
+        preset_id="promotion_eve", mood="corporate", accent_color="#f59e0b", title="晋升答辩前夜", genre="职场暗战", theme="署名与代价",
         logline="你熬夜写的核心架构被同组前辈署了名，明天早九点全员答辩。",
         tagline="明天的掌声，可能来自你昨夜最想质问的人。",
         characters=[
@@ -96,7 +98,7 @@ _PRESETS: tuple[StoryPreset, ...] = (
         ],
     ),
     _make_preset(
-        preset_id="last_subway", title="末班地铁 23:58", genre="都市怪谈", theme="选择与回返",
+        preset_id="last_subway", mood="mystery", accent_color="#a855f7", title="末班地铁 23:58", genre="都市怪谈", theme="选择与回返",
         logline="每晚同一站上车的陌生人，手里拿着你明天才会写下的辞职信。",
         tagline="末班车不会把人带回原地，只会带回你没做的选择。",
         characters=[
@@ -120,11 +122,11 @@ _PRESETS: tuple[StoryPreset, ...] = (
 
 
 def list_story_presets() -> list[StoryPreset]:
-    return [StoryPreset(item.id, item.tagline, deepcopy(item.blueprint)) for item in _PRESETS]
+    return [StoryPreset(item.id, item.tagline, deepcopy(item.blueprint), item.mood, item.accent_color) for item in _PRESETS]
 
 
 def get_story_preset(preset_id: str) -> StoryPreset:
     for item in _PRESETS:
         if item.id == preset_id:
-            return StoryPreset(item.id, item.tagline, deepcopy(item.blueprint))
+            return StoryPreset(item.id, item.tagline, deepcopy(item.blueprint), item.mood, item.accent_color)
     raise StoryPresetNotFoundError(preset_id)

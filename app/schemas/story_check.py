@@ -54,3 +54,17 @@ class CheckStoryPlanResponse(StrictCheckModel):
     code: int = 0
     message: str = "ok"
     data: CheckStoryPlanData
+
+
+class RepairStoryPlanRequest(StrictCheckModel):
+    blueprint: StoryBlueprint
+
+class RepairStoryPlanData(StrictCheckModel):
+    before_check: CheckStoryPlanData
+    after_check: CheckStoryPlanData
+    repaired_blueprint: StoryBlueprint
+
+class RepairStoryPlanResponse(StrictCheckModel):
+    code: int = 0
+    message: str = "ok"
+    data: RepairStoryPlanData

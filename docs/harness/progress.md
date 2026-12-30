@@ -1078,3 +1078,19 @@
 - 验证：`pytest -q` → **298 passed, 2 warnings**；`pytest -q tests/test_ai_review.py tests/test_m4_release_prep.py` → **34 passed**；`compileall -q app tests scripts` 通过；feature_list `json.loads` → `JSON_OK`。
 - 约束：未改 `app/`、`frontend/src/`、`alembic/`、`requirements.txt`；既有测试删除行 0；未调用真实模型；R14 `blocked` 状态未变。
 - 下一步：由验收方执行至少两条独立变异，重点检查噪声过滤发生在 clip 前且截断提示的原有口径不变。
+
+### Session 032 (story export + preset mood metadata)
+- Added read-only story export endpoint and preset mood/accent metadata on backend/dev commit 761cf1f.
+
+
+### Session 033 (B1 export tests)
+- Added tests/test_story_export_and_presets.py covering export redaction/completion/errors and preset mood/accent metadata.
+
+
+### Session 034 (B2 clue tests)
+- Added story clue state regression coverage.
+
+
+### Session 035 (B3-b repair tests)
+- Added repair service regression tests with no network calls.
+
