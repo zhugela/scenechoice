@@ -21,6 +21,7 @@ const freeAction = ref("");
 const freeActionMode = ref<"do" | "say" | "story" | "see">("do");
 const freeActionStatus = ref("");
 const freeActionSubmitting = ref(false);
+const freeActionDraftKey = computed(() => (store.publicId ? `sc-free-action-${store.publicId}` : ""));
 let clueToastTimer: number | undefined;
 let knownClueCount = 0;
 function clueLabel(clue: CollectedClue): string {
@@ -31,6 +32,26 @@ function showClueToast(clue: CollectedClue): void {
   clueToast.value = `获得线索 · ${clueLabel(clue)}`;
   if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
   clueToastTimer = window.setTimeout(() => { clueToast.value = ""; }, 3000);
+}
+function restoreFreeActionDraft(): void {
+  const key = freeActionDraftKey.value;
+  if (!key) { freeAction.value = ""; return; }
+  try { freeAction.value = window.localStorage.getItem(key) ?? ""; } catch { freeAction.value = ""; }
+}
+function saveFreeActionDraft(): void {
+  const key = freeActionDraftKey.value;
+  if (!key) return;
+  try {
+    if (freeAction.value) window.localStorage.setItem(key, freeAction.value);
+    else window.localStorage.removeItem(key);
+  } catch {
+    // 本地存储不可用时保留内存中的输入，不影响提交。
+  }
+}
+function clearFreeActionDraft(): void {
+  const key = freeActionDraftKey.value;
+  if (!key) return;
+  try { window.localStorage.removeItem(key); } catch { /* ignore storage failures */ }
 }
 type Theme = "dark" | "light";
 const props = defineProps<{ theme: Theme; fontStep: number; hasApiKey: boolean; soundEnabled: boolean }>();
@@ -103,6 +124,7 @@ function restorePosition() {
 
 onMounted(() => {
   knownClueCount = store.storyState?.collected_clues?.length ?? 0;
+  restoreFreeActionDraft();
   window.addEventListener("scroll", onScroll, { passive: true });
   restorePosition();
 });
@@ -117,8 +139,10 @@ watch(() => store.publicId, () => {
   intertitleEpisode.value = null;
   clueToast.value = "";
   knownClueCount = store.storyState?.collected_clues?.length ?? 0;
+  restoreFreeActionDraft();
   requestAnimationFrame(restorePosition);
 });
+watch(freeAction, saveFreeActionDraft);
 watch(() => store.storyState?.collected_clues?.length ?? 0, (count) => {
   if (count > knownClueCount) {
     const clue = store.storyState?.collected_clues?.[count - 1];
@@ -145,7 +169,13 @@ function submitFreeAction(): void {
   freeActionSubmitting.value = true;
   freeActionStatus.value = "正在生成下一段剧情…";
   void store.submitAction(freeActionMode.value, action).then((ok) => {
-    freeActionStatus.value = ok ? "已推进剧情。" : (store.error ?? "自由行动失败，请重试。");
+    if (ok) {
+      clearFreeActionDraft();
+      freeAction.value = "";
+      freeActionStatus.value = "已推进剧情。";
+    } else {
+      freeActionStatus.value = store.error ?? "自由行动失败，请重试。";
+    }
   }).finally(() => { freeActionSubmitting.value = false; });
 }
 function submitFreeActionOnShortcut(event: KeyboardEvent): void {
@@ -297,7 +327,7 @@ function choose(choiceKey: string): void {
             <span class="eyebrow">自由行动</span>
             <h2 id="free-action-title">让角色自己行动</h2>
           </div>
-          <span class="muted">提交后生成下一段剧情</span>
+          <span class="muted">草稿自动保存到本设备 · 提交后生成下一段剧情</span>
         </div>
         <div class="free-action-modes" role="group" aria-label="自由行动类型">
           <button type="button" :class="{ active: freeActionMode === 'do' }" :aria-pressed="freeActionMode === 'do'" @click="freeActionMode = 'do'">做什么</button>
