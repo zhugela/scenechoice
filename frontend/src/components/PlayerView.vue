@@ -18,7 +18,7 @@ const drawerOpen = ref(false);
 const intertitleEpisode = ref<number | null>(null);
 const clueToast = ref("");
 const freeAction = ref("");
-const freeActionMode = ref<"do" | "say" | "story">("do");
+const freeActionMode = ref<"do" | "say" | "story" | "see">("do");
 const freeActionStatus = ref("");
 const freeActionSubmitting = ref(false);
 let clueToastTimer: number | undefined;
@@ -147,6 +147,11 @@ function submitFreeAction(): void {
   void store.submitAction(freeActionMode.value, action).then((ok) => {
     freeActionStatus.value = ok ? "已推进剧情。" : (store.error ?? "自由行动失败，请重试。");
   }).finally(() => { freeActionSubmitting.value = false; });
+}
+function submitFreeActionOnShortcut(event: KeyboardEvent): void {
+  if (event.key !== "Enter" || (!event.ctrlKey && !event.metaKey)) return;
+  event.preventDefault();
+  submitFreeAction();
 }
 function choose(choiceKey: string): void {
   playSoundCue("choice", props.soundEnabled);
@@ -298,8 +303,10 @@ function choose(choiceKey: string): void {
           <button type="button" :class="{ active: freeActionMode === 'do' }" :aria-pressed="freeActionMode === 'do'" @click="freeActionMode = 'do'">做什么</button>
           <button type="button" :class="{ active: freeActionMode === 'say' }" :aria-pressed="freeActionMode === 'say'" @click="freeActionMode = 'say'">说什么</button>
           <button type="button" :class="{ active: freeActionMode === 'story' }" :aria-pressed="freeActionMode === 'story'" @click="freeActionMode = 'story'">故事</button>
+          <button type="button" :class="{ active: freeActionMode === 'see' }" :aria-pressed="freeActionMode === 'see'" @click="freeActionMode = 'see'">观察</button>
         </div>
-        <textarea v-model="freeAction" rows="3" maxlength="500" :placeholder="freeActionMode === 'do' ? '例如：检查桌上的信封，确认是谁留下的。' : '例如：我知道你在撒谎，请把真相告诉我。'" :disabled="freeActionSubmitting" aria-label="自由行动内容"></textarea>
+        <textarea v-model="freeAction" rows="3" maxlength="500" :placeholder="freeActionMode === 'do' ? '例如：检查桌上的信封，确认是谁留下的。' : freeActionMode === 'say' ? '例如：我知道你在撒谎，请把真相告诉我。' : freeActionMode === 'story' ? '例如：把故事带到雨夜的车站。' : '例如：观察房间，找出不寻常的细节。'" :disabled="freeActionSubmitting" aria-label="自由行动内容" @keydown="submitFreeActionOnShortcut"></textarea>
+        <p class="free-action-hint muted">普通 Enter 换行，Ctrl/Cmd + Enter 提交</p>
         <div class="free-action-footer">
           <span class="muted">{{ freeAction.length }}/500<span v-if="freeActionStatus"> · {{ freeActionStatus }}</span></span>
           <button class="primary" type="button" :disabled="!freeAction.trim() || freeActionSubmitting" @click="submitFreeAction">{{ freeActionSubmitting ? "生成中…" : "提交自由行动" }}</button>

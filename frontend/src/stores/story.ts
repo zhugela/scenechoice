@@ -373,7 +373,7 @@ export const useStoryStore = defineStore("story", {
         }
       }
     },
-    async submitAction(mode: "do" | "say" | "story", text: string): Promise<boolean> {
+    async submitAction(mode: "do" | "say" | "story" | "see", text: string): Promise<boolean> {
       if (!this.publicId || this.playing || this.narrating) return false;
       const target = this.publicId;
       this.error = null;

@@ -102,7 +102,7 @@ export const api = {
       `/api/stories/${encodeURIComponent(publicId)}/narrations/${sequence}`,
       { method: "POST", headers: modelHeaders() },
     ),
-  action: (publicId: string, mode: "do" | "say" | "story", text: string) =>
+  action: (publicId: string, mode: "do" | "say" | "story" | "see", text: string) =>
     request<NarrationData>(`/api/stories/${encodeURIComponent(publicId)}/actions`, {
       method: "POST", headers: (() => { const key = getActiveApiKey(); return key ? { "X-DeepSeek-API-Key": key } : undefined; })(), body: JSON.stringify({ mode, text }),
     }),

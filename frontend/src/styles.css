@@ -250,6 +250,7 @@ textarea { min-height: 130px; resize: vertical; margin-bottom: 12px; }
 .free-action-modes button.active { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .free-action textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 76px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--bg); font: inherit; line-height: 1.55; }
 .free-action textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+.free-action-hint { margin: 7px 0 0; font-size: 11px; }
 @media (max-width: 560px) { .free-action-heading, .free-action-footer { align-items: flex-start; flex-direction: column; } .free-action-footer .primary { width: 100%; } }
 
 @media (min-width: 900px) {

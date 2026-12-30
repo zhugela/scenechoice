@@ -96,7 +96,7 @@ class NarrationResponse(BaseModel):
     data: NarrationData
 
 class ActionRequest(BaseModel):
-    mode: Literal["do", "say", "story"]
+    mode: Literal["do", "say", "story", "see"]
     text: str = Field(min_length=1, max_length=500)
 
 
