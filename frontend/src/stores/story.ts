@@ -373,6 +373,22 @@ export const useStoryStore = defineStore("story", {
         }
       }
     },
+    async submitAction(mode: "do" | "say" | "story", text: string): Promise<boolean> {
+      if (!this.publicId || this.playing || this.narrating) return false;
+      const target = this.publicId;
+      this.error = null;
+      this.narrating = true;
+      try {
+        const data = await api.action(target, mode, text);
+        if (this.publicId !== target) return false;
+        this.narration = data;
+        await this.refreshState(target, viewSeq);
+        return true;
+      } catch (error) {
+        this.error = errorText(error);
+        return false;
+      } finally { if (this.publicId === target) this.narrating = false; }
+    },
 
     async forkFromEpisode(fromEpisode: number) {
       if (!this.publicId || this.forking) return;

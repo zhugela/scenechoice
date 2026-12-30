@@ -241,3 +241,12 @@ textarea { min-height: 130px; resize: vertical; margin-bottom: 12px; }
 .status-filters button { min-height: 36px; padding: 5px 12px; border-radius: 999px; color: var(--dim); background: transparent; }
 .status-filters button.selected { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-line); }
 @media (max-width: 480px) { .featured-hero { padding: 18px; } .featured-actions button { flex: 1; } }
+.free-action { margin: 28px 0 10px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 82%, transparent); }
+.free-action-heading, .free-action-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.free-action h2 { margin: 4px 0 0; font-size: 18px; }
+.free-action-modes { display: flex; gap: 8px; margin: 16px 0 10px; }
+.free-action-modes button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); background: transparent; }
+.free-action-modes button.active { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.free-action textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 76px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--bg); font: inherit; line-height: 1.55; }
+.free-action textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+@media (max-width: 560px) { .free-action-heading, .free-action-footer { align-items: flex-start; flex-direction: column; } .free-action-footer .primary { width: 100%; } }

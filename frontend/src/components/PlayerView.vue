@@ -17,6 +17,10 @@ const narrationBox = ref<HTMLElement | null>(null);
 const drawerOpen = ref(false);
 const intertitleEpisode = ref<number | null>(null);
 const clueToast = ref("");
+const freeAction = ref("");
+const freeActionMode = ref<"do" | "say" | "story">("do");
+const freeActionStatus = ref("");
+const freeActionSubmitting = ref(false);
 let clueToastTimer: number | undefined;
 let knownClueCount = 0;
 function clueLabel(clue: CollectedClue): string {
@@ -135,6 +139,15 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
 watch(() => store.reachedEnding?.ending_key, (ending, previous) => {
   if (ending && ending !== previous) playSoundCue("ending", props.soundEnabled);
 });
+function submitFreeAction(): void {
+  const action = freeAction.value.trim();
+  if (!action || freeActionSubmitting.value) return;
+  freeActionSubmitting.value = true;
+  freeActionStatus.value = "正在生成下一段剧情…";
+  void store.submitAction(freeActionMode.value, action).then((ok) => {
+    freeActionStatus.value = ok ? "已推进剧情。" : (store.error ?? "自由行动失败，请重试。");
+  }).finally(() => { freeActionSubmitting.value = false; });
+}
 function choose(choiceKey: string): void {
   playSoundCue("choice", props.soundEnabled);
   void store.play(choiceKey);
@@ -254,6 +267,26 @@ function choose(choiceKey: string): void {
           <small v-if="choice.intent">{{ choice.intent }}</small>
         </button>
         <div v-if="store.playing" class="muted">推进中…（规则算数，不进模型）</div>
+      </section>
+
+      <section v-if="!store.reachedEnding && !store.finished" class="free-action" aria-labelledby="free-action-title">
+        <div class="free-action-heading">
+          <div>
+            <span class="eyebrow">自由行动</span>
+            <h2 id="free-action-title">让角色自己行动</h2>
+          </div>
+          <span class="muted">提交后生成下一段剧情</span>
+        </div>
+        <div class="free-action-modes" role="group" aria-label="自由行动类型">
+          <button type="button" :class="{ active: freeActionMode === 'do' }" :aria-pressed="freeActionMode === 'do'" @click="freeActionMode = 'do'">做什么</button>
+          <button type="button" :class="{ active: freeActionMode === 'say' }" :aria-pressed="freeActionMode === 'say'" @click="freeActionMode = 'say'">说什么</button>
+          <button type="button" :class="{ active: freeActionMode === 'story' }" :aria-pressed="freeActionMode === 'story'" @click="freeActionMode = 'story'">故事</button>
+        </div>
+        <textarea v-model="freeAction" rows="3" maxlength="500" :placeholder="freeActionMode === 'do' ? '例如：检查桌上的信封，确认是谁留下的。' : '例如：我知道你在撒谎，请把真相告诉我。'" :disabled="freeActionSubmitting" aria-label="自由行动内容"></textarea>
+        <div class="free-action-footer">
+          <span class="muted">{{ freeAction.length }}/500<span v-if="freeActionStatus"> · {{ freeActionStatus }}</span></span>
+          <button class="primary" type="button" :disabled="!freeAction.trim() || freeActionSubmitting" @click="submitFreeAction">{{ freeActionSubmitting ? "生成中…" : "提交自由行动" }}</button>
+        </div>
       </section>
     </main>
 
