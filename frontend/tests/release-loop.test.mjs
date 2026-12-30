@@ -17,6 +17,8 @@ assert.match(app, /store\.openStory\(savedId\)/);
 assert.match(app, /store\.backToList\("create"\)/);
 assert.match(store, /AUTOSAVE_STORY_KEY/);
 assert.match(store, /localStorage\.setItem\(AUTOSAVE_STORY_KEY, publicId\)/);
+assert.match(store, /this\.streaming = false;\s*this\.streamingText = "";/);
+assert.match(styles, /button:focus-visible/);
 assert.match(app, /screen\.value = "menu"/);
 assert.match(app, /@return-menu="handleReturnToMenu"/);
 assert.match(app, /continuing/);
