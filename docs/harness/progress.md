@@ -1109,3 +1109,11 @@
 - 本地证据：前端 typecheck/build、4 个 Node 测试、compileall、pytest -q 均 PASS，pytest 结果为 527 passed、3 warnings；/health 与 /app/ 均返回 200。
 - 远端证据：手动重跑 CI 52944727756 PASS，Frontend CI 52944741004 PASS；对应 AI Review workflow_run 均按成功结果跳过诊断。
 - 结论：本地 HEAD 与 origin/master 均为 7065ffb，左右差异 0；原工作树保存在 stash@{0}，未删除。
+
+### Session 058（P3 390px 浏览器补验，2026-12-31）
+
+- 评分 4/10（1,0,0,2,1）→ L1 → Codex low verify-only，复用 verify 工位，未改业务代码或依赖。
+- 基线对齐 `origin/master@a0d2eb4`。按浏览器硬规则使用 ego-browser，真实视口 390×844，reduced-motion 生效。
+- 浏览器证据：启动页、主菜单、无存档继续提示、新游戏首页依次通过；document/body scrollWidth 均为 390；启动按钮可聚焦；page.events() 为空。
+- 命令证据：typecheck、build、4 个 Node 测试和 `pytest -q`（527 passed, 3 warnings）全绿。报告见 `VERIFY.frontend-P3-390px.md`。
+- 残余风险：没有 Playwright npm 包，未生成 Playwright trace，浏览器证据由 ego-browser 提供；未调用真实模型。

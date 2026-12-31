@@ -116,3 +116,7 @@
 ## P3 剧情档案馆评分记录（2026-12-31）
 
 - 评分 10/10（范围2、契约1、逻辑2、验证2、风险1；同类返工/漏测+2）→ L3；模型/流程：Codex medium/high，完整 dev→review→verify；返工：继承 P2 导航回归校准；漏测：390px 真实浏览器证据受环境缺少 Playwright 限制；耗时：本批约 40 分钟；结论：dev 提交 d72c7c7，review PASS，verify PASS（typecheck/build/4 tests/2 mutations），已与 origin/master 解决冲突并通过全量 527 passed，待 PR #33 合并。
+
+## P3 390px 浏览器补验（2026-12-31）
+
+- 评分 4/10（范围1、契约0、逻辑0、验证2、风险1）→ L1；模型/流程：Codex low，verify-only；返工：无；漏测：Playwright 包不可用，改用 ego-browser；耗时：约 10 分钟；结论：PASS，基线 `origin/master@a0d2eb4`，390×844 启动页/主菜单/空存档继续/新游戏首页无横向溢出，reduced-motion 和焦点通过，页面事件为空；typecheck/build/4 个 Node 测试/527 个 Python 测试全绿。
