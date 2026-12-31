@@ -21,8 +21,16 @@ assert.match(create, /store\.presetLoadFailed/);
 assert.match(create, /@click="retryPresets"/);
 assert.match(create, /重试加载精选剧目/);
 assert.match(store, /listLoadFailed: false/);
+assert.match(store, /listLoadError: null as string \| null/);
+assert.match(store, /let listLoadSeq = 0/);
 assert.match(store, /this\.listLoadFailed = false/);
 assert.match(store, /this\.listLoadFailed = true/);
+const loadStoriesAction = store.slice(store.indexOf("async loadStories()"), store.indexOf("async loadPresets()"));
+assert.match(loadStoriesAction, /const requestSeq = \+\+listLoadSeq/);
+assert.match(loadStoriesAction, /if \(requestSeq !== listLoadSeq\) return;/g);
+assert.match(loadStoriesAction, /if \(requestSeq === listLoadSeq\) this\.loadingList = false;/);
+assert.match(loadStoriesAction, /if \(previousListError !== null && this\.error === previousListError\) this\.error = null;/);
+assert.match(loadStoriesAction, /if \(this\.error === null \|\| this\.error === previousListError\) this\.error = message;/);
 assert.match(create, /store\.listLoadFailed/);
 assert.match(create, /@click="retryStories"/);
 assert.match(create, /重试加载存档/);
@@ -70,5 +78,50 @@ assert.deepEqual(listState.stories, oldStories, "failed reload must preserve the
 listState.stories = [];
 await loadStoriesResult(async () => { throw new Error("empty list outage"); });
 assert.equal(listState.failed, true, "empty list failure must expose the same retry state");
+
+// A stale concurrent response cannot change the latest list, loading state, or failure flag.
+let listSequence = 0;
+const concurrentState = { loading: false, failed: false, items: ["old"], error: null, listError: null };
+async function loadGeneration(request) {
+  const requestSeq = ++listSequence;
+  concurrentState.loading = true;
+  concurrentState.failed = false;
+  const previousListError = concurrentState.listError;
+  try {
+    const data = await request();
+    if (requestSeq !== listSequence) return;
+    concurrentState.items = data.items;
+    if (previousListError !== null && concurrentState.error === previousListError) concurrentState.error = null;
+    concurrentState.listError = null;
+  } catch (error) {
+    if (requestSeq !== listSequence) return;
+    const message = String(error);
+    concurrentState.failed = true;
+    concurrentState.listError = message;
+    if (concurrentState.error === null || concurrentState.error === previousListError) concurrentState.error = message;
+  } finally {
+    if (requestSeq === listSequence) concurrentState.loading = false;
+  }
+}
+let rejectOld;
+const staleRequest = new Promise((_resolve, reject) => { rejectOld = reject; });
+const oldLoad = loadGeneration(() => staleRequest);
+await Promise.resolve();
+await loadGeneration(async () => ({ items: ["new"] }));
+rejectOld(new Error("stale failure"));
+await oldLoad;
+assert.deepEqual(concurrentState.items, ["new"], "stale response must not overwrite the latest list");
+assert.equal(concurrentState.loading, false, "latest response owns loading=false");
+assert.equal(concurrentState.failed, false, "stale failure must not flip the latest success state");
+
+// A successful retry clears only the error owned by the previous list request.
+concurrentState.listError = "list failure";
+concurrentState.error = "list failure";
+await loadGeneration(async () => ({ items: ["retry"] }));
+assert.equal(concurrentState.error, null, "retry success clears the list-owned shared error");
+concurrentState.listError = "list failure";
+concurrentState.error = "create failure";
+await loadGeneration(async () => ({ items: ["retry-2"] }));
+assert.equal(concurrentState.error, "create failure", "retry success preserves an independent shared error");
 
 console.log("discovery loading evidence: skeletons, retry actions, empty next steps, and duplicate-submit guards passed");

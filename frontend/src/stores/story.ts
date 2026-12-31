@@ -39,6 +39,7 @@ const STORY_HASH_PREFIX = "#story=";
 const AUTOSAVE_STORY_KEY = "sc-autosave-story";
 let viewSeq = 0;
 let narrateSeq = 0;
+let listLoadSeq = 0;
 
 export function readAutosaveStoryId(): string | null {
   if (typeof window === "undefined") return null;
@@ -85,6 +86,7 @@ export const useStoryStore = defineStore("story", {
     stories: [] as StorySummary[],
     loadingList: false,
     listLoadFailed: false,
+    listLoadError: null as string | null,
     presets: [] as StoryPresetSummary[],
     loadingPresets: false,
     presetLoadFailed: false,
@@ -155,16 +157,24 @@ export const useStoryStore = defineStore("story", {
 
   actions: {
     async loadStories() {
+      const requestSeq = ++listLoadSeq;
       this.loadingList = true;
       this.listLoadFailed = false;
+      const previousListError = this.listLoadError;
       try {
         const data = await api.listStories();
+        if (requestSeq !== listLoadSeq) return;
         this.stories = data.items;
+        if (previousListError !== null && this.error === previousListError) this.error = null;
+        this.listLoadError = null;
       } catch (error) {
+        if (requestSeq !== listLoadSeq) return;
+        const message = errorText(error);
         this.listLoadFailed = true;
-        this.error = errorText(error);
+        this.listLoadError = message;
+        if (this.error === null || this.error === previousListError) this.error = message;
       } finally {
-        this.loadingList = false;
+        if (requestSeq === listLoadSeq) this.loadingList = false;
       }
     },
 
