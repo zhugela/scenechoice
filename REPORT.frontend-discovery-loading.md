@@ -11,8 +11,8 @@ PASS。Discover 精选剧目和 Saves 存档现在各自显示接近内容卡片
   - 增加精选剧目重试、存档重试，并消费独立的 Saves 列表失败状态。
   - 空状态按钮只滚动并聚焦灵感输入框，不会提交故事。
 - `frontend/src/stores/story.ts`
-  - 为 `loadStories` 增加 `listLoadFailed`、`listLoadError` 和 request sequence。请求开始清零，成功保持清零，失败置为真并保留既有列表。
-  - 成功重试只清理仍由列表请求拥有的 shared error，独立的创建/打开错误保持不变。旧并发请求不能覆盖新请求的列表、loading 或失败状态。
+  - 为 `loadStories` 增加 `listLoadFailed`、`listLoadError`、显式 ownership token 和 request sequence。请求开始清零，成功保持清零，失败置为真并保留既有列表。
+  - 非列表动作统一转移列表错误 ownership。成功重试只清理仍由列表请求拥有的 shared error，即使其它错误使用相同文案也会保留。旧并发请求不能覆盖新请求的列表、loading 或失败状态。
 - `frontend/src/styles.css`
   - 增加骨架卡片、shimmer 动画、窄屏布局和 reduced-motion 降级。
 - `frontend/tests/discovery-loading.test.mjs`
@@ -24,7 +24,7 @@ PASS。Discover 精选剧目和 Saves 存档现在各自显示接近内容卡片
 - `cd frontend && npm run build` → PASS
 - `node --test frontend/tests/*.test.mjs` → **8 passed**
 - 回归覆盖非空旧列表 reload 失败时保留旧列表且仍显示重试状态，以及空列表失败。
-- 回归覆盖旧并发响应隔离、重试成功清理列表错误、独立错误保留与重试不重复创建。
+- 回归覆盖旧并发响应隔离、重试成功清理列表错误、独立错误保留、同文案冲突与重试不重复创建。
 - `git diff --check` → PASS
 
 ## 边界与残余风险

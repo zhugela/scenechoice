@@ -22,6 +22,8 @@ assert.match(create, /@click="retryPresets"/);
 assert.match(create, /重试加载精选剧目/);
 assert.match(store, /listLoadFailed: false/);
 assert.match(store, /listLoadError: null as string \| null/);
+assert.match(store, /listLoadErrorOwner: null as number \| null/);
+assert.match(store, /function setNonListError\(store: ErrorState, message: string \| null\)/);
 assert.match(store, /let listLoadSeq = 0/);
 assert.match(store, /this\.listLoadFailed = false/);
 assert.match(store, /this\.listLoadFailed = true/);
@@ -29,8 +31,12 @@ const loadStoriesAction = store.slice(store.indexOf("async loadStories()"), stor
 assert.match(loadStoriesAction, /const requestSeq = \+\+listLoadSeq/);
 assert.match(loadStoriesAction, /if \(requestSeq !== listLoadSeq\) return;/g);
 assert.match(loadStoriesAction, /if \(requestSeq === listLoadSeq\) this\.loadingList = false;/);
-assert.match(loadStoriesAction, /if \(previousListError !== null && this\.error === previousListError\) this\.error = null;/);
-assert.match(loadStoriesAction, /if \(this\.error === null \|\| this\.error === previousListError\) this\.error = message;/);
+assert.match(loadStoriesAction, /const previousListErrorOwner = this\.listLoadErrorOwner/);
+assert.match(loadStoriesAction, /this\.listLoadErrorOwner === previousListErrorOwner/);
+assert.match(loadStoriesAction, /this\.listLoadErrorOwner = requestSeq/);
+assert.match(loadStoriesAction, /this\.listLoadErrorOwner = null/);
+const nonListActions = store.slice(store.indexOf("async loadPresets()"));
+assert.doesNotMatch(nonListActions, /this\.error\s*=/, "non-list actions must clear ownership through setNonListError");
 assert.match(create, /store\.listLoadFailed/);
 assert.match(create, /@click="retryStories"/);
 assert.match(create, /重试加载存档/);
@@ -81,24 +87,40 @@ assert.equal(listState.failed, true, "empty list failure must expose the same re
 
 // A stale concurrent response cannot change the latest list, loading state, or failure flag.
 let listSequence = 0;
-const concurrentState = { loading: false, failed: false, items: ["old"], error: null, listError: null };
+const concurrentState = { loading: false, failed: false, items: ["old"], error: null, listError: null, listErrorOwner: null };
 async function loadGeneration(request) {
   const requestSeq = ++listSequence;
   concurrentState.loading = true;
   concurrentState.failed = false;
   const previousListError = concurrentState.listError;
+  const previousListErrorOwner = concurrentState.listErrorOwner;
   try {
     const data = await request();
     if (requestSeq !== listSequence) return;
     concurrentState.items = data.items;
-    if (previousListError !== null && concurrentState.error === previousListError) concurrentState.error = null;
+    if (
+      previousListErrorOwner !== null &&
+      concurrentState.listErrorOwner === previousListErrorOwner &&
+      concurrentState.error === previousListError
+    ) concurrentState.error = null;
     concurrentState.listError = null;
+    concurrentState.listErrorOwner = null;
   } catch (error) {
     if (requestSeq !== listSequence) return;
     const message = String(error);
     concurrentState.failed = true;
     concurrentState.listError = message;
-    if (concurrentState.error === null || concurrentState.error === previousListError) concurrentState.error = message;
+    const canClaimSharedError =
+      concurrentState.error === null ||
+      (previousListErrorOwner !== null &&
+        concurrentState.listErrorOwner === previousListErrorOwner &&
+        concurrentState.error === previousListError);
+    if (canClaimSharedError) {
+      concurrentState.error = message;
+      concurrentState.listErrorOwner = requestSeq;
+    } else {
+      concurrentState.listErrorOwner = null;
+    }
   } finally {
     if (requestSeq === listSequence) concurrentState.loading = false;
   }
@@ -116,12 +138,19 @@ assert.equal(concurrentState.failed, false, "stale failure must not flip the lat
 
 // A successful retry clears only the error owned by the previous list request.
 concurrentState.listError = "list failure";
+concurrentState.listErrorOwner = listSequence;
 concurrentState.error = "list failure";
 await loadGeneration(async () => ({ items: ["retry"] }));
 assert.equal(concurrentState.error, null, "retry success clears the list-owned shared error");
 concurrentState.listError = "list failure";
+concurrentState.listErrorOwner = null;
 concurrentState.error = "create failure";
 await loadGeneration(async () => ({ items: ["retry-2"] }));
 assert.equal(concurrentState.error, "create failure", "retry success preserves an independent shared error");
+concurrentState.listError = "same text";
+concurrentState.listErrorOwner = null;
+concurrentState.error = "same text";
+await loadGeneration(async () => ({ items: ["retry-3"] }));
+assert.equal(concurrentState.error, "same text", "same-text independent errors must not be cleared");
 
 console.log("discovery loading evidence: skeletons, retry actions, empty next steps, and duplicate-submit guards passed");

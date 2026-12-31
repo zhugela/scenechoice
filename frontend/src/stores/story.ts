@@ -41,6 +41,13 @@ let viewSeq = 0;
 let narrateSeq = 0;
 let listLoadSeq = 0;
 
+type ErrorState = { error: string | null; listLoadErrorOwner: number | null };
+
+function setNonListError(store: ErrorState, message: string | null): void {
+  store.listLoadErrorOwner = null;
+  store.error = message;
+}
+
 export function readAutosaveStoryId(): string | null {
   if (typeof window === "undefined") return null;
   try {
@@ -87,6 +94,7 @@ export const useStoryStore = defineStore("story", {
     loadingList: false,
     listLoadFailed: false,
     listLoadError: null as string | null,
+    listLoadErrorOwner: null as number | null,
     presets: [] as StoryPresetSummary[],
     loadingPresets: false,
     presetLoadFailed: false,
@@ -161,18 +169,34 @@ export const useStoryStore = defineStore("story", {
       this.loadingList = true;
       this.listLoadFailed = false;
       const previousListError = this.listLoadError;
+      const previousListErrorOwner = this.listLoadErrorOwner;
       try {
         const data = await api.listStories();
         if (requestSeq !== listLoadSeq) return;
         this.stories = data.items;
-        if (previousListError !== null && this.error === previousListError) this.error = null;
+        if (
+          previousListErrorOwner !== null &&
+          this.listLoadErrorOwner === previousListErrorOwner &&
+          this.error === previousListError
+        ) this.error = null;
         this.listLoadError = null;
+        this.listLoadErrorOwner = null;
       } catch (error) {
         if (requestSeq !== listLoadSeq) return;
         const message = errorText(error);
         this.listLoadFailed = true;
         this.listLoadError = message;
-        if (this.error === null || this.error === previousListError) this.error = message;
+        const canClaimSharedError =
+          this.error === null ||
+          (previousListErrorOwner !== null &&
+            this.listLoadErrorOwner === previousListErrorOwner &&
+            this.error === previousListError);
+        if (canClaimSharedError) {
+          this.error = message;
+          this.listLoadErrorOwner = requestSeq;
+        } else {
+          this.listLoadErrorOwner = null;
+        }
       } finally {
         if (requestSeq === listLoadSeq) this.loadingList = false;
       }
@@ -195,7 +219,7 @@ export const useStoryStore = defineStore("story", {
       if (this.creating || this.opening || this.startingPresetId) return;
       const activeSeq = viewSeq;
       this.startingPresetId = presetId;
-      this.error = null;
+      setNonListError(this, null);
       this.errorNeedsApiKey = false;
       try {
         const created = await api.startPreset(presetId);
@@ -205,7 +229,7 @@ export const useStoryStore = defineStore("story", {
       } catch (error) {
         if (activeSeq !== viewSeq) return;
         this.errorNeedsApiKey = requiresUserApiKey(error);
-        this.error = `剧目暂时无法开演：${errorText(error)}`;
+        setNonListError(this, `剧目暂时无法开演：${errorText(error)}`);
       } finally {
         if (activeSeq === viewSeq && this.startingPresetId === presetId) {
           this.startingPresetId = null;
@@ -217,7 +241,7 @@ export const useStoryStore = defineStore("story", {
       if (this.creating || this.opening || this.startingPresetId) return;
       const activeSeq = ++viewSeq;
       this.homeFocus = null;
-      this.error = null;
+      setNonListError(this, null);
       this.errorNeedsApiKey = false;
       this.creating = true;
       this.lastFailedAction = null;
@@ -243,7 +267,7 @@ export const useStoryStore = defineStore("story", {
         });
         this.lastFailedAction = { kind: "create" };
         this.errorNeedsApiKey = requiresUserApiKey(error);
-        this.error = errorText(error);
+        setNonListError(this, errorText(error));
       } finally {
         window.clearTimeout(tick);
         this.creating = false;
@@ -260,7 +284,7 @@ export const useStoryStore = defineStore("story", {
       narrateSeq += 1;
       this.homeFocus = null;
       this.narratedThroughSequence = 0;
-      this.error = null;
+      setNonListError(this, null);
       this.errorNeedsApiKey = false;
       this.lastFailedAction = null;
       this.playing = false;
@@ -290,7 +314,7 @@ export const useStoryStore = defineStore("story", {
         if (requestSeq !== viewSeq) return;
         this.lastFailedAction = { kind: "open", publicId };
         this.errorNeedsApiKey = requiresUserApiKey(error);
-        this.error = errorText(error);
+        setNonListError(this, errorText(error));
       } finally {
         if (requestSeq === viewSeq) {
           this.opening = false;
@@ -313,7 +337,7 @@ export const useStoryStore = defineStore("story", {
       if (!this.publicId || this.playing) return;
       const targetId = this.publicId;
       const activeSeq = viewSeq;
-      this.error = null;
+      setNonListError(this, null);
       this.errorNeedsApiKey = false;
       this.playing = true;
       this.narratedThroughSequence = 0;
@@ -325,7 +349,7 @@ export const useStoryStore = defineStore("story", {
         if (this.publicId === targetId && activeSeq === viewSeq) {
           this.lastFailedAction = { kind: "play", publicId: targetId, choiceKey };
           this.errorNeedsApiKey = requiresUserApiKey(error);
-          this.error = errorText(error);
+          setNonListError(this, errorText(error));
           this.playing = false;
         }
         return;
@@ -342,7 +366,7 @@ export const useStoryStore = defineStore("story", {
         if (this.publicId === targetId && activeSeq === viewSeq) {
           this.lastFailedAction = { kind: "open", publicId: targetId };
           this.errorNeedsApiKey = requiresUserApiKey(error);
-          this.error = `进度已推进，但刷新状态失败：${errorText(error)}`;
+          setNonListError(this, `进度已推进，但刷新状态失败：${errorText(error)}`);
         }
         return;
       } finally {
@@ -401,7 +425,7 @@ export const useStoryStore = defineStore("story", {
         }
         this.lastFailedAction = { kind: "narration", publicId: targetId, sequence };
         this.errorNeedsApiKey = requiresUserApiKey(error);
-        this.error = `旁白没生成出来：${errorText(error)}`;
+        setNonListError(this, `旁白没生成出来：${errorText(error)}`);
       } finally {
         this.streaming = false;
         this.streamingText = "";
@@ -422,10 +446,10 @@ export const useStoryStore = defineStore("story", {
       if (!actionText || actionText.length > 500) {
         this.errorNeedsApiKey = false;
         this.lastFailedAction = null;
-        this.error = "自由行动需要填写 1–500 个字符。";
+        setNonListError(this, "自由行动需要填写 1–500 个字符。");
         return false;
       }
-      this.error = null;
+      setNonListError(this, null);
       this.errorNeedsApiKey = false;
       this.lastFailedAction = null;
       this.narrating = true;
@@ -441,7 +465,7 @@ export const useStoryStore = defineStore("story", {
         if (this.publicId === target && activeSeq === viewSeq) {
           this.lastFailedAction = { kind: "action", publicId: target, mode, text: actionText };
           this.errorNeedsApiKey = requiresUserApiKey(error);
-          this.error = errorText(error);
+          setNonListError(this, errorText(error));
         }
         return false;
       } finally {
@@ -454,7 +478,7 @@ export const useStoryStore = defineStore("story", {
       const targetId = this.publicId;
       const activeSeq = viewSeq;
       this.forking = true;
-      this.error = null;
+      setNonListError(this, null);
       this.errorNeedsApiKey = false;
       try {
         const forked = await api.forkStory(targetId, fromEpisode);
@@ -467,9 +491,9 @@ export const useStoryStore = defineStore("story", {
         if (this.publicId !== targetId || activeSeq !== viewSeq) return;
         this.errorNeedsApiKey = requiresUserApiKey(error);
         if (error instanceof ApiError && error.status === 404 && error.code !== 40401) {
-          this.error = "当前服务端尚未启用平行宇宙分叉接口，待后端上线后即可从指定集数重玩。";
+          setNonListError(this, "当前服务端尚未启用平行宇宙分叉接口，待后端上线后即可从指定集数重玩。");
         } else {
-          this.error = `分叉重玩没有开启：${errorText(error)}`;
+          setNonListError(this, `分叉重玩没有开启：${errorText(error)}`);
         }
       } finally {
         if (this.publicId === targetId && activeSeq === viewSeq) this.forking = false;
@@ -513,7 +537,7 @@ export const useStoryStore = defineStore("story", {
       this.blueprint = null;
       this.storyState = null;
       this.narration = null;
-      this.error = null;
+      setNonListError(this, null);
       this.lastFailedAction = null;
       syncStoryUrl(null);
       if (typeof window !== "undefined") {
