@@ -263,8 +263,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .carousel-dots { display: flex; gap: 7px; }
 .carousel-dots button { width: 8px; min-width: 8px; height: 8px; min-height: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--line); }
 .carousel-dots button.selected { background: var(--accent); box-shadow: 0 0 9px var(--accent); }
-.theatre-tools { display: grid; gap: 10px; margin: 0 0 18px; }
-.theatre-tools input[type="search"] { width: 100%; min-height: 44px; padding: 10px 13px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; }
+.scope-tools { display: grid; gap: 10px; margin: 12px 0 18px; min-width: 0; }
+.scope-tools input[type="search"] { width: 100%; min-height: 44px; padding: 10px 13px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; }
+.discover-tools { max-width: 520px; }
+.archive-tools { margin-top: 14px; }
+.result-count { color: var(--dim); font-size: 12px; white-space: nowrap; }
 .status-filters { display: flex; gap: 6px; flex-wrap: wrap; }
 .status-filters button { min-height: 36px; padding: 5px 12px; border-radius: 999px; color: var(--dim); background: transparent; }
 .status-filters button.selected { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-line); }
@@ -285,7 +288,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .free-action textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
 @media (max-width: 560px) { .free-action-heading, .free-action-footer { align-items: flex-start; flex-direction: column; } .free-action-footer .primary { width: 100%; } }
 
-@media (min-width: 900px) { .shell { max-width: 1120px; } .home-view { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(340px,.85fr); gap: 28px 42px; align-items: start; } .home-hero,.preset-section,.featured-hero { grid-column: 1 / -1; } .home-hero { max-width: 760px; } .inspiration-card { grid-column: 1; } .theatre-tools { grid-column: 2; align-self: end; margin-bottom: 0; } .archive-section { grid-column: 2; margin-top: 0; } }
+@media (min-width: 900px) { .shell { max-width: 1120px; } .home-view { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(340px,.85fr); gap: 28px 42px; align-items: start; } .home-hero,.preset-section,.featured-hero { grid-column: 1 / -1; } .home-hero { max-width: 760px; } .inspiration-card { grid-column: 1; } .archive-section { grid-column: 2; margin-top: 0; } }
 @media (min-width: 900px) { .desktop-home-nav { display: flex; position: sticky; top: 0; z-index: 9; justify-content: flex-end; gap: 6px; margin: -12px 0 8px; padding: 6px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); } .desktop-home-nav button { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--dim); } .desktop-home-nav button:hover { color: var(--text); background: var(--accent-bg); } }
 @media (min-width: 1200px) { .shell { max-width: 1380px; padding-left: 32px; padding-right: 32px; } .preset-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .featured-hero { grid-template-columns: 1fr auto; align-items: end; } .play-workbench { display: grid; grid-template-columns: 190px minmax(0,720px) 220px; justify-content: center; gap: 28px; align-items: start; } .episode-rail,.story-info-rail { position: sticky; top: 76px; padding: 16px 0; } .episode-rail-title { display:block; margin:10px 0 20px; font-size:16px; overflow-wrap:anywhere; } .episode-list { display:grid; gap:8px; margin:0; padding:0; list-style:none; } .episode-list li { display:grid; grid-template-columns:28px 1fr; gap:2px 8px; padding:10px; border-left:2px solid var(--line); color:var(--dim); } .episode-list li.active { border-color:var(--accent); color:var(--text); background:var(--accent-bg); } .episode-list li.completed { color:var(--accent); } .episode-list li span { grid-row:span 2; font-size:11px; } .episode-list li b { font-size:12px; } .episode-list li small { font-size:10px; } .story-info-rail { padding:18px; border:1px solid var(--line); border-radius:16px; background:color-mix(in srgb,var(--panel) 75%,transparent); } .story-info-rail h2 { margin:8px 0 2px; font-size:22px; } .story-info-rail p { margin:4px 0; color:var(--dim); font-size:13px; } .info-divider { margin:16px 0; border-top:1px solid var(--line); } .info-objective { color:var(--text)!important; line-height:1.6; } .info-cast { display:grid; gap:7px; margin:8px 0 0; padding-left:18px; color:var(--dim); font-size:13px; } .play-workbench .reading-stage { width:100%; max-width:none; } }
 @media (min-width:900px) and (max-width:1199px) { .rail-toggle { display: inline-flex; } .play-workbench { display:grid; grid-template-columns:190px minmax(0,1fr); gap:24px; align-items:start; } .episode-rail { display:block; position:sticky; top:76px; min-width:0; padding:16px 0; } .episode-rail.rail-is-closed { display:none; } .story-info-rail { display:none; } .play-workbench:has(.rail-is-closed) { grid-template-columns:minmax(0,720px); justify-content:center; } .episode-rail-title { display:block; margin:10px 0 20px; font-size:16px; overflow-wrap:anywhere; } .episode-list { display:grid; gap:8px; margin:0; padding:0; list-style:none; } .episode-list li { display:grid; grid-template-columns:28px 1fr; gap:2px 8px; padding:10px; border-left:2px solid var(--line); color:var(--dim); } .episode-list li.active { border-color:var(--accent); color:var(--text); background:var(--accent-bg); } .episode-list li.completed { color:var(--accent); } .episode-list li span { grid-row:span 2; font-size:11px; } .episode-list li b { font-size:12px; } .episode-list li small { font-size:10px; } }
@@ -333,7 +336,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .save-card .story-copy small { display: block; margin-top: 5px; }
 .save-card .story-arrow { margin-left: auto; align-self: end; padding-bottom: 14px; color: var(--accent); font-size: 12px; white-space: nowrap; }
 .save-card .story-status-dot { position: absolute; top: 14px; left: 103px; width: 7px; height: 7px; }
-.empty-archive { padding: 22px 0; }
+.empty-discover, .empty-archive { padding: 22px 0; }
+.empty-discover { border-top: 1px dashed var(--line); }
+.empty-archive { border-top: 1px dashed var(--line); }
 @media (max-width: 620px) {
   .desktop-home-nav { margin-bottom: 18px; }
   .home-hero h2 { max-width: 15ch; }

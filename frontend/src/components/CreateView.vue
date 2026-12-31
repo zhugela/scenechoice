@@ -14,24 +14,26 @@ const busy = computed(() => store.creating || store.opening || store.startingPre
 const checkerOpen = ref(false);
 const presetShareStatus = ref<Record<string, string>>({});
 const activePresetIndex = ref(0);
-const searchQuery = ref("");
+const discoverQuery = ref("");
+const savesQuery = ref("");
 const archiveFilter = ref<"all" | "in_progress" | "completed" | "starred">("all");
 const starred = ref<Set<string>>(new Set());
 function saveStarred(): void { try { localStorage.setItem("sc-starred-items", JSON.stringify([...starred.value])); } catch { /* storage unavailable */ } }
 function toggleStar(id: string): void { const next = new Set(starred.value); next.has(id) ? next.delete(id) : next.add(id); starred.value = next; saveStarred(); }
 const activePreset = computed(() => store.presets[activePresetIndex.value] ?? store.presets[0]);
-const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase());
+const normalizedDiscoverQuery = computed(() => discoverQuery.value.trim().toLowerCase());
+const normalizedSavesQuery = computed(() => savesQuery.value.trim().toLowerCase());
 const filteredPresets = computed(() => store.presets.filter((preset) => {
-  const query = normalizedQuery.value;
-  const matchesQuery = !query || [preset.title, preset.genre, preset.logline, preset.tagline].some((value) => value.toLowerCase().includes(query));
-  return matchesQuery && (archiveFilter.value !== "starred" || starred.value.has(`preset:${preset.id}`));
+  const query = normalizedDiscoverQuery.value;
+  return !query || [preset.title, preset.genre, preset.logline, preset.tagline].some((value) => value.toLowerCase().includes(query));
 }));
 const filteredStories = computed(() => store.stories.filter((story) => {
-  const query = normalizedQuery.value;
+  const query = normalizedSavesQuery.value;
   const matchesQuery = !query || [story.title, story.genre, story.logline].some((value) => value.toLowerCase().includes(query));
   const matchesStatus = archiveFilter.value === "all" || (archiveFilter.value === "starred" ? starred.value.has(`story:${story.public_id}`) : story.status === archiveFilter.value);
   return matchesQuery && matchesStatus;
 }));
+const hasSaveFilters = computed(() => Boolean(normalizedSavesQuery.value) || archiveFilter.value !== "all");
 function cyclePreset(step: number): void {
   if (!store.presets.length) return;
   activePresetIndex.value = (activePresetIndex.value + step + store.presets.length) % store.presets.length;
@@ -105,11 +107,16 @@ onMounted(async () => {
     <section id="home-featured" class="preset-section content-flow" aria-label="精选剧目">
       <div class="preset-heading">
         <div><span class="eyebrow">DISCOVER</span><h3>精选剧目</h3></div>
-        <span>横向浏览 · 直接开演</span>
+        <span class="result-count" aria-live="polite">{{ filteredPresets.length }} 部可开演剧目</span>
+      </div>
+      <div class="scope-tools discover-tools">
+        <label class="sr-only" for="discover-search">搜索精选剧目</label>
+        <input id="discover-search" v-model="discoverQuery" type="search" aria-label="搜索精选剧目" placeholder="搜索剧名、类型或简介" />
       </div>
       <p v-if="store.loadingPresets" class="muted">正在为你寻找可开演剧目…</p>
       <p v-else-if="store.presetLoadFailed" class="muted">精选剧目暂时不可用，可以继续写下你的灵感。</p>
-      <p v-else-if="store.presets.length === 0" class="muted">暂时没有可开演剧目，可以继续写下你的灵感。</p>
+      <p v-else-if="store.presets.length === 0" class="muted empty-discover">暂时没有可开演剧目，可以继续写下你的灵感。</p>
+      <p v-else-if="filteredPresets.length === 0" class="muted empty-discover">没有匹配的精选剧目，试试其他关键词。</p>
       <div v-else class="preset-grid content-rail">
         <article
           v-for="preset in filteredPresets"
@@ -174,24 +181,23 @@ onMounted(async () => {
         <button class="carousel-arrow" type="button" aria-label="下一部主推剧" :disabled="busy" @click="cyclePreset(1)">→</button>
       </div>
     </section>
-    <section class="theatre-tools" aria-label="剧目搜索与筛选">
-      <input v-model="searchQuery" type="search" aria-label="搜索剧目" placeholder="搜索剧名、类型或简介" />
-      <div class="status-filters" role="group" aria-label="存档状态筛选">
-        <button type="button" :class="{ selected: archiveFilter === 'all' }" @click="archiveFilter = 'all'">全部</button>
-        <button type="button" :class="{ selected: archiveFilter === 'in_progress' }" @click="archiveFilter = 'in_progress'">进行中</button>
-        <button type="button" :class="{ selected: archiveFilter === 'completed' }" @click="archiveFilter = 'completed'">已通关</button>
-        <button type="button" :class="{ selected: archiveFilter === 'starred' }" @click="archiveFilter = 'starred'">收藏</button>
-      </div>
-    </section>
     <button class="ghost blueprint-checker-entry" type="button" @click="checkerOpen = true">蓝图体检</button>
 
-
-
     <section id="home-archive" ref="listPanel" class="archive-section content-flow">
-      <div class="archive-heading"><div><span class="eyebrow">SAVES</span><h3>继续你的故事</h3></div><span>{{ store.stories.length }} 部存档</span></div>
+      <div class="archive-heading"><div><span class="eyebrow">SAVES</span><h3>继续你的故事</h3></div><span class="result-count" aria-live="polite">{{ filteredStories.length }} 部存档</span></div>
+      <div class="scope-tools archive-tools" aria-label="存档搜索与筛选">
+        <label class="sr-only" for="saves-search">搜索存档</label>
+        <input id="saves-search" v-model="savesQuery" type="search" aria-label="搜索存档" placeholder="搜索存档剧名、类型或简介" />
+        <div class="status-filters" role="group" aria-label="存档状态筛选">
+          <button type="button" :class="{ selected: archiveFilter === 'all' }" @click="archiveFilter = 'all'">全部</button>
+          <button type="button" :class="{ selected: archiveFilter === 'in_progress' }" @click="archiveFilter = 'in_progress'">进行中</button>
+          <button type="button" :class="{ selected: archiveFilter === 'completed' }" @click="archiveFilter = 'completed'">已通关</button>
+          <button type="button" :class="{ selected: archiveFilter === 'starred' }" @click="archiveFilter = 'starred'">收藏</button>
+        </div>
+      </div>
       <div v-if="store.loadingList" class="muted">加载中…</div>
-      <div v-else-if="filteredStories.length === 0" class="muted empty-archive">没有匹配的剧目</div>
       <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>
+      <div v-else-if="filteredStories.length === 0" class="muted empty-archive">{{ hasSaveFilters ? "没有符合当前筛选的存档，试试其他条件。" : "暂时没有可显示的存档。" }}</div>
       <div v-else class="story-list content-rail">
         <div v-for="story in filteredStories" :key="story.public_id" class="story-item save-card" role="button" tabindex="0" @click="!busy && store.openStory(story.public_id)" @keydown.enter="!busy && store.openStory(story.public_id)">
           <div class="content-cover save-cover" aria-hidden="true"><span>{{ coverLabel(story.genre) }}</span><i></i></div>
