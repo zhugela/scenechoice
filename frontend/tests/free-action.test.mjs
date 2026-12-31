@@ -17,6 +17,7 @@ assert.match(player, /sc-free-action-\$\{store\.publicId\}/);
 assert.match(player, /localStorage\.removeItem\(key\)/);
 assert.match(player, /freeActionSubmitting/);
 assert.match(player, /store\.playing \|\| store\.narrating/);
+assert.match(player, /freeActionStatus\.value = ""/);
 assert.match(player, /Ctrl\/Cmd \+ Enter 提交/);
 assert.match(store, /activeSeq = viewSeq/);
 assert.match(store, /refreshState\(target, activeSeq\)/);

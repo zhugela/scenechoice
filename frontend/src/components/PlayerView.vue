@@ -160,6 +160,8 @@ watch(() => store.publicId, () => {
   drawerOpen.value = false;
   intertitleEpisode.value = null;
   clueToast.value = "";
+  freeActionStatus.value = "";
+  freeActionSubmitting.value = false;
   knownClueCount = store.storyState?.collected_clues?.length ?? 0;
   restoreFreeActionDraft();
   requestAnimationFrame(restorePosition);
