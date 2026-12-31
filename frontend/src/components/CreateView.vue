@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import BlueprintCheckerDialog from "@/components/BlueprintCheckerDialog.vue";
 import { useStoryStore } from "@/stores/story";
@@ -18,6 +18,8 @@ const discoverQuery = ref("");
 const savesQuery = ref("");
 const archiveFilter = ref<"all" | "in_progress" | "completed" | "starred">("all");
 const starred = ref<Set<string>>(new Set());
+const savesLoadFailed = ref(false);
+let savesErrorBeforeRequest: string | null = null;
 function saveStarred(): void { try { localStorage.setItem("sc-starred-items", JSON.stringify([...starred.value])); } catch { /* storage unavailable */ } }
 function toggleStar(id: string): void { const next = new Set(starred.value); next.has(id) ? next.delete(id) : next.add(id); starred.value = next; saveStarred(); }
 const activePreset = computed(() => store.presets[activePresetIndex.value] ?? store.presets[0]);
@@ -53,12 +55,38 @@ function presetStyle(preset: { id: string; accent_color?: string }): Record<stri
     : presetFallbacks[preset.id]?.accent ?? "#75e6c1";
   return { "--preset-accent": accent, "--preset-glow": `${accent}44` };
 }
+watch(() => store.loadingList, (loading) => {
+  if (loading) {
+    savesLoadFailed.value = false;
+    savesErrorBeforeRequest = store.error;
+    return;
+  }
+  if (store.stories.length === 0 && store.error && store.error !== savesErrorBeforeRequest && !store.lastFailedAction) {
+    savesLoadFailed.value = true;
+  }
+});
 async function copyPresetShare(presetId: string): Promise<void> {
   presetShareStatus.value = { ...presetShareStatus.value, [presetId]: await copyShareUrl(buildPresetShareUrl(presetId)) };
 }
 const inspirationTemplates = ["悬疑 · 暴雨孤岛", "职场 · 晋升前夜", "科幻 · 末班循环", "都市 · 遗产博弈"];
 const inspirationCopies = ["暴雨封锁孤岛，唯一的求救信号却来自已经失踪三天的自己。", "晋升名单公布前夜，我发现老板的秘密竟写着我的名字。", "末班列车每次抵达同一站，我却是车上唯一记得上一圈的人。", "继承遗产的条件是找出家族里最想让我消失的人。"];
 function applyInspiration(index: number): void { if (busy.value) return; inspiration.value = inspirationCopies[index]; inspirationInput.value?.focus(); }
+async function focusCreate(): Promise<void> {
+  await nextTick();
+  document.getElementById("home-create")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  inspirationInput.value?.focus();
+}
+async function retryPresets(): Promise<void> {
+  if (busy.value || store.loadingPresets) return;
+  await store.loadPresets();
+}
+async function retryStories(): Promise<void> {
+  if (busy.value || store.loadingList) return;
+  savesLoadFailed.value = false;
+  store.error = null;
+  await store.loadStories();
+  savesLoadFailed.value = store.stories.length === 0 && Boolean(store.error);
+}
 function storyProgressText(status: string, episodeCount: number): string {
   if (status === "completed") return `${episodeCount}/${episodeCount} 集 · 已完结`;
   if (status === "in_progress") return `进行中 · ${episodeCount} 集短剧`;
@@ -113,9 +141,19 @@ onMounted(async () => {
         <label class="sr-only" for="discover-search">搜索精选剧目</label>
         <input id="discover-search" v-model="discoverQuery" type="search" aria-label="搜索精选剧目" placeholder="搜索剧名、类型或简介" />
       </div>
-      <p v-if="store.loadingPresets" class="muted">正在为你寻找可开演剧目…</p>
-      <p v-else-if="store.presetLoadFailed" class="muted">精选剧目暂时不可用，可以继续写下你的灵感。</p>
-      <p v-else-if="store.presets.length === 0" class="muted empty-discover">暂时没有可开演剧目，可以继续写下你的灵感。</p>
+      <div v-if="store.loadingPresets" class="content-rail content-skeleton-rail" aria-busy="true" aria-label="正在加载精选剧目">
+        <article v-for="slot in 3" :key="`preset-skeleton-${slot}`" class="content-skeleton preset-skeleton" aria-hidden="true">
+          <span class="skeleton-cover"></span><span class="skeleton-line skeleton-line-wide"></span><span class="skeleton-line"></span><span class="skeleton-line skeleton-line-short"></span>
+        </article>
+      </div>
+      <div v-else-if="store.presetLoadFailed" class="catalog-load-failure" role="status">
+        <p class="muted">精选剧目暂时不可用，可以继续写下你的灵感。</p>
+        <button class="ghost retry-btn" type="button" :disabled="busy" @click="retryPresets">重试加载精选剧目</button>
+      </div>
+      <div v-else-if="store.presets.length === 0" class="empty-state empty-discover">
+        <p class="muted">暂时没有可开演剧目，可以继续写下你的灵感。</p>
+        <button class="ghost" type="button" :disabled="busy" @click="focusCreate">写下第一句灵感</button>
+      </div>
       <p v-else-if="filteredPresets.length === 0" class="muted empty-discover">没有匹配的精选剧目，试试其他关键词。</p>
       <div v-else class="preset-grid content-rail">
         <article
@@ -196,8 +234,19 @@ onMounted(async () => {
           <button type="button" :class="{ selected: archiveFilter === 'starred' }" @click="archiveFilter = 'starred'">收藏</button>
         </div>
       </div>
-      <div v-if="store.loadingList" class="muted">加载中…</div>
-      <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>
+      <div v-if="store.loadingList" class="content-rail content-skeleton-rail" aria-busy="true" aria-label="正在加载存档">
+        <article v-for="slot in 2" :key="`save-skeleton-${slot}`" class="content-skeleton save-skeleton" aria-hidden="true">
+          <span class="skeleton-cover"></span><span class="skeleton-line skeleton-line-wide"></span><span class="skeleton-line"></span><span class="skeleton-line skeleton-line-short"></span>
+        </article>
+      </div>
+      <div v-else-if="savesLoadFailed" class="catalog-load-failure" role="status">
+        <p class="muted">存档暂时无法加载，请稍后重试。</p>
+        <button class="ghost retry-btn" type="button" :disabled="busy" @click="retryStories">重试加载存档</button>
+      </div>
+      <div v-else-if="store.stories.length === 0" class="empty-state empty-archive">
+        <p class="muted">还没有存档，先写下第一句灵感吧。</p>
+        <button class="ghost" type="button" :disabled="busy" @click="focusCreate">开始新故事</button>
+      </div>
       <div v-else-if="filteredStories.length === 0" class="muted empty-archive">{{ hasSaveFilters ? "没有符合当前筛选的存档，试试其他条件。" : "暂时没有可显示的存档。" }}</div>
       <div v-else class="story-list content-rail">
         <div v-for="story in filteredStories" :key="story.public_id" class="story-item save-card" role="button" tabindex="0" :aria-disabled="busy" @click="!busy && store.openStory(story.public_id)" @keydown.enter.prevent="!busy && store.openStory(story.public_id)" @keydown.space.prevent="!busy && store.openStory(story.public_id)">

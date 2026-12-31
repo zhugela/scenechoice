@@ -340,6 +340,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .empty-discover, .empty-archive { padding: 22px 0; }
 .empty-discover { border-top: 1px dashed var(--line); }
 .empty-archive { border-top: 1px dashed var(--line); }
+.empty-state, .catalog-load-failure { display: grid; justify-items: start; gap: 10px; padding: 22px 0; border-top: 1px dashed var(--line); }
+.empty-state p, .catalog-load-failure p { margin: 0; }
+.content-skeleton-rail { pointer-events: none; }
+.content-skeleton { position: relative; display: grid; align-content: start; gap: 10px; min-height: 190px; padding: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.content-skeleton::after { position: absolute; inset: 0; content: ""; background: linear-gradient(105deg, transparent 25%, color-mix(in srgb, var(--text) 8%, transparent) 50%, transparent 75%); transform: translateX(-100%); animation: skeleton-shimmer 1.35s ease-in-out infinite; }
+.skeleton-cover { display: block; width: 100%; height: 72px; border-radius: 10px; background: var(--panel-2); }
+.skeleton-line { display: block; width: 62%; height: 10px; border-radius: 999px; background: var(--panel-2); }
+.skeleton-line-wide { width: 86%; height: 14px; }
+.skeleton-line-short { width: 42%; }
+.preset-skeleton { grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: repeat(3, min-content); column-gap: 12px; min-height: 190px; padding: 0 14px 14px 0; }
+.preset-skeleton .skeleton-cover { grid-row: 1 / -1; width: 112px; height: 190px; border-radius: 0; }
+.preset-skeleton .skeleton-line { align-self: end; }
+.save-skeleton { grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: repeat(3, min-content); column-gap: 12px; min-height: 132px; padding: 0 14px 0 0; }
+.save-skeleton .skeleton-cover { grid-row: 1 / -1; width: 92px; height: 132px; border-radius: 0; }
+.save-skeleton .skeleton-line { align-self: end; }
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
 @media (max-width: 620px) {
   .desktop-home-nav { margin-bottom: 18px; }
   .home-hero h2 { max-width: 15ch; }
@@ -397,4 +413,5 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 @media (prefers-reduced-motion: reduce) {
   .story-drawer { animation: none; }
+  .content-skeleton::after { animation: none; }
 }

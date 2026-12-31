@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const create = readFileSync(new URL("../src/components/CreateView.vue", import.meta.url), "utf8");
+const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+
+// Loading keeps the card geometry visible while each independent request is pending.
+assert.match(create, /store\.loadingPresets/);
+assert.match(create, /class="content-rail content-skeleton-rail" aria-busy="true" aria-label="正在加载精选剧目"/);
+assert.match(create, /class="content-rail content-skeleton-rail" aria-busy="true" aria-label="正在加载存档"/);
+assert.match(create, /preset-skeleton/);
+assert.match(create, /save-skeleton/);
+assert.match(styles, /\.content-skeleton\s*\{/);
+assert.match(styles, /@keyframes skeleton-shimmer/);
+assert.match(styles, /\.content-skeleton::after[\s\S]*animation: skeleton-shimmer/);
+assert.match(styles, /\.content-skeleton::after \{ animation: none;/);
+
+// Both failed requests expose a keyboard-usable retry entry.
+assert.match(create, /store\.presetLoadFailed/);
+assert.match(create, /@click="retryPresets"/);
+assert.match(create, /重试加载精选剧目/);
+assert.match(create, /savesLoadFailed/);
+assert.match(create, /@click="retryStories"/);
+assert.match(create, /重试加载存档/);
+assert.match(create, /async function retryPresets\(\)/);
+assert.match(create, /async function retryStories\(\)/);
+assert.match(create, /await store\.loadPresets\(\)/);
+assert.match(create, /await store\.loadStories\(\)/);
+
+// Empty arrays explain the next action and only move focus. They never submit a story.
+assert.match(create, /暂时没有可开演剧目，可以继续写下你的灵感/);
+assert.match(create, /@click="focusCreate"[^>]*>写下第一句灵感</);
+assert.match(create, /还没有存档，先写下第一句灵感吧/);
+assert.match(create, /@click="focusCreate"[^>]*>开始新故事</);
+assert.match(create, /async function focusCreate\(\)/);
+const focusCreate = create.slice(create.indexOf("async function focusCreate"), create.indexOf("async function retryPresets"));
+assert.doesNotMatch(focusCreate, /createStory|startPreset|openStory/);
+
+// Retry guards prevent double requests while preserving the existing create busy lock.
+assert.match(create, /if \(busy\.value \|\| store\.loadingPresets\) return;/);
+assert.match(create, /if \(busy\.value \|\| store\.loadingList\) return;/);
+assert.match(create, /:disabled="busy" @click="retryStories"/);
+assert.match(create, /:disabled="busy" @click="retryPresets"/);
+
+console.log("discovery loading evidence: skeletons, retry actions, empty next steps, and duplicate-submit guards passed");
