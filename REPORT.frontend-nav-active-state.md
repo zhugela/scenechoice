@@ -35,3 +35,8 @@
 
 - 本轮未采集真实浏览器截图，390px 横向约束由现有 CSS 与静态契约测试守护，独立 verify 可再做一次无头浏览器实测。
 - `IntersectionObserver` 可用时仍保留轻量滚动监听，以保证大区段在视口内持续滚动时活动态及时更新。
+## Verify 修复轮 1
+
+- 复现：390×844 点击 Discover 后，旧的 30% 视口锚点落入 Create，平滑滚动结束时活动态错误回退。
+- 修复：滚动同步锚点固定在导航下方 96px，按区段顶部距锚点的最近距离选择活动项，避免短 Discover 区段被后续 Create 覆盖。
+- 回归契约：`nav-active-state.test.mjs` 模拟 featured top=107、create top=210，断言最终活动项仍为 featured。

@@ -97,14 +97,13 @@ function readHomeSectionElements(): Array<{ id: HomeSection; element: HTMLElemen
 function syncActiveHomeSection(): void {
   const sections = readHomeSectionElements();
   if (sections.length === 0) return;
-  const anchor = window.innerHeight * 0.3;
+  // Keep the scroll-spy line near the sticky navigation. Short sections can sit
+  // above this line after smooth scrolling, so compare section tops directly.
+  const anchor = 96;
   let nextSection = sections[0].id;
   let closestDistance = Number.POSITIVE_INFINITY;
   for (const { id, element } of sections) {
-    const rect = element.getBoundingClientRect();
-    const distance = rect.top <= anchor && rect.bottom >= anchor
-      ? 0
-      : Math.min(Math.abs(rect.top - anchor), Math.abs(rect.bottom - anchor));
+    const distance = Math.abs(element.getBoundingClientRect().top - anchor);
     if (distance < closestDistance) {
       closestDistance = distance;
       nextSection = id;

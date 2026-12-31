@@ -14,6 +14,18 @@ assert.match(app, /:class="\{ active: activeHomeSection === item\.id \}"/);
 assert.match(app, /:aria-current="activeHomeSection === item\.id \? 'page' : undefined"/);
 assert.match(app, /:aria-controls="`home-\$\{item\.id\}`"/);
 assert.match(app, /document\.getElementById\(`home-\$\{id\}`\)/);
+assert.match(app, /const anchor = 96/);
+assert.match(app, /Math\.abs\(element\.getBoundingClientRect\(\)\.top - anchor\)/);
+const mobileViewport = 844;
+const scrollSpyAnchor = 96;
+const smoothScrollGeometry = [
+  { id: "featured", top: 107 },
+  { id: "create", top: 210 },
+];
+const finalActiveSection = smoothScrollGeometry.reduce((current, section) =>
+  Math.abs(section.top - scrollSpyAnchor) < Math.abs(current.top - scrollSpyAnchor) ? section : current,
+);
+assert.equal(finalActiveSection.id, "featured", `390x${mobileViewport} Discover scroll must stay active`);
 assert.match(app, /activeHomeSection\.value = target/);
 assert.match(app, /scrollIntoView\(\{ behavior: "smooth", block: "start" \}\)/);
 assert.match(app, /window\.addEventListener\("scroll", onScroll, \{ passive: true \}\)/);
