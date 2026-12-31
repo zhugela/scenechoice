@@ -1109,3 +1109,11 @@
 - 本地证据：前端 typecheck/build、4 个 Node 测试、compileall、pytest -q 均 PASS，pytest 结果为 527 passed、3 warnings；/health 与 /app/ 均返回 200。
 - 远端证据：手动重跑 CI 52944727756 PASS，Frontend CI 52944741004 PASS；对应 AI Review workflow_run 均按成功结果跳过诊断。
 - 结论：本地 HEAD 与 origin/master 均为 7065ffb，左右差异 0；原工作树保存在 stash@{0}，未删除。
+
+### Session 058（Harness Context + Verification 落地，2026-12-31）
+
+- [2026-12-31] Harness Context + Verification | 评分 5/10(2,0,1,1,1) | 档位 L1 | 模型 Codex direct | 返工 1 | 漏测/跳验证问题 0 | 耗时 约 4 分钟 | 结论 PASS
+- 写入 `AGENTS.md`、`docs/ARCHITECTURE.md` 和 `check.sh`，统一项目入口、目录地图、修改边界和验证命令。
+- `check.sh` 证据：harness drift guard PASS；`pytest -q` 为 527 passed、3 warnings；前端 typecheck PASS；前端 build PASS。
+- 备注：`AGENTS.md` 和 `docs/ARCHITECTURE.md` 按已确认草稿收敛，`check.sh` 使用 Git Bash 验证通过；本轮未修改业务代码。
+- [2026-12-31] 提交发布批次 | 评分 5/10(1,1,1,1,1) | 档位 L1 | 模型 Codex direct | 返工 0 | 漏测/跳验证问题 0 | 耗时约 1 分钟 | 结论 PASS
