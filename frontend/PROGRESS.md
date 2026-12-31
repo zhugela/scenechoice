@@ -112,3 +112,7 @@
 - 补齐页面、抽屉与弹窗的底部安全区，并统一交互元素 focus-visible 焦点环。
 - 游玩页新增超过 320px 滚动后显示的回到顶部轻浮钮，尊重 reduced-motion。
 - 已追加 O10 静态护栏测试。
+
+## P3 剧情档案馆评分记录（2026-12-31）
+
+- 评分 10/10（范围2、契约1、逻辑2、验证2、风险1；同类返工/漏测+2）→ L3；模型/流程：Codex medium/high，完整 dev→review→verify；返工：继承 P2 导航回归校准；漏测：390px 真实浏览器证据受环境缺少 Playwright 限制；耗时：本批约 40 分钟；结论：dev 提交 d72c7c7，review PASS，verify PASS（typecheck/build/4 tests/2 mutations），已与 origin/master 解决冲突并通过全量 527 passed，待 PR #33 合并。

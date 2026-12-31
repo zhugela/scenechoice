@@ -19,6 +19,11 @@ const drawerOpen = ref(false);
 const drawerTrigger = ref<HTMLButtonElement | null>(null);
 const intertitleEpisode = ref<number | null>(null);
 const clueToast = ref("");
+const freeAction = ref("");
+const freeActionMode = ref<"do" | "say" | "story" | "see">("do");
+const freeActionStatus = ref("");
+const freeActionSubmitting = ref(false);
+const freeActionDraftKey = computed(() => (store.publicId ? `sc-free-action-${store.publicId}` : ""));
 let clueToastTimer: number | undefined;
 let knownClueCount = 0;
 function clueLabel(clue: CollectedClue): string {
@@ -29,6 +34,26 @@ function showClueToast(clue: CollectedClue): void {
   clueToast.value = `获得线索 · ${clueLabel(clue)}`;
   if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
   clueToastTimer = window.setTimeout(() => { clueToast.value = ""; }, 3000);
+}
+function restoreFreeActionDraft(): void {
+  const key = freeActionDraftKey.value;
+  if (!key) { freeAction.value = ""; return; }
+  try { freeAction.value = window.localStorage.getItem(key) ?? ""; } catch { freeAction.value = ""; }
+}
+function saveFreeActionDraft(): void {
+  const key = freeActionDraftKey.value;
+  if (!key) return;
+  try {
+    if (freeAction.value) window.localStorage.setItem(key, freeAction.value);
+    else window.localStorage.removeItem(key);
+  } catch {
+    // 本地存储不可用时保留内存中的输入，不影响提交。
+  }
+}
+function clearFreeActionDraft(): void {
+  const key = freeActionDraftKey.value;
+  if (!key) return;
+  try { window.localStorage.removeItem(key); } catch { /* ignore storage failures */ }
 }
 type Theme = "dark" | "light";
 type Pace = "normal" | "fast" | "instant";
@@ -109,6 +134,7 @@ function restorePosition() {
 
 onMounted(() => {
   knownClueCount = store.storyState?.collected_clues?.length ?? 0;
+  restoreFreeActionDraft();
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("keydown", onKeydown);
   restorePosition();
@@ -127,9 +153,11 @@ watch(() => store.publicId, () => {
   intertitleEpisode.value = null;
   clueToast.value = "";
   knownClueCount = store.storyState?.collected_clues?.length ?? 0;
+  restoreFreeActionDraft();
   requestAnimationFrame(restorePosition);
 });
 watch(() => episodeProgress.value.current, () => { recapOpen.value = false; });
+watch(freeAction, saveFreeActionDraft);
 watch(() => store.storyState?.collected_clues?.length ?? 0, (count) => {
   if (count > knownClueCount) {
     const clue = store.storyState?.collected_clues?.[count - 1];
@@ -150,6 +178,26 @@ watch(() => store.narration?.sequence, (sequence, previous) => {
 watch(() => store.reachedEnding?.ending_key, (ending, previous) => {
   if (ending && ending !== previous) playSoundCue("ending", props.soundEnabled);
 });
+function submitFreeAction(): void {
+  const action = freeAction.value.trim();
+  if (!action || freeActionSubmitting.value) return;
+  freeActionSubmitting.value = true;
+  freeActionStatus.value = "正在生成下一段剧情…";
+  void store.submitAction(freeActionMode.value, action).then((ok) => {
+    if (ok) {
+      clearFreeActionDraft();
+      freeAction.value = "";
+      freeActionStatus.value = "已推进剧情。";
+    } else {
+      freeActionStatus.value = store.error ?? "自由行动失败，请重试。";
+    }
+  }).finally(() => { freeActionSubmitting.value = false; });
+}
+function submitFreeActionOnShortcut(event: KeyboardEvent): void {
+  if (event.key !== "Enter" || (!event.ctrlKey && !event.metaKey)) return;
+  event.preventDefault();
+  submitFreeAction();
+}
 function choose(choiceKey: string): void {
   playSoundCue("choice", props.soundEnabled);
   void store.play(choiceKey);
@@ -172,7 +220,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (intertitleEpisode.value !== null && (event.key === " " || event.key === "Enter")) { event.preventDefault(); intertitleEpisode.value = null; return; }
   if (event.key.toLowerCase() === "b" && !event.ctrlKey && !event.metaKey && !event.altKey) {
     if (drawerOpen.value) closeDrawer();
-    else drawerOpen.value = true;
+    else drawerOpen.value = !drawerOpen.value;
     return;
   }
   if (!["1", "2", "3"].includes(event.key) || drawerOpen.value || store.playing || store.narrating || store.reachedEnding || store.finished) return;
@@ -198,6 +246,23 @@ function onKeydown(event: KeyboardEvent): void {
       <button class="ghost drawer-trigger sound-entry" type="button" :aria-label="props.soundEnabled ? '关闭音效' : '开启音效'" :aria-pressed="props.soundEnabled" @click="emit('toggle-sound')">{{ props.soundEnabled ? "🔊" : "🔇" }}</button>
       <button class="ghost drawer-trigger" type="button" title="切换演播节奏" aria-label="切换演播节奏" @click="emit('cycle-pace')">{{ props.pace === "normal" ? "标准" : props.pace === "fast" ? "快进" : "瞬显" }}</button>
     </header>
+
+    <div class="play-workbench">
+      <aside class="episode-rail" aria-label="剧集进度">
+        <span class="eyebrow">剧集进度</span>
+        <strong class="episode-rail-title">{{ store.blueprint?.title }}</strong>
+        <ol class="episode-list">
+          <li
+            v-for="number in episodeProgress.total"
+            :key="number"
+            :class="{ active: number === episodeProgress.current, completed: number < episodeProgress.current }"
+          >
+            <span>{{ String(number).padStart(2, "0") }}</span>
+            <b>第 {{ number }} 集</b>
+            <small>{{ number < episodeProgress.current ? "已完成" : number === episodeProgress.current ? "正在演出" : "未解锁" }}</small>
+          </li>
+        </ol>
+      </aside>
 
     <div class="progress-thread" aria-label="当前指标">
       <div v-for="metric in metrics" :key="metric.key" class="thread-metric">
@@ -303,7 +368,44 @@ function onKeydown(event: KeyboardEvent): void {
         </button>
         <div v-if="store.playing" class="muted">推进中…（规则算数，不进模型）</div>
       </section>
+
+      <section v-if="!store.reachedEnding && !store.finished" class="free-action" aria-labelledby="free-action-title">
+        <div class="free-action-heading">
+          <div>
+            <span class="eyebrow">自由行动</span>
+            <h2 id="free-action-title">让角色自己行动</h2>
+          </div>
+          <span class="muted">草稿自动保存到本设备 · 提交后生成下一段剧情</span>
+        </div>
+        <div class="free-action-modes" role="group" aria-label="自由行动类型">
+          <button type="button" :class="{ active: freeActionMode === 'do' }" :aria-pressed="freeActionMode === 'do'" @click="freeActionMode = 'do'">做什么</button>
+          <button type="button" :class="{ active: freeActionMode === 'say' }" :aria-pressed="freeActionMode === 'say'" @click="freeActionMode = 'say'">说什么</button>
+          <button type="button" :class="{ active: freeActionMode === 'story' }" :aria-pressed="freeActionMode === 'story'" @click="freeActionMode = 'story'">故事</button>
+          <button type="button" :class="{ active: freeActionMode === 'see' }" :aria-pressed="freeActionMode === 'see'" @click="freeActionMode = 'see'">观察</button>
+        </div>
+        <textarea v-model="freeAction" rows="3" maxlength="500" :placeholder="freeActionMode === 'do' ? '例如：检查桌上的信封，确认是谁留下的。' : freeActionMode === 'say' ? '例如：我知道你在撒谎，请把真相告诉我。' : freeActionMode === 'story' ? '例如：把故事带到雨夜的车站。' : '例如：观察房间，找出不寻常的细节。'" :disabled="freeActionSubmitting" aria-label="自由行动内容" @keydown="submitFreeActionOnShortcut"></textarea>
+        <p class="free-action-hint muted">普通 Enter 换行，Ctrl/Cmd + Enter 提交</p>
+        <div class="free-action-footer">
+          <span class="muted">{{ freeAction.length }}/500<span v-if="freeActionStatus"> · {{ freeActionStatus }}</span></span>
+          <button class="primary" type="button" :disabled="!freeAction.trim() || freeActionSubmitting" @click="submitFreeAction">{{ freeActionSubmitting ? "生成中…" : "提交自由行动" }}</button>
+        </div>
+      </section>
     </main>
+
+      <aside class="story-info-rail" aria-label="剧集资料">
+        <span class="eyebrow">剧集资料</span>
+        <h2>{{ store.blueprint?.genre }}</h2>
+        <p>{{ store.blueprint?.theme }}</p>
+        <div class="info-divider"></div>
+        <span class="eyebrow">本集目标</span>
+        <p class="info-objective">{{ episode?.objective ?? "等待下一幕" }}</p>
+        <div class="info-divider"></div>
+        <span class="eyebrow">登场人物</span>
+        <ul class="info-cast">
+          <li v-for="character in store.blueprint?.characters?.slice(0, 4) ?? []" :key="character.id">{{ character.name }}</li>
+        </ul>
+      </aside>
+    </div>
 
     <StoryDrawer
       v-if="store.blueprint && store.storyState"

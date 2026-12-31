@@ -75,6 +75,11 @@ function handleReturnToMenu() {
 function handleStartCreate() {
   screen.value = "home";
 }
+function focusHomeSection(target: "home" | "featured" | "create" | "archive"): void {
+  window.requestAnimationFrame(() => {
+    document.getElementById(`home-${target}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
 watch(() => store.publicId, (publicId) => {
@@ -127,6 +132,12 @@ onMounted(async () => {
       </button>
       <button class="ghost topbar-btn sound-entry" type="button" :aria-label="soundEnabled ? '关闭音效' : '开启音效'" :aria-pressed="soundEnabled" @click="toggleSound">{{ soundEnabled ? "🔊" : "🔇" }}</button>
     </header>
+    <nav v-if="!store.publicId" class="desktop-home-nav" aria-label="首页导航">
+      <button type="button" @click="focusHomeSection('home')">Home</button>
+      <button type="button" @click="focusHomeSection('featured')">精选剧目</button>
+      <button type="button" @click="focusHomeSection('create')">创作</button>
+      <button type="button" @click="focusHomeSection('archive')">存档</button>
+    </nav>
 
     <div v-if="store.error" class="error" role="alert">
       <span class="error-text">{{ store.error }}</span>

@@ -16,7 +16,8 @@ on:
     types: [completed]
 
 permissions:
-  contents: read
+  # CI 直推 master 时，诊断结果挂在 commit comment 上，需要 contents 写权限。
+  contents: write
   pull-requests: write
   issues: write
   actions: read

@@ -48,6 +48,8 @@ from app.schemas.stories import (
     StoryPresetListResponse,
     StoryPresetSummary,
     UnlockedCharacterCard,
+    CollectedClue, ClueProgress,
+    StoryExportData, StoryExportResponse,
 )
 from app.schemas.story_check import (
     CheckStoryPlanData,
@@ -325,6 +327,7 @@ def get_story_presets() -> StoryPresetListResponse:
                     logline=preset.blueprint.logline,
                     episode_count=preset.blueprint.episode_count,
                     tagline=preset.tagline,
+                    mood=preset.mood, accent_color=preset.accent_color,
                 )
                 for preset in list_story_presets()
             ]
@@ -357,6 +360,32 @@ def start_story_preset(
 
 
 @router.get(
+    "/{public_id}/export",
+    response_model=StoryExportResponse,
+    responses={404: {"model": ApiResponse}, 409: {"model": ApiResponse}, 500: {"model": ApiResponse}},
+)
+def export_story(public_id: str, session: Session = Depends(get_db_session)) -> StoryExportResponse:
+    try:
+        blueprint = load_blueprint(session, public_id)
+    except BlueprintVersionError as exc:
+        raise AppError(f"this story archive uses blueprint version {exc.stored}; this server supports version {exc.supported}", code=STORY_VERSION_UNSUPPORTED, status_code=409) from exc
+    except BlueprintCorruptedError as exc:
+        raise AppError("this story archive is corrupted and cannot be opened", code=STORY_ARCHIVE_CORRUPTED, status_code=500) from exc
+    if blueprint is None:
+        raise AppError("story not found", code=STORY_NOT_FOUND, status_code=404)
+    loaded = load_story_state(session, public_id, change_limit=1)
+    payload = blueprint.model_dump(mode="json")
+    for character in payload.get("characters", []): character.pop("secret", None)
+    status_value = loaded.story.status if loaded else "active"
+    ending = None
+    cards = None
+    if loaded and status_value == "completed" and loaded.reached_ending:
+        ending = ReachedEnding(ending_key=loaded.reached_ending.key, title=loaded.reached_ending.title, summary=loaded.reached_ending.summary, category=loaded.reached_ending.category)
+        cards = [UnlockedCharacterCard(id=c.key, name=c.name, role=c.role, goal=c.goal, hidden_truth=c.secret) for c in (loaded.unlocked_characters or [])]
+    return StoryExportResponse(data=StoryExportData(public_id=public_id, status=status_value, blueprint=payload, ending=ending, unlocked_character_cards=cards))
+
+
+@router.get(
     "/{public_id}/state",
     response_model=StoryStateResponse,
     summary="Restore mutable story play progress",
@@ -376,6 +405,16 @@ def get_story_state(
     latest = loaded.latest_narration
     ending = loaded.reached_ending
     unlocked_characters = loaded.unlocked_characters
+    clues = []
+    seen = set()
+    choices = {choice.key: (episode.number, choice) for episode in story.episodes for choice in episode.choices}
+    for change in sorted(getattr(loaded, "choice_changes", recent_changes), key=lambda item: item.sequence):
+        if change.entity_type != "choice" or change.entity_key in seen or change.entity_key not in choices:
+            continue
+        seen.add(change.entity_key)
+        episode_number, choice = choices[change.entity_key]
+        clues.append(CollectedClue(id=f"clue_ep{episode_number}_{choice.key}", title=choice.consequence_hint or f"?{episode_number}???", episode_number=episode_number, choice_label=choice.text))
+    clue_progress = ClueProgress(collected=len(clues), total=story.episode_count)
     return StoryStateResponse(
         data=StoryStateData(
             public_id=story.public_id,
@@ -389,6 +428,8 @@ def get_story_state(
                 for episode in story.episodes
             ],
             last_sequence=recent_changes[0].sequence if recent_changes else 0,
+            collected_clues=clues,
+            clue_progress=clue_progress,
             reached_ending=(
                 ReachedEnding(
                     ending_key=ending.key,
@@ -550,3 +591,6 @@ def get_story(
     return StoryDetailResponse(
         data=StoryDetailData(public_id=public_id, blueprint=blueprint)
     )
+
+
+

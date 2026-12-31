@@ -3,6 +3,8 @@
 from datetime import datetime
 from typing import Any, Literal
 
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.story_blueprint import StoryBlueprint
@@ -44,6 +46,8 @@ class StoryPresetSummary(BaseModel):
     logline: str
     episode_count: int
     tagline: str
+    mood: str | None = None
+    accent_color: str | None = None
 
 
 class StoryPresetListData(BaseModel):
@@ -106,6 +110,18 @@ class UnlockedCharacterCard(BaseModel):
     hidden_truth: str
 
 
+class CollectedClue(BaseModel):
+    id: str
+    title: str
+    episode_number: int
+    choice_label: str
+
+
+class ClueProgress(BaseModel):
+    collected: int = Field(ge=0)
+    total: int = Field(ge=0)
+
+
 class StoryStateData(BaseModel):
     public_id: str
     status: str
@@ -116,6 +132,8 @@ class StoryStateData(BaseModel):
     latest_narration: LatestNarration | None = None
     reached_ending: ReachedEnding | None = None
     unlocked_character_cards: list[UnlockedCharacterCard] | None = None
+    collected_clues: list[CollectedClue] | None = None
+    clue_progress: ClueProgress | None = None
 
 
 class StoryListData(BaseModel):
@@ -199,3 +217,17 @@ class PlayOutcomeResponse(BaseModel):
     code: int = 0
     message: str = "ok"
     data: PlayOutcomeData
+
+
+class StoryExportData(BaseModel):
+    public_id: str
+    status: str
+    blueprint: dict[str, Any]
+    ending: ReachedEnding | None = None
+    unlocked_character_cards: list[UnlockedCharacterCard] | None = None
+
+
+class StoryExportResponse(BaseModel):
+    code: int = 0
+    message: str = "ok"
+    data: StoryExportData

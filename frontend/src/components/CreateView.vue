@@ -90,13 +90,44 @@ onMounted(async () => {
 
 <template>
   <main class="home-view">
-    <section class="home-hero">
+    <section id="home-home" class="home-hero">
       <div class="brand-kicker">幕择 · SCENECHOICE</div>
       <h2>写一句灵感，演完一部互动短剧。</h2>
       <p>规则决定走向与结局，AI 只负责把这一幕写活。</p>
     </section>
 
-    <section class="inspiration-card">
+    <section id="home-featured" v-if="store.loadingPresets || store.presets.length > 0 || store.presetLoadFailed" class="preset-section" aria-label="精选剧目">
+      <div class="preset-heading">
+        <h3>精选剧目 · 免等待直接开演</h3>
+        <span>3 秒入戏</span>
+      </div>
+      <p v-if="store.loadingPresets" class="muted">正在为你寻找可开演剧目…</p>
+      <p v-else-if="store.presetLoadFailed" class="muted">精选剧目暂时不可用，可以继续写下你的灵感。</p>
+      <div class="preset-grid">
+        <article
+          v-for="preset in filteredPresets"
+          :key="preset.id"
+          class="preset-card"
+          :style="presetStyle(preset)"
+          role="button"
+          tabindex="0"
+          :aria-disabled="busy"
+          @click="!busy && store.startPreset(preset.id)"
+          @keydown.enter.prevent="!busy && store.startPreset(preset.id)"
+        >
+          <button class="star-button" type="button" :aria-pressed="starred.has(`preset:${preset.id}`)" :aria-label="starred.has(`preset:${preset.id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`preset:${preset.id}`)">{{ starred.has(`preset:${preset.id}`) ? "★" : "☆" }}</button>
+          <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
+          <span class="preset-mood">{{ presetMood(preset) }}</span>
+          <strong>{{ preset.title }}</strong>
+          <p>{{ preset.tagline }}</p>
+          <p>{{ preset.logline }}</p>
+          <span class="preset-play">{{ store.startingPresetId === preset.id ? "正在入戏…" : "直接开演 →" }}</span>
+          <button class="ghost preset-share-button" type="button" :disabled="busy" @click.stop="copyPresetShare(preset.id)">复制分享链接</button>
+          <span v-if="presetShareStatus[preset.id]" class="muted preset-share-status" role="status">{{ presetShareStatus[preset.id] }}</span>
+        </article>
+      </div>
+    </section>
+    <section id="home-create" class="inspiration-card">
       <label for="inspiration">你的灵感</label>
       <textarea id="inspiration" ref="inspirationInput" v-model="inspiration" maxlength="500" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" :disabled="busy" />
       <div class="inspiration-capsules" aria-label="灵感模板">
@@ -146,40 +177,8 @@ onMounted(async () => {
     </section>
     <button class="ghost blueprint-checker-entry" type="button" @click="checkerOpen = true">蓝图体检</button>
 
-    <section v-if="store.loadingPresets || store.presets.length > 0 || store.presetLoadFailed" class="preset-section" aria-label="精选剧目">
-      <div class="preset-heading">
-        <h3>精选剧目 · 免等待直接开演</h3>
-        <span>3 秒入戏</span>
-      </div>
-      <p v-if="store.loadingPresets" class="muted">正在为你寻找可开演剧目…</p>
-      <p v-else-if="store.presetLoadFailed" class="muted">精选剧目暂时不可用，可以继续写下你的灵感。</p>
-      <div v-else class="preset-grid">
-        <article
-          v-for="preset in filteredPresets"
-          :key="preset.id"
-          class="preset-card"
-          :style="presetStyle(preset)"
-          role="button"
-          tabindex="0"
-          :aria-disabled="busy"
-          @click="!busy && store.startPreset(preset.id)"
-          @keydown.enter.prevent="!busy && store.startPreset(preset.id)"
-        >
-          <button class="star-button" type="button" :aria-pressed="starred.has(`preset:${preset.id}`)" :aria-label="starred.has(`preset:${preset.id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`preset:${preset.id}`)">{{ starred.has(`preset:${preset.id}`) ? "★" : "☆" }}</button>
-          <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
-          <span class="preset-mood">{{ presetMood(preset) }}</span>
-          <strong>{{ preset.title }}</strong>
-          <p>{{ preset.tagline }}</p>
-          <p>{{ preset.logline }}</p>
-          <span class="preset-play">{{ store.startingPresetId === preset.id ? "正在入戏…" : "直接开演 →" }}</span>
-          <button class="ghost preset-share-button" type="button" :disabled="busy" @click.stop="copyPresetShare(preset.id)">复制分享链接</button>
-          <span v-if="presetShareStatus[preset.id]" class="muted preset-share-status" role="status">{{ presetShareStatus[preset.id] }}</span>
-        </article>
-      </div>
-    </section>
-
-    <section ref="listPanel" class="archive-section">
-      <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部 <b v-if="store.stories.length" class="achievement-pill">已开演 {{ store.stories.length }} 部 · 已通关 {{ store.stories.filter((story) => story.status === 'completed').length }} 部</b></span></div>
+    <section id="home-archive" ref="listPanel" class="archive-section">
+      <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部 <b v-if="store.stories.length" class="achievement-pill">已开演 {{ store.stories.length }} 部 · 已通关 {{ store.stories.filter((story) => story.status === 'completed').length }}</b></span></div>
       <div v-if="store.loadingList" class="muted">加载中…</div>
       <div v-else-if="filteredStories.length === 0" class="muted empty-archive">没有匹配的剧目</div>
       <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>

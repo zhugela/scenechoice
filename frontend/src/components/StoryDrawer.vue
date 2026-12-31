@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
           <p><b>当前冲突</b><br />{{ currentEpisode.conflict }}</p>
         </template>
       </section>
-      <p class="drawer-shortcuts">快捷键：1/2/3 选幕 · B 打开档案馆 · Esc 关闭 · 方向键切换分页</p>
+      <p class="drawer-shortcuts">快捷键：1/2/3 选幕 · B 剧本抽屉 · Space 跳过幕卡 · Esc 关闭 · 方向键切换分页</p>
 
       <nav class="archive-tabs" role="tablist" aria-label="剧情档案分类">
         <button
@@ -234,14 +234,14 @@ onBeforeUnmount(() => {
             <span class="muted">{{ character.role }}</span>
             <p><b>目标</b>{{ character.goal }}</p>
             <div class="tag-row"><span v-for="tag in character.personality" :key="tag" class="tag">{{ tag }}</span></div>
-            <p class="archive-secret"><b>隐藏信息</b>{{ character.unlockedCard?.hidden_truth ?? "尚未解锁，完成相关结局后查看。" }}</p>
+            <p class="archive-hidden"><b>隐藏信息</b>{{ character.unlockedCard?.hidden_truth ?? "尚未解锁，完成相关结局后查看。" }}</p>
           </article>
         </div>
         <p v-else class="muted archive-empty">当前故事没有公开角色资料。</p>
       </section>
 
       <section v-show="activeTab === 'clues'" id="archive-panel-clues" class="drawer-section archive-panel" role="tabpanel" tabindex="0" aria-labelledby="archive-tab-clues">
-        <h3>线索回收</h3>
+        <h3>线索回收 · 证物袋</h3>
         <p v-if="clueProgress" class="archive-progress">已收集 {{ clueProgress.collected }} / {{ clueProgress.total }} 条线索</p>
         <ul v-if="collectedClues?.length" class="clue-list">
           <li v-for="(clue, index) in collectedClues" :key="typeof clue === 'string' ? `${clue}-${index}` : clue.id ?? `${clueLabel(clue)}-${index}`">
