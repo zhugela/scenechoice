@@ -23,13 +23,15 @@ assert.match(app, /screen\.value = "menu"/);
 assert.match(app, /@return-menu="handleReturnToMenu"/);
 assert.match(app, /@start-create="handleStartCreate"/);
 assert.match(app, /continuing/);
+assert.match(app, /const screen = ref<Screen>\(initialStoryId \|\| launch\.presetId \? "play" : "home"\)/);
+assert.match(app, /const initialStoryId = launch\.storyId \?\? readStoryIdFromHash\(\)/);
 assert.match(player, /回到主菜单/);
 assert.match(player, /emit\("return-menu"\)/);
 assert.match(player, /emit\("start-create"\)/);
-assert.match(player, /startCreate\(`?/);
+assert.match(player, /startCreate\(`《/);
 assert.match(ending, /返回主菜单/);
 assert.match(styles, /\.start-screen, \.main-menu/);
 assert.match(styles, /overflow-x: clip/);
 assert.match(styles, /@media \(max-width: 480px\)/);
 
-console.log("release loop evidence: splash + menu + new/continue + autosave + return path passed");
+console.log("release loop evidence: direct home + splash/menu fallback + new/continue + share/autosave return paths passed");

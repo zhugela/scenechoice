@@ -11,7 +11,9 @@ import { readSoundEnabled, saveSoundEnabled } from "@/utils/soundCue";
 
 const store = useStoryStore();
 type Screen = "splash" | "menu" | "home" | "play";
-const screen = ref<Screen>("splash");
+const launch = readLaunchTarget();
+const initialStoryId = launch.storyId ?? readStoryIdFromHash();
+const screen = ref<Screen>(initialStoryId || launch.presetId ? "play" : "home");
 const menuNotice = ref("");
 const continuing = ref(false);
 type Theme = "dark" | "light";
@@ -75,6 +77,10 @@ function handleReturnToMenu() {
 function handleStartCreate() {
   screen.value = "home";
 }
+function focusHomeSection(target: "home" | "featured" | "create" | "archive"): void {
+  if (screen.value !== "home") screen.value = "home";
+  window.requestAnimationFrame(() => document.getElementById(`home-${target}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+}
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
 watch(() => store.publicId, (publicId) => {
@@ -86,8 +92,6 @@ onMounted(async () => {
   applyFont();
   void store.loadStories();
   void store.loadPresets();
-  const launch = readLaunchTarget();
-  const initialStoryId = launch.storyId ?? readStoryIdFromHash();
   if (initialStoryId) {
     screen.value = "play";
     await store.openStory(initialStoryId);
@@ -127,6 +131,12 @@ onMounted(async () => {
       </button>
       <button class="ghost topbar-btn sound-entry" type="button" :aria-label="soundEnabled ? '关闭音效' : '开启音效'" :aria-pressed="soundEnabled" @click="toggleSound">{{ soundEnabled ? "🔊" : "🔇" }}</button>
     </header>
+    <nav v-if="screen === 'home' && !store.publicId" class="desktop-home-nav" aria-label="首页导航">
+      <button type="button" @click="focusHomeSection('home')">Home</button>
+      <button type="button" @click="focusHomeSection('featured')">Discover</button>
+      <button type="button" @click="focusHomeSection('archive')">Saves</button>
+      <button type="button" @click="focusHomeSection('create')">Create</button>
+    </nav>
 
     <div v-if="store.error" class="error" role="alert">
       <span class="error-text">{{ store.error }}</span>

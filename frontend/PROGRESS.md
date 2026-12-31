@@ -111,4 +111,12 @@
 
 - 补齐页面、抽屉与弹窗的底部安全区，并统一交互元素 focus-visible 焦点环。
 - 游玩页新增超过 320px 滚动后显示的回到顶部轻浮钮，尊重 reduced-motion。
+
+## 首页精选剧目桌面布局收口（2027-01-01）
+
+- 评分 4/10（范围 1、契约 0、逻辑 1、验证 2、风险 0）→ L1 → Codex gpt-6.3-astra low。
+- 1200px 以上将精选卡片从固定宽度横向 flex 轨道切换为自适应网格，卡片按可用宽度铺开，保留 900–1199px 横向触控浏览与移动端单列行为。
+- 仅追加 `styles.css` 桌面媒体规则与精选剧目布局契约测试，未改 store、分享链接、导航、创作和存档行为。
+- 验证：`cd frontend && npm run typecheck`、`npm run build`、`node --test tests/*.test.mjs` 均通过。
+- 返工：0；漏测：无；耗时：约 20 分钟；结论：PASS。真实 ego-browser 视口验收证据见 `VERIFY.frontend-home-layout-fix.md`。
 - 已追加 O10 静态护栏测试。
