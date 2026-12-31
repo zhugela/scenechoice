@@ -128,16 +128,17 @@ onMounted(async () => {
           :aria-disabled="busy"
           @click="!busy && store.startPreset(preset.id)"
           @keydown.enter.prevent="!busy && store.startPreset(preset.id)"
+          @keydown.space.prevent="!busy && store.startPreset(preset.id)"
         >
           <div class="content-cover" aria-hidden="true"><span>{{ coverLabel(preset.genre) }}</span><i></i></div>
-          <button class="star-button" type="button" :aria-pressed="starred.has(`preset:${preset.id}`)" :aria-label="starred.has(`preset:${preset.id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`preset:${preset.id}`)">{{ starred.has(`preset:${preset.id}`) ? "★" : "☆" }}</button>
+          <button class="star-button" type="button" :aria-pressed="starred.has(`preset:${preset.id}`)" :aria-label="starred.has(`preset:${preset.id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`preset:${preset.id}`)" @keydown.stop>{{ starred.has(`preset:${preset.id}`) ? "★" : "☆" }}</button>
           <small>{{ preset.genre }} · SceneChoice Originals</small>
           <span class="preset-mood">{{ presetMood(preset) }}</span>
           <strong>{{ preset.title }}</strong>
           <p class="content-summary">{{ preset.tagline || preset.logline }}</p>
           <div class="content-meta"><span>免等待</span><span>{{ preset.episode_count }} 集</span></div>
-          <button class="preset-play content-play" type="button" :disabled="busy" @click.stop="store.startPreset(preset.id)">{{ store.startingPresetId === preset.id ? "正在入戏…" : "开始演出 →" }}</button>
-          <button class="ghost preset-share-button" type="button" :disabled="busy" @click.stop="copyPresetShare(preset.id)">复制分享链接</button>
+          <button class="preset-play content-play" type="button" :disabled="busy" @click.stop="store.startPreset(preset.id)" @keydown.stop>{{ store.startingPresetId === preset.id ? "正在入戏…" : "开始演出 →" }}</button>
+          <button class="ghost preset-share-button" type="button" :disabled="busy" @click.stop="copyPresetShare(preset.id)" @keydown.stop>复制分享链接</button>
           <span v-if="presetShareStatus[preset.id]" class="muted preset-share-status" role="status">{{ presetShareStatus[preset.id] }}</span>
         </article>
       </div>
@@ -199,9 +200,9 @@ onMounted(async () => {
       <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>
       <div v-else-if="filteredStories.length === 0" class="muted empty-archive">{{ hasSaveFilters ? "没有符合当前筛选的存档，试试其他条件。" : "暂时没有可显示的存档。" }}</div>
       <div v-else class="story-list content-rail">
-        <div v-for="story in filteredStories" :key="story.public_id" class="story-item save-card" role="button" tabindex="0" @click="!busy && store.openStory(story.public_id)" @keydown.enter="!busy && store.openStory(story.public_id)">
+        <div v-for="story in filteredStories" :key="story.public_id" class="story-item save-card" role="button" tabindex="0" :aria-disabled="busy" @click="!busy && store.openStory(story.public_id)" @keydown.enter.prevent="!busy && store.openStory(story.public_id)" @keydown.space.prevent="!busy && store.openStory(story.public_id)">
           <div class="content-cover save-cover" aria-hidden="true"><span>{{ coverLabel(story.genre) }}</span><i></i></div>
-          <button class="star-button" type="button" :aria-pressed="starred.has(`story:${story.public_id}`)" :aria-label="starred.has(`story:${story.public_id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`story:${story.public_id}`)">{{ starred.has(`story:${story.public_id}`) ? "★" : "☆" }}</button>
+          <button class="star-button" type="button" :aria-pressed="starred.has(`story:${story.public_id}`)" :aria-label="starred.has(`story:${story.public_id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`story:${story.public_id}`)" @keydown.stop>{{ starred.has(`story:${story.public_id}`) ? "★" : "☆" }}</button>
           <span class="story-status-dot" :class="story.status"></span>
           <span class="story-copy"><strong>{{ story.title }}</strong><small>{{ story.genre }} · 你的故事</small><small>{{ storyProgressText(story.status, story.episode_count) }}</small></span>
           <span class="story-arrow">继续 →</span>

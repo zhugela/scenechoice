@@ -36,11 +36,16 @@ assert.ok(noSavesIndex >= 0 && filteredEmptyIndex > noSavesIndex, "empty archive
 
 assert.match(create, /@click="!busy && store\.startPreset\(preset\.id\)"/);
 assert.match(create, /@keydown\.enter\.prevent="!busy && store\.startPreset\(preset\.id\)"/);
+assert.match(create, /@keydown\.space\.prevent="!busy && store\.startPreset\(preset\.id\)"/);
 assert.match(create, /@click="!busy && store\.openStory\(story\.public_id\)"/);
-assert.match(create, /@keydown\.enter="!busy && store\.openStory\(story\.public_id\)"/);
+assert.match(create, /@keydown\.enter\.prevent="!busy && store\.openStory\(story\.public_id\)"/);
+assert.match(create, /@keydown\.space\.prevent="!busy && store\.openStory\(story\.public_id\)"/);
+assert.equal((create.match(/@keydown\.stop/g) ?? []).length, 4, "preset and save nested buttons stop keyboard bubbling");
+assert.match(create, /class="story-item save-card"[^>]*:aria-disabled="busy"/);
 assert.match(styles, /\.scope-tools/);
 assert.match(styles, /\.content-rail \{[\s\S]*overflow-x: auto/);
 assert.match(styles, /html, body \{[^}]*overflow-x: clip/);
+assert.match(styles, /\.preset-card:focus-visible, \.save-card:focus-visible \{ outline: 2px solid var\(--accent\)/);
 assert.match(styles, /@media \(max-width: 620px\)[\s\S]*\.content-rail > \* \{ flex-basis: min\(276px, 82vw\)/);
 
 const presets = [
