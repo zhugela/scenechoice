@@ -1101,3 +1101,11 @@
 - 已创建 PR #33，head 为控制分支，base 为 `master`。控制线原有未提交旁支内容保留在 `stash@{0}`，未纳入 PR。
 - 残余风险：环境未安装 Playwright，未补做真实 390px 浏览器回归。下一步等待 PR 远端门禁后合并 `master`。
 
+
+### Session 057（本地与远端 master 对齐并复跑门禁，2026-12-31）
+
+- 评分：6/10（2,0,1,1,2）→ L2 → Codex control 执行分支对齐 + 远端 CI verify。
+- 处理：将本地 master 安全备份到 stash@{0} 后对齐 origin/master@7065ffb，清理 pytest 临时目录，按同一基线重建并启动 FastAPI/Vite。
+- 本地证据：前端 typecheck/build、4 个 Node 测试、compileall、pytest -q 均 PASS，pytest 结果为 527 passed、3 warnings；/health 与 /app/ 均返回 200。
+- 远端证据：手动重跑 CI 52944727756 PASS，Frontend CI 52944741004 PASS；对应 AI Review workflow_run 均按成功结果跳过诊断。
+- 结论：本地 HEAD 与 origin/master 均为 7065ffb，左右差异 0；原工作树保存在 stash@{0}，未删除。
