@@ -407,6 +407,8 @@ export const useStoryStore = defineStore("story", {
       const activeSeq = viewSeq;
       const actionText = text.trim();
       if (!actionText || actionText.length > 500) {
+        this.errorNeedsApiKey = false;
+        this.lastFailedAction = null;
         this.error = "自由行动需要填写 1–500 个字符。";
         return false;
       }
