@@ -295,8 +295,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 /* AI Dungeon-inspired discovery rhythm, using only live SceneChoice data. */
 .desktop-home-nav { display: flex; align-items: center; justify-content: flex-start; gap: 4px; margin: 0 0 24px; padding: 4px 0; overflow: hidden; border-bottom: 1px solid var(--line); }
 .desktop-home-nav button { min-height: 36px; padding: 7px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--dim); white-space: nowrap; }
-.desktop-home-nav button:first-child { color: var(--text); background: var(--accent-bg); }
+.desktop-home-nav button.active,
+.desktop-home-nav button[aria-current="page"] { color: var(--text); background: var(--accent-bg); border-color: var(--accent-line); font-weight: 600; }
 .desktop-home-nav button:hover, .desktop-home-nav button:focus-visible { color: var(--text); background: var(--accent-bg); }
+.home-view > section[id^="home-"] { scroll-margin-top: 88px; }
 .home-hero { padding-top: 4px; }
 .home-hero h2 { max-width: 18ch; font-size: clamp(32px, 5vw, 58px); line-height: 1.04; letter-spacing: -.05em; }
 .content-flow { min-width: 0; }

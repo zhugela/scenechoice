@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import CreateView from "@/components/CreateView.vue";
 import ApiKeyDialog from "@/components/ApiKeyDialog.vue";
@@ -14,6 +14,17 @@ type Screen = "splash" | "menu" | "home" | "play";
 const launch = readLaunchTarget();
 const initialStoryId = launch.storyId ?? readStoryIdFromHash();
 const screen = ref<Screen>(initialStoryId || launch.presetId ? "play" : "home");
+type HomeSection = "home" | "featured" | "archive" | "create";
+const HOME_NAV_ITEMS: ReadonlyArray<{ id: HomeSection; label: string }> = [
+  { id: "home", label: "Home" },
+  { id: "featured", label: "Discover" },
+  { id: "archive", label: "Saves" },
+  { id: "create", label: "Create" },
+];
+const activeHomeSection = ref<HomeSection>("home");
+let homeSectionObserver: IntersectionObserver | null = null;
+let homeSectionScrollCleanup: (() => void) | null = null;
+let homeSectionSyncFrame = 0;
 const menuNotice = ref("");
 const continuing = ref(false);
 type Theme = "dark" | "light";
@@ -77,8 +88,66 @@ function handleReturnToMenu() {
 function handleStartCreate() {
   screen.value = "home";
 }
-function focusHomeSection(target: "home" | "featured" | "create" | "archive"): void {
+function readHomeSectionElements(): Array<{ id: HomeSection; element: HTMLElement }> {
+  return HOME_NAV_ITEMS.flatMap(({ id }) => {
+    const element = document.getElementById(`home-${id}`);
+    return element ? [{ id, element }] : [];
+  });
+}
+function syncActiveHomeSection(): void {
+  const sections = readHomeSectionElements();
+  if (sections.length === 0) return;
+  const anchor = window.innerHeight * 0.3;
+  let nextSection = sections[0].id;
+  let closestDistance = Number.POSITIVE_INFINITY;
+  for (const { id, element } of sections) {
+    const rect = element.getBoundingClientRect();
+    const distance = rect.top <= anchor && rect.bottom >= anchor
+      ? 0
+      : Math.min(Math.abs(rect.top - anchor), Math.abs(rect.bottom - anchor));
+    if (distance < closestDistance) {
+      closestDistance = distance;
+      nextSection = id;
+    }
+  }
+  activeHomeSection.value = nextSection;
+}
+function queueHomeSectionSync(): void {
+  if (homeSectionSyncFrame !== 0) return;
+  homeSectionSyncFrame = window.requestAnimationFrame(() => {
+    homeSectionSyncFrame = 0;
+    if (screen.value === "home") syncActiveHomeSection();
+  });
+}
+function stopHomeSectionTracking(): void {
+  homeSectionObserver?.disconnect();
+  homeSectionObserver = null;
+  homeSectionScrollCleanup?.();
+  homeSectionScrollCleanup = null;
+  if (homeSectionSyncFrame !== 0) {
+    window.cancelAnimationFrame(homeSectionSyncFrame);
+    homeSectionSyncFrame = 0;
+  }
+}
+function startHomeSectionTracking(): void {
+  stopHomeSectionTracking();
+  const sections = readHomeSectionElements();
+  if (sections.length === 0) return;
+  const onScroll = () => queueHomeSectionSync();
+  window.addEventListener("scroll", onScroll, { passive: true });
+  homeSectionScrollCleanup = () => window.removeEventListener("scroll", onScroll);
+  if (typeof IntersectionObserver === "function") {
+    homeSectionObserver = new IntersectionObserver(() => queueHomeSectionSync(), {
+      rootMargin: "-20% 0px -55% 0px",
+      threshold: [0, 0.01],
+    });
+    sections.forEach(({ element }) => homeSectionObserver?.observe(element));
+  }
+  syncActiveHomeSection();
+}
+function focusHomeSection(target: HomeSection): void {
   if (screen.value !== "home") screen.value = "home";
+  activeHomeSection.value = target;
   window.requestAnimationFrame(() => document.getElementById(`home-${target}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 watch(theme, applyTheme);
@@ -87,11 +156,21 @@ watch(() => store.publicId, (publicId) => {
   if (publicId) screen.value = "play";
   else if (screen.value === "play") screen.value = "menu";
 });
+watch(screen, async (nextScreen) => {
+  if (nextScreen === "home") {
+    await nextTick();
+    startHomeSectionTracking();
+  } else {
+    stopHomeSectionTracking();
+  }
+});
 onMounted(async () => {
   applyTheme();
   applyFont();
   void store.loadStories();
   void store.loadPresets();
+  await nextTick();
+  if (screen.value === "home") startHomeSectionTracking();
   if (initialStoryId) {
     screen.value = "play";
     await store.openStory(initialStoryId);
@@ -102,6 +181,7 @@ onMounted(async () => {
     if (!store.publicId) syncStoryUrl(null);
   }
 });
+onBeforeUnmount(stopHomeSectionTracking);
 </script>
 
 <template>
@@ -132,10 +212,15 @@ onMounted(async () => {
       <button class="ghost topbar-btn sound-entry" type="button" :aria-label="soundEnabled ? '关闭音效' : '开启音效'" :aria-pressed="soundEnabled" @click="toggleSound">{{ soundEnabled ? "🔊" : "🔇" }}</button>
     </header>
     <nav v-if="screen === 'home' && !store.publicId" class="desktop-home-nav" aria-label="首页导航">
-      <button type="button" @click="focusHomeSection('home')">Home</button>
-      <button type="button" @click="focusHomeSection('featured')">Discover</button>
-      <button type="button" @click="focusHomeSection('archive')">Saves</button>
-      <button type="button" @click="focusHomeSection('create')">Create</button>
+      <button
+        v-for="item in HOME_NAV_ITEMS"
+        :key="item.id"
+        type="button"
+        :class="{ active: activeHomeSection === item.id }"
+        :aria-current="activeHomeSection === item.id ? 'page' : undefined"
+        :aria-controls="`home-${item.id}`"
+        @click="focusHomeSection(item.id)"
+      >{{ item.label }}</button>
     </nav>
 
     <div v-if="store.error" class="error" role="alert">
