@@ -39,6 +39,7 @@ const emit = defineEmits<{
   (event: "toggle-sound"): void;
   (event: "cycle-pace"): void;
   (event: "return-menu"): void;
+  (event: "start-create"): void;
 }>();
 
 const episode = computed(() => store.currentEpisode);
@@ -156,6 +157,10 @@ function returnToMenu(): void {
   store.backToList();
   emit("return-menu");
 }
+function startCreate(draft: string | null = null): void {
+  store.backToList("create", draft);
+  emit("start-create");
+}
 function onKeydown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement | null;
   if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
@@ -270,8 +275,8 @@ function onKeydown(event: KeyboardEvent): void {
         :forking="store.forking"
         :unlocked-character-cards="store.storyState?.unlocked_character_cards ?? null"
         @back="returnToMenu"
-        @again="store.backToList('create')"
-        @sequel="store.backToList('create', `《${store.blueprint?.title ?? ''}》续集（${store.blueprint?.genre ?? '都市'}）：真相曝光后的下一夜，新的危机悄然逼近`)"
+        @again="startCreate()"
+        @sequel="startCreate(`《${store.blueprint?.title ?? ''}》续集（${store.blueprint?.genre ?? '都市'}）：真相曝光后的下一夜，新的危机悄然逼近`)"
         @fork="store.forkFromEpisode($event)"
       />
 

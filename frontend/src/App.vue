@@ -72,6 +72,9 @@ function handleReturnToMenu() {
   screen.value = "menu";
   menuNotice.value = "";
 }
+function handleStartCreate() {
+  screen.value = "home";
+}
 watch(theme, applyTheme);
 watch(fontStep, applyFont);
 watch(() => store.publicId, (publicId) => {
@@ -144,6 +147,7 @@ onMounted(async () => {
       @toggle-sound="toggleSound"
       @cycle-pace="cyclePace"
       @return-menu="handleReturnToMenu"
+      @start-create="handleStartCreate"
     />
     <CreateView v-else-if="screen === 'home'" />
     <ApiKeyDialog :open="apiKeyDialogOpen" :has-api-key="hasApiKey" @close="apiKeyDialogOpen = false" @saved="onApiKeySaved" />
