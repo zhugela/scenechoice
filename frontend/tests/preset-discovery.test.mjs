@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const create = readFileSync(new URL("../src/components/CreateView.vue", import.meta.url), "utf8");
+const store = readFileSync(new URL("../src/stores/story.ts", import.meta.url), "utf8");
+const api = readFileSync(new URL("../src/api.ts", import.meta.url), "utf8");
+assert.match(create, /精选剧目 · 免等待直接开演/);
+assert.match(create, /store\.startPreset\(preset\.id\)/);
+assert.match(create, /store\.loadingPresets \|\| store\.presets\.length > 0/);
+assert.match(store, /this\.presets = await api\.listPresets\(\)/);
+assert.match(store, /this\.presetLoadFailed = true/);
+assert.match(create, /精选剧目暂时不可用，可以继续写下你的灵感/);
+assert.match(api, /if \(error instanceof ApiError && error\.status === 404\) return \[\];[\s\S]*throw error;/);
+console.log("preset discovery evidence: success entry + graceful failure fallback contracts passed");

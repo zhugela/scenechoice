@@ -38,14 +38,20 @@ export function syncStoryUrl(publicId: string | null): void {
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
 }
 
-export async function copyShareUrl(url: string): Promise<string> {
+export async function copyText(text: string, successLabel: string): Promise<string> {
   try {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url);
-      return "链接已复制";
+      await navigator.clipboard.writeText(text);
+      return successLabel;
     }
   } catch {
     // 受限浏览器保持温和降级。
   }
   return "当前环境无法自动复制，请直接复制地址栏链接";
+}
+
+export async function copyShareUrl(url: string): Promise<string> { return copyText(url, "链接已复制"); }
+export function buildEndingShareText(input: { storyTitle: string; endingTitle: string; endingCategory: string; completedEpisodes: number; publicId: string; clueProgress?: { collected: number; total: number } | null }): string {
+  const clue = input.clueProgress ? ` · 线索回收 ${input.clueProgress.collected}/${input.clueProgress.total}` : "";
+  return `我在《${input.storyTitle}》达成了「${input.endingTitle}」结局（${input.endingCategory}）\n完成 ${input.completedEpisodes} 集${clue}\n${buildStoryShareUrl(input.publicId)}`;
 }

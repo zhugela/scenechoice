@@ -75,7 +75,9 @@ export const api = {
       return data.items;
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return [];
-      return [];
+      // 404 表示后端尚未提供预置接口，可以静默降级。其他错误必须交给 store，
+      // 这样页面才能显示失败提示并保留重试/继续创作路径。
+      throw error;
     }
   },
   startPreset: (presetId: string) =>

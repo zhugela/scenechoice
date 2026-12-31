@@ -1094,3 +1094,10 @@
 ### Session 035 (B3-b repair tests)
 - Added repair service regression tests with no network calls.
 
+### 2026-12-31 frontend/control P3 merge and PR
+- dev、review、verify 工位均在 `d72c7c7`，P3 review/verify 已 PASS。
+- 控制工位已合入 `origin/master` 并解决 4 个前端冲突，保留启动/主菜单、自由行动、档案馆、桌面导航和既有安全契约。
+- 本地证据：`npm run typecheck`、`npm run build`、`node --test tests/*.test.mjs`（4 passed）、`python -m pytest -q`（527 passed, 3 warnings）。
+- 已创建 PR #33，head 为控制分支，base 为 `master`。控制线原有未提交旁支内容保留在 `stash@{0}`，未纳入 PR。
+- 残余风险：环境未安装 Playwright，未补做真实 390px 浏览器回归。下一步等待 PR 远端门禁后合并 `master`。
+

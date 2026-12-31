@@ -5,7 +5,7 @@ import { api } from "@/api";
 import CharacterAvatar from "@/components/CharacterAvatar.vue";
 import type { CheckStoryPlanData, ClueProgress, CollectedClue, EndingBlueprint, PathStep, ReachedEnding, StoryBlueprint, UnlockedCharacterCard } from "@/types";
 import { exportEndingPoster } from "@/utils/endingPoster";
-import { buildStoryShareUrl, copyShareUrl } from "@/utils/shareLink";
+import { buildEndingShareText, buildStoryShareUrl, copyShareUrl, copyText } from "@/utils/shareLink";
 
 const props = defineProps<{
   ending: ReachedEnding;
@@ -26,6 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: "back"): void;
   (event: "again"): void;
+  (event: "sequel"): void;
   (event: "fork", fromEpisode: number): void;
 }>();
 
@@ -113,11 +114,13 @@ async function savePoster(): Promise<void> {
     endingSummary: props.ending.summary,
     metrics: props.metrics,
     completedEpisodes: props.completedEpisodes,
+    clueProgress: props.clueProgress,
   });
 }
 async function copyStoryShare(): Promise<void> {
   shareStatus.value = await copyShareUrl(buildStoryShareUrl(props.publicId));
 }
+async function copyAchievement(): Promise<void> { shareStatus.value = await copyText(buildEndingShareText({ storyTitle: props.storyTitle, endingTitle: props.ending.title, endingCategory: categoryText.value, completedEpisodes: props.completedEpisodes, publicId: props.publicId, clueProgress: clueCount.value }), "战绩已复制"); }
 
 watch(
   () => [props.publicId, props.ending.ending_key, props.unlockedCharacterCards, props.blueprint],
@@ -204,10 +207,12 @@ watch(
         </div>
       </div>
       <div class="ending-actions">
-        <button class="ghost" type="button" @click="emit('back')">返回列表</button>
+        <button class="ghost" type="button" @click="emit('back')">返回主菜单</button>
         <button class="primary" type="button" @click="emit('again')">再写一个故事</button>
+        <button class="ghost" type="button" @click="emit('sequel')">同题材再拍</button>
         <button class="ghost poster-button" type="button" @click="savePoster">保存结局海报</button>
         <button class="ghost share-button" type="button" @click="copyStoryShare">复制分享链接</button>
+        <button class="ghost share-button" type="button" @click="copyAchievement">复制战绩</button>
       </div>
       <div v-if="forkEpisodes.length" class="fork-replay">
         <label for="fork-episode">平行宇宙起点</label>

@@ -11,6 +11,7 @@ import type {
   StorySummary,
 } from "@/types";
 import { syncStoryUrl } from "@/utils/shareLink";
+import { streamNarration } from "@/utils/narrationStream";
 
 export type GenerationStage = {
   key: string;
@@ -34,8 +35,19 @@ const DEFAULT_STAGES: GenerationStage[] = [
 ];
 
 const STORY_HASH_PREFIX = "#story=";
+const AUTOSAVE_STORY_KEY = "sc-autosave-story";
 let viewSeq = 0;
 let narrateSeq = 0;
+
+export function readAutosaveStoryId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = window.localStorage.getItem(AUTOSAVE_STORY_KEY)?.trim();
+    return value || null;
+  } catch {
+    return null;
+  }
+}
 
 function freshStages(): GenerationStage[] {
   return DEFAULT_STAGES.map((stage) => ({ ...stage }));
@@ -73,6 +85,7 @@ export const useStoryStore = defineStore("story", {
     loadingList: false,
     presets: [] as StoryPresetSummary[],
     loadingPresets: false,
+    presetLoadFailed: false,
     startingPresetId: null as string | null,
     errorNeedsApiKey: false,
     opening: false,
@@ -89,9 +102,12 @@ export const useStoryStore = defineStore("story", {
     creating: false,
     playing: false,
     narrating: false,
+    streaming: false,
+    streamingText: "",
     forking: false,
     narratedThroughSequence: 0,
     homeFocus: null as HomeFocus | null,
+    draftInspiration: null as string | null,
     error: null as string | null,
     /** 上次「新建」用的输入：重试时不必让用户再打一遍。 */
     lastCreate: null as null | { inspiration: string; episodeCount: 3 | 5 },
@@ -150,10 +166,12 @@ export const useStoryStore = defineStore("story", {
 
     async loadPresets() {
       this.loadingPresets = true;
+      this.presetLoadFailed = false;
       try {
         this.presets = await api.listPresets();
       } catch {
         this.presets = [];
+        this.presetLoadFailed = true;
       } finally {
         this.loadingPresets = false;
       }
@@ -248,6 +266,11 @@ export const useStoryStore = defineStore("story", {
         this.narration = state.latest_narration;
         this.playing = false;
         this.narrating = false;
+        try {
+          window.localStorage.setItem(AUTOSAVE_STORY_KEY, publicId);
+        } catch {
+          // 存储不可用时仍保留当前回合，菜单会温和提示无法继续。
+        }
         syncStoryUrl(publicId);
       } catch (error) {
         if (requestSeq !== viewSeq) return;
@@ -329,9 +352,11 @@ export const useStoryStore = defineStore("story", {
       const activeNarrateSeq = ++narrateSeq;
       this.errorNeedsApiKey = false;
       this.narrating = true;
+      this.streamingText = "";
       this.lastFailedAction = null;
       try {
-        const data = await api.narration(targetId, sequence);
+        this.streaming = true;
+        const data = await streamNarration(targetId, sequence, (delta) => { if (this.publicId === targetId && activeSeq === viewSeq) this.streamingText += delta; });
         if (
           this.publicId !== targetId ||
           activeSeq !== viewSeq ||
@@ -364,6 +389,8 @@ export const useStoryStore = defineStore("story", {
         this.errorNeedsApiKey = requiresUserApiKey(error);
         this.error = `旁白没生成出来：${errorText(error)}`;
       } finally {
+        this.streaming = false;
+        this.streamingText = "";
         if (
           this.publicId === targetId &&
           activeSeq === viewSeq &&
@@ -433,14 +460,17 @@ export const useStoryStore = defineStore("story", {
       }
     },
 
-    backToList(focus: HomeFocus = "list") {
+    backToList(focus: HomeFocus = "list", draft: string | null = null) {
       viewSeq += 1;
       narrateSeq += 1;
       this.homeFocus = focus;
+      this.draftInspiration = draft;
       this.narratedThroughSequence = 0;
       this.opening = false;
       this.playing = false;
       this.narrating = false;
+      this.streaming = false;
+      this.streamingText = "";
       this.forking = false;
       this.errorNeedsApiKey = false;
       this.startingPresetId = null;

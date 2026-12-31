@@ -510,3 +510,150 @@ def test_o1_theatre_home_hero_search_and_safety_contracts() -> None:
             source = path.read_text(encoding="utf-8").lower()
             for needle in forbidden:
                 assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o2_keyboard_shortcuts_and_pace_contracts() -> None:
+    src = ROOT / "frontend/src"
+    app = (src / "App.vue").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "sc-pace" in app and "cyclePace" in app and "pace" in app
+    for needle in ("keydown", "removeEventListener", "INPUT", "TEXTAREA", "isContentEditable", "choice-key", "drawerOpen.value = !drawerOpen.value", "intertitleEpisode.value = null"):
+        assert needle in player
+    for label in ("标准", "快进", "瞬显"):
+        assert label in player
+    assert "--beat-delay" in player
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o3_inspiration_capsules_and_checker_tools_contracts() -> None:
+    src = ROOT / "frontend/src"
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    dialog = (src / "components/BlueprintCheckerDialog.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    for label in ("悬疑 · 暴雨孤岛", "职场 · 晋升前夜", "科幻 · 末班循环", "都市 · 遗产博弈"):
+        assert label in create
+    assert "applyInspiration" in create and "inspirationInput.value?.focus()" in create
+    assert "格式化 JSON" in dialog and "JSON.stringify(JSON.parse(rawJson.value), null, 2)" in dialog
+    assert "清空" in dialog and "clearChecker" in dialog
+    assert "从当前存档导入" in dialog and "currentBlueprint" in dialog
+    assert "inspiration-capsule" in styles and "checker-toolbar" in styles
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o4_ending_share_text_and_theatre_achievement_contracts() -> None:
+    src = ROOT / "frontend/src"
+    share = (src / "utils/shareLink.ts").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    assert "buildEndingShareText" in share and "copyText" in share
+    assert "复制战绩" in ending and "战绩已复制" in ending
+    assert "已开演" in create and "已通关" in create and "achievement-pill" in create
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o5_recap_and_ending_poster_clue_contracts() -> None:
+    src = ROOT / "frontend/src"
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    poster = (src / "utils/endingPoster.ts").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    assert "前情提要" in player and "aria-expanded" in player and "buildChronicle" in player
+    assert "伏笔回收" in poster and "clueProgress" in poster and "clueProgress: props.clueProgress" in ending
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o6_starred_items_and_drawer_shortcuts_contracts() -> None:
+    src = ROOT / "frontend/src"
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    assert "sc-starred-items" in create and "aria-pressed" in create and "收藏" in create
+    assert "@click.stop" in create and "快捷键：1/2/3 选幕 · B 剧本抽屉 · Space 跳过幕卡" in drawer
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o7_json_file_import_and_markdown_notes_contracts() -> None:
+    src = ROOT / "frontend/src"
+    dialog = (src / "components/BlueprintCheckerDialog.vue").read_text(encoding="utf-8")
+    drawer = (src / "components/StoryDrawer.vue").read_text(encoding="utf-8")
+    assert "导入 .json 文件" in dialog and "512 * 1024" in dialog and "512KB" in dialog
+    assert 'accept=".json,application/json"' in dialog and "FileReader" in dialog
+    assert "复制剧情笔记" in drawer and "笔记已复制" in drawer and "copyText" in drawer
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o8_skeleton_and_sequel_draft_contracts() -> None:
+    src = ROOT / "frontend/src"
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    ending = (src / "components/EndingCard.vue").read_text(encoding="utf-8")
+    create = (src / "components/CreateView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "编剧正在执笔" in player and "narration-skeleton" in player and "skeleton-breathe" in styles and "prefers-reduced-motion" in styles
+    assert "同题材再拍" in ending and "draftInspiration" in store and "store.draftInspiration = null" in create
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o9_streaming_narration_contracts() -> None:
+    src = ROOT / "frontend/src"
+    stream = (src / "utils/narrationStream.ts").read_text(encoding="utf-8")
+    store = (src / "stores/story.ts").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    assert "/narration/stream" in stream and "text/event-stream" in stream and "404" in stream and "405" in stream and "api.narration" in stream
+    assert "AbortSignal" in stream and "streamNarration" in store and "streaming" in store
+    assert "stream-cursor" in player and "prefers-reduced-motion" in styles
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"
+
+
+def test_o10_safe_area_focus_and_back_to_top_contracts() -> None:
+    src = ROOT / "frontend/src"
+    styles = (src / "styles.css").read_text(encoding="utf-8")
+    player = (src / "components/PlayerView.vue").read_text(encoding="utf-8")
+    assert "env(safe-area-inset-bottom)" in styles and ":focus-visible" in styles
+    assert "回到顶部" in player and "scrollY > 320" in player and "prefers-reduced-motion" in player
+    forbidden = ("v-html", "innerHTML", "insertAdjacentHTML", "alert(", "document.write", "secret")
+    for path in src.rglob("*"):
+        if path.is_file():
+            source = path.read_text(encoding="utf-8").lower()
+            for needle in forbidden:
+                assert needle not in source, f"{needle} found in {path}"

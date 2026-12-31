@@ -15,17 +15,21 @@ const checkerOpen = ref(false);
 const presetShareStatus = ref<Record<string, string>>({});
 const activePresetIndex = ref(0);
 const searchQuery = ref("");
-const archiveFilter = ref<"all" | "in_progress" | "completed">("all");
+const archiveFilter = ref<"all" | "in_progress" | "completed" | "starred">("all");
+const starred = ref<Set<string>>(new Set());
+function saveStarred(): void { try { localStorage.setItem("sc-starred-items", JSON.stringify([...starred.value])); } catch { /* storage unavailable */ } }
+function toggleStar(id: string): void { const next = new Set(starred.value); next.has(id) ? next.delete(id) : next.add(id); starred.value = next; saveStarred(); }
 const activePreset = computed(() => store.presets[activePresetIndex.value] ?? store.presets[0]);
 const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase());
 const filteredPresets = computed(() => store.presets.filter((preset) => {
   const query = normalizedQuery.value;
-  return !query || [preset.title, preset.genre, preset.logline, preset.tagline].some((value) => value.toLowerCase().includes(query));
+  const matchesQuery = !query || [preset.title, preset.genre, preset.logline, preset.tagline].some((value) => value.toLowerCase().includes(query));
+  return matchesQuery && (archiveFilter.value !== "starred" || starred.value.has(`preset:${preset.id}`));
 }));
 const filteredStories = computed(() => store.stories.filter((story) => {
   const query = normalizedQuery.value;
   const matchesQuery = !query || [story.title, story.genre, story.logline].some((value) => value.toLowerCase().includes(query));
-  const matchesStatus = archiveFilter.value === "all" || story.status === archiveFilter.value;
+  const matchesStatus = archiveFilter.value === "all" || (archiveFilter.value === "starred" ? starred.value.has(`story:${story.public_id}`) : story.status === archiveFilter.value);
   return matchesQuery && matchesStatus;
 }));
 function cyclePreset(step: number): void {
@@ -51,6 +55,9 @@ async function copyPresetShare(presetId: string): Promise<void> {
   presetShareStatus.value = { ...presetShareStatus.value, [presetId]: await copyShareUrl(buildPresetShareUrl(presetId)) };
 }
 const STORY_STATUS_LABELS: Record<string, string> = { ready: "待开局", in_progress: "进行中", completed: "已完结", abandoned: "已放弃" };
+const inspirationTemplates = ["悬疑 · 暴雨孤岛", "职场 · 晋升前夜", "科幻 · 末班循环", "都市 · 遗产博弈"];
+const inspirationCopies = ["暴雨封锁孤岛，唯一的求救信号却来自已经失踪三天的自己。", "晋升名单公布前夜，我发现老板的秘密竟写着我的名字。", "末班列车每次抵达同一站，我却是车上唯一记得上一圈的人。", "继承遗产的条件是找出家族里最想让我消失的人。"];
+function applyInspiration(index: number): void { if (busy.value) return; inspiration.value = inspirationCopies[index]; inspirationInput.value?.focus(); }
 function storyStatusText(status: string): string { return STORY_STATUS_LABELS[status] ?? status; }
 async function submit() {
   const text = inspiration.value.trim();
@@ -62,12 +69,16 @@ async function submit() {
   await store.createStory(text, episodeCount.value);
 }
 onMounted(async () => {
+  try { const saved = JSON.parse(localStorage.getItem("sc-starred-items") ?? "[]"); if (Array.isArray(saved)) starred.value = new Set(saved.filter((item): item is string => typeof item === "string")); } catch { starred.value = new Set(); }
   const focus = store.homeFocus;
+  const draft = store.draftInspiration;
+  store.draftInspiration = null;
   store.homeFocus = null;
-  if (!focus) return;
+  if (draft) inspiration.value = draft;
+  if (!focus) { if (draft) await nextTick(); else return; }
   await nextTick();
   requestAnimationFrame(() => {
-    if (focus === "create") {
+    if (focus === "create" || draft) {
       window.scrollTo({ top: 0 });
       inspirationInput.value?.focus();
     } else {
@@ -85,11 +96,13 @@ onMounted(async () => {
       <p>规则决定走向与结局，AI 只负责把这一幕写活。</p>
     </section>
 
-    <section id="home-featured" v-if="store.presets.length > 0" class="preset-section" aria-label="精选剧目">
+    <section id="home-featured" v-if="store.loadingPresets || store.presets.length > 0 || store.presetLoadFailed" class="preset-section" aria-label="精选剧目">
       <div class="preset-heading">
         <h3>精选剧目 · 免等待直接开演</h3>
         <span>3 秒入戏</span>
       </div>
+      <p v-if="store.loadingPresets" class="muted">正在为你寻找可开演剧目…</p>
+      <p v-else-if="store.presetLoadFailed" class="muted">精选剧目暂时不可用，可以继续写下你的灵感。</p>
       <div class="preset-grid">
         <article
           v-for="preset in filteredPresets"
@@ -102,6 +115,7 @@ onMounted(async () => {
           @click="!busy && store.startPreset(preset.id)"
           @keydown.enter.prevent="!busy && store.startPreset(preset.id)"
         >
+          <button class="star-button" type="button" :aria-pressed="starred.has(`preset:${preset.id}`)" :aria-label="starred.has(`preset:${preset.id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`preset:${preset.id}`)">{{ starred.has(`preset:${preset.id}`) ? "★" : "☆" }}</button>
           <small>{{ preset.genre }} · {{ preset.episode_count }} 集</small>
           <span class="preset-mood">{{ presetMood(preset) }}</span>
           <strong>{{ preset.title }}</strong>
@@ -116,6 +130,9 @@ onMounted(async () => {
     <section id="home-create" class="inspiration-card">
       <label for="inspiration">你的灵感</label>
       <textarea id="inspiration" ref="inspirationInput" v-model="inspiration" maxlength="500" placeholder="一句灵感，例如：新人主播误开麦后被恶意剪辑" :disabled="busy" />
+      <div class="inspiration-capsules" aria-label="灵感模板">
+        <button v-for="(template, index) in inspirationTemplates" :key="template" class="inspiration-capsule" type="button" :disabled="busy" @click="applyInspiration(index)">{{ template }}</button>
+      </div>
       <div class="create-bar">
         <div class="episode-switch" role="group" aria-label="剧集长度">
           <button type="button" :class="{ selected: episodeCount === 3 }" :disabled="busy" @click="episodeCount = 3">3 集短剧</button>
@@ -155,25 +172,25 @@ onMounted(async () => {
         <button type="button" :class="{ selected: archiveFilter === 'all' }" @click="archiveFilter = 'all'">全部</button>
         <button type="button" :class="{ selected: archiveFilter === 'in_progress' }" @click="archiveFilter = 'in_progress'">进行中</button>
         <button type="button" :class="{ selected: archiveFilter === 'completed' }" @click="archiveFilter = 'completed'">已通关</button>
+        <button type="button" :class="{ selected: archiveFilter === 'starred' }" @click="archiveFilter = 'starred'">收藏</button>
       </div>
     </section>
     <button class="ghost blueprint-checker-entry" type="button" @click="checkerOpen = true">蓝图体检</button>
 
-
-
     <section id="home-archive" ref="listPanel" class="archive-section">
-      <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部</span></div>
+      <div class="archive-heading"><h3>最近存档</h3><span>{{ store.stories.length }} 部 <b v-if="store.stories.length" class="achievement-pill">已开演 {{ store.stories.length }} 部 · 已通关 {{ store.stories.filter((story) => story.status === 'completed').length }}</b></span></div>
       <div v-if="store.loadingList" class="muted">加载中…</div>
       <div v-else-if="filteredStories.length === 0" class="muted empty-archive">没有匹配的剧目</div>
       <div v-else-if="store.stories.length === 0" class="muted empty-archive">还没有存档，先写下第一句灵感吧。</div>
       <div v-else class="story-list">
-        <button v-for="story in filteredStories" :key="story.public_id" class="story-item" type="button" :disabled="busy" @click="store.openStory(story.public_id)">
+        <div v-for="story in filteredStories" :key="story.public_id" class="story-item" role="button" tabindex="0" @click="!busy && store.openStory(story.public_id)" @keydown.enter="!busy && store.openStory(story.public_id)">
+          <button class="star-button" type="button" :aria-pressed="starred.has(`story:${story.public_id}`)" :aria-label="starred.has(`story:${story.public_id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`story:${story.public_id}`)">{{ starred.has(`story:${story.public_id}`) ? "★" : "☆" }}</button>
           <span class="story-status-dot" :class="story.status"></span>
           <span class="story-copy"><strong>{{ story.title }}</strong><small>{{ story.genre }} · {{ story.episode_count }} 集 · {{ storyStatusText(story.status) }}</small></span>
           <span class="story-arrow">→</span>
-        </button>
+        </div>
       </div>
     </section>
   </main>
-  <BlueprintCheckerDialog :open="checkerOpen" @close="checkerOpen = false" />
+  <BlueprintCheckerDialog :open="checkerOpen" :current-blueprint="store.blueprint" @close="checkerOpen = false" />
 </template>
