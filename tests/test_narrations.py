@@ -18,6 +18,8 @@ from sqlalchemy import create_engine, event, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api import narrations as narrations_api
+from app.blueprint_contract import BLUEPRINT_VERSION
 from app.clients.deepseek import DeepSeekClientError, LlmReply
 from app.dependencies import get_db_session
 from app.main import create_app
@@ -33,7 +35,7 @@ from app.schemas.story_blueprint import StoryBlueprint
 from app.services import narrator
 from app.services.narrator import load_context, validate_narration
 from app.services.play_engine import advance_story
-from app.services.story_store import save_blueprint
+from app.services.story_store import BlueprintVersionError, save_blueprint
 from app.api.narrations import get_narration_client
 from tests.blueprint_factory import valid_blueprint_data
 
@@ -1286,6 +1288,70 @@ def test_free_action_requires_a_started_player_turn(
 
     assert response.status_code == 404
     assert response.json()["code"] == 40402
+    assert fake_client.calls == []
+    with session_factory() as session:
+        story_id = session.scalar(select(Story.id).where(Story.public_id == public_id))
+        count = session.scalar(
+            select(func.count()).select_from(StoryStateChange).where(
+                StoryStateChange.story_id == story_id,
+                StoryStateChange.event_type == "player_action",
+            )
+        )
+    assert count == 0
+
+
+def test_free_action_maps_unsupported_blueprint_before_writing(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    public_id = _create_story(session_factory)
+    _advance(session_factory, public_id)
+    with session_factory() as session:
+        story = session.scalar(select(Story).where(Story.public_id == public_id))
+        assert story is not None
+        story.blueprint_version = BLUEPRINT_VERSION + 1
+        session.commit()
+
+    response = api_client.post(
+        f"/api/stories/{public_id}/actions",
+        json={"mode": "do", "text": "检查门锁"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == 40902
+    assert fake_client.calls == []
+    with session_factory() as session:
+        story_id = session.scalar(select(Story.id).where(Story.public_id == public_id))
+        count = session.scalar(
+            select(func.count()).select_from(StoryStateChange).where(
+                StoryStateChange.story_id == story_id,
+                StoryStateChange.event_type == "player_action",
+            )
+        )
+    assert count == 0
+
+
+def test_free_action_rolls_back_player_event_when_narrator_rejects_version(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    public_id = _create_story(session_factory)
+    _advance(session_factory, public_id)
+
+    async def reject_version(*args: object, **kwargs: object) -> object:
+        raise BlueprintVersionError(stored=BLUEPRINT_VERSION + 1, supported=BLUEPRINT_VERSION)
+
+    monkeypatch.setattr(narrations_api, "generate", reject_version)
+    response = api_client.post(
+        f"/api/stories/{public_id}/actions",
+        json={"mode": "see", "text": "观察墙上的裂痕"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == 40902
     assert fake_client.calls == []
     with session_factory() as session:
         story_id = session.scalar(select(Story.id).where(Story.public_id == public_id))

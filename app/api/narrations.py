@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
+from app.blueprint_contract import BLUEPRINT_VERSION, version_is_supported
 from app.models import Story, StoryStateChange
 from app.models.enums import StateChangeSource
 
@@ -230,6 +231,13 @@ async def create_action(
             code=NARRATION_EVENT_NOT_FOUND,
             status_code=404,
         )
+    if not version_is_supported(story.blueprint_version):
+        raise AppError(
+            f"this story archive uses blueprint version {story.blueprint_version}; "
+            f"this server supports version {BLUEPRINT_VERSION}",
+            code=STORY_VERSION_UNSUPPORTED,
+            status_code=409,
+        )
     last_sequence = session.scalar(
         select(func.max(StoryStateChange.sequence)).where(
             StoryStateChange.story_id == story.id,
@@ -263,22 +271,37 @@ async def create_action(
             source=StateChangeSource.PLAYER.value,
         )
     )
-    session.commit()
     try:
+        # ``generate`` queries this event while tests and some callers use an
+        # autoflush-disabled session. Flush makes it visible without committing
+        # a player action that could later fail narration or version checks.
+        session.flush()
         narration = await generate(session, public_id, sequence, client=client)
+        session.commit()
+    except BlueprintVersionError as exc:
+        session.rollback()
+        raise AppError(
+            f"this story archive uses blueprint version {exc.stored}; "
+            f"this server supports version {exc.supported}",
+            code=STORY_VERSION_UNSUPPORTED,
+            status_code=409,
+        ) from exc
     except (NarrationStoryNotFound, NarrationEventNotFound) as exc:
+        session.rollback()
         raise AppError(
             "this story has no narratable player turn",
             code=NARRATION_EVENT_NOT_FOUND,
             status_code=404,
         ) from exc
     except NarrationRejected as exc:
+        session.rollback()
         raise AppError(
             "narration failed validation after 3 attempts",
             code=NARRATION_REJECTED,
             status_code=422,
         ) from exc
     except DeepSeekClientError as exc:
+        session.rollback()
         raise provider_error_to_app_error(exc) from exc
     return NarrationResponse(
         data=NarrationData(

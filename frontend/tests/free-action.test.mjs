@@ -22,5 +22,9 @@ assert.match(player, /Ctrl\/Cmd \+ Enter 提交/);
 assert.match(store, /activeSeq = viewSeq/);
 assert.match(store, /refreshState\(target, activeSeq\)/);
 assert.match(store, /kind: "action"/);
+assert.match(player, /freeActionGeneration/);
+assert.match(player, /const targetId = store\.publicId/);
+assert.match(player, /generation !== freeActionGeneration \|\| store\.publicId !== targetId/);
+assert.match(player, /generation === freeActionGeneration && store\.publicId === targetId/);
 
 console.log("free action evidence: four modes + 500-char input + draft cleanup + stale-tab guard passed");

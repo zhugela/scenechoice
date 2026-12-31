@@ -23,12 +23,20 @@ PASS（dev 自测）。在既有 `frontend/dev` 未提交差异上收口四种�
 - `tests/test_narrations.py`、`frontend/tests/free-action.test.mjs`
   - 覆盖四模式持久化与 prompt、非法输入无写入、未开始回合错误、前端草稿/防重入/切档静态契约。
 
+## 第 1 次修复轮
+
+- `app/api/narrations.py` 在写入前拒绝不支持的蓝图版本，并把 `BlueprintVersionError` 映射为既有 `409/40902` 契约。
+- 自由行动事件先 `flush` 再生成旁白，生成失败或版本错误统一回滚，避免遗留 `player_action`。
+- `PlayerView.vue` 为自由行动请求加入 generation 与 `public_id` 守卫。切档或卸载后，旧 Promise 不会清空新存档的草稿、输入或状态。
+- 新增旧版本预检与 narrator 版本异常回滚测试，以及前端身份守卫静态断言。
+
 ## 验证
 
 - `cd frontend && npm run typecheck` → PASS
 - `cd frontend && npm run build` → PASS
 - `cd frontend && node --test tests/*.test.mjs` → **5 passed**
-- `python -m pytest -q tests/test_narrations.py` → **65 passed, 2 warnings**
+- `python -m pytest -q tests/test_narrations.py` → **67 passed, 2 warnings**
+- 第 1 次修复轮回归：旧蓝图版本 `409/40902` 且无遗留 `player_action`，旁白版本异常回滚，均 PASS
 - `python -m compileall -q app tests scripts` → PASS
 - 全量 `python -m pytest -q` → **498 passed, 19 failed, 3 warnings**。19 个失败均为既有 `tests/test_m4_release_prep.py` 旧工位契约与 `frontend/src/styles.css` 中 `.archive-secret` 禁用词扫描、O 系列历史契约缺失，未由本批文件引入。完整输出见本次命令终端记录。
 

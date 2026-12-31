@@ -25,6 +25,7 @@ const freeActionStatus = ref("");
 const freeActionSubmitting = ref(false);
 const freeActionDraftKey = computed(() => (store.publicId ? `sc-free-action-${store.publicId}` : ""));
 const railOpen = ref(true);
+let freeActionGeneration = 0;
 let clueToastTimer: number | undefined;
 let knownClueCount = 0;
 function clueLabel(clue: CollectedClue): string {
@@ -149,6 +150,7 @@ onMounted(() => {
   onScroll();
 });
 onBeforeUnmount(() => {
+  freeActionGeneration += 1;
   window.clearTimeout(saveTimer);
   window.removeEventListener("scroll", onScroll);
   window.removeEventListener("keydown", onKeydown);
@@ -156,6 +158,7 @@ onBeforeUnmount(() => {
   if (clueToastTimer !== undefined) window.clearTimeout(clueToastTimer);
 });
 watch(() => store.publicId, () => {
+  freeActionGeneration += 1;
   recapOpen.value = false;
   drawerOpen.value = false;
   intertitleEpisode.value = null;
@@ -191,9 +194,12 @@ watch(() => store.reachedEnding?.ending_key, (ending, previous) => {
 function submitFreeAction(): void {
   const action = freeAction.value.trim();
   if (!action || freeActionSubmitting.value) return;
+  const targetId = store.publicId;
+  const generation = ++freeActionGeneration;
   freeActionSubmitting.value = true;
   freeActionStatus.value = "正在生成下一段剧情…";
   void store.submitAction(freeActionMode.value, action).then((ok) => {
+    if (generation !== freeActionGeneration || store.publicId !== targetId) return;
     if (ok) {
       clearFreeActionDraft();
       freeAction.value = "";
@@ -201,7 +207,11 @@ function submitFreeAction(): void {
     } else {
       freeActionStatus.value = store.error ?? "自由行动失败，请重试。";
     }
-  }).finally(() => { freeActionSubmitting.value = false; });
+  }).finally(() => {
+    if (generation === freeActionGeneration && store.publicId === targetId) {
+      freeActionSubmitting.value = false;
+    }
+  });
 }
 function submitFreeActionOnShortcut(event: KeyboardEvent): void {
   if (event.key !== "Enter" || (!event.ctrlKey && !event.metaKey)) return;
