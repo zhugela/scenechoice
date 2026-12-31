@@ -11,12 +11,16 @@ anchor (the ``choice_selected`` sequence), so clients learn the single value
 that addresses that turn.
 """
 
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from fastapi import APIRouter, Depends, Header
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+
+from app.models import Story, StoryStateChange
+from app.models.enums import StateChangeSource
 
 from app.clients.deepseek import DeepSeekClient, DeepSeekClientError
 from app.config import get_settings
@@ -91,6 +95,20 @@ class NarrationResponse(BaseModel):
     code: int = 0
     message: str = "ok"
     data: NarrationData
+
+
+class ActionRequest(BaseModel):
+    mode: Literal["do", "say", "story", "see"]
+    text: str = Field(min_length=1, max_length=500)
+
+    @field_validator("text")
+    @classmethod
+    def require_visible_text(cls, value: str) -> str:
+        """Reject whitespace-only actions and keep prompt input normalized."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("text must contain visible characters")
+        return cleaned
 
 
 def get_narration_client(
@@ -180,6 +198,88 @@ async def get_narration(
     except DeepSeekClientError as exc:
         raise provider_error_to_app_error(exc) from exc
 
+    return NarrationResponse(
+        data=NarrationData(
+            public_id=public_id,
+            sequence=narration.sequence,
+            text=narration.text,
+            model=narration.model,
+        )
+    )
+
+
+@router.post(
+    "/{public_id}/actions",
+    response_model=NarrationResponse,
+    responses=NARRATION_ERRORS,
+)
+async def create_action(
+    public_id: str,
+    request: ActionRequest,
+    _: None = Depends(rate_limit_narration),
+    session: Session = Depends(get_db_session),
+    client: CompletionClient = Depends(get_narration_client),
+) -> NarrationResponse:
+    """Persist a free-form player action by narrating the current player turn."""
+    story = session.scalar(select(Story).where(Story.public_id == public_id))
+    if story is None:
+        raise AppError("story not found", code=STORY_NOT_FOUND, status_code=404)
+    if story.status == "completed":
+        raise AppError(
+            "story has no actionable turn",
+            code=NARRATION_EVENT_NOT_FOUND,
+            status_code=404,
+        )
+    last_sequence = session.scalar(
+        select(func.max(StoryStateChange.sequence)).where(
+            StoryStateChange.story_id == story.id,
+        )
+    )
+    sequence = int(last_sequence or 0) + 1
+    latest_choice = session.scalar(
+        select(StoryStateChange)
+        .where(
+            StoryStateChange.story_id == story.id,
+            StoryStateChange.event_type == "choice_selected",
+        )
+        .order_by(StoryStateChange.sequence.desc())
+        .limit(1)
+    )
+    if latest_choice is None:
+        raise AppError(
+            "this story has no player turn",
+            code=NARRATION_EVENT_NOT_FOUND,
+            status_code=404,
+        )
+    session.add(
+        StoryStateChange(
+            story_id=story.id,
+            sequence=sequence,
+            entity_type="story",
+            entity_key=public_id,
+            event_type="player_action",
+            before_state=None,
+            after_state={"mode": request.mode, "text": request.text},
+            source=StateChangeSource.PLAYER.value,
+        )
+    )
+    session.commit()
+    try:
+        narration = await generate(session, public_id, sequence, client=client)
+    except (NarrationStoryNotFound, NarrationEventNotFound) as exc:
+        raise AppError(
+            "this story has no narratable player turn",
+            code=NARRATION_EVENT_NOT_FOUND,
+            status_code=404,
+        ) from exc
+    except NarrationRejected as exc:
+        raise AppError(
+            "narration failed validation after 3 attempts",
+            code=NARRATION_REJECTED,
+            status_code=422,
+        ) from exc
+    except DeepSeekClientError as exc:
+        raise provider_error_to_app_error(exc) from exc
     return NarrationResponse(
         data=NarrationData(
             public_id=public_id,

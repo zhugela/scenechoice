@@ -122,6 +122,8 @@ class NarrationContext:
     choice_text: str
     consequence_hint: str
     metric_shifts: tuple[MetricShift, ...]
+    action_mode: str | None = None
+    action_text: str | None = None
     previous_narrations: tuple[PreviousNarration, ...] = ()
 
 
@@ -225,6 +227,7 @@ def load_context(
     if event is None or event.source != StateChangeSource.PLAYER.value:
         return None
 
+    action_event = event if event.event_type == "player_action" else None
     choice_event = session.scalar(
         select(StoryStateChange)
         .where(
@@ -236,7 +239,7 @@ def load_context(
         .order_by(StoryStateChange.sequence.desc())
         .limit(1)
     )
-    if choice_event is None:
+    if choice_event is None and action_event is None:
         # The first turn writes ``story_status_changed`` before
         # ``choice_selected``. That row is still a player event belonging to
         # the turn, so anchor it on the following choice instead of reporting
@@ -255,12 +258,13 @@ def load_context(
     if choice_event is None:
         return None
 
+    anchor_sequence = action_event.sequence if action_event is not None else choice_event.sequence
     previous_rows = list(
         session.scalars(
             select(Narration)
             .where(
                 Narration.story_id == story.id,
-                Narration.sequence < choice_event.sequence,
+                Narration.sequence < anchor_sequence,
             )
             .order_by(Narration.sequence.desc())
             .limit(PREVIOUS_NARRATIONS_LIMIT)
@@ -278,7 +282,7 @@ def load_context(
         for row in reversed(previous_rows)
     )
 
-    after_choice = choice_event.after_state or {}
+    after_choice = (choice_event.after_state if choice_event is not None else {}) or {}
     try:
         episode_number = int(after_choice["episode"])
     except (KeyError, TypeError, ValueError):
@@ -293,7 +297,7 @@ def load_context(
         (item for item in episode.choices if item.key == choice_event.entity_key),
         None,
     )
-    if choice is None:
+    if choice is None and action_event is None:
         return None
 
     # One play action writes several rows. Bound this turn's metric changes by
@@ -303,7 +307,7 @@ def load_context(
             StoryStateChange.story_id == story.id,
             StoryStateChange.event_type
             == StateChangeEventType.CHOICE_SELECTED.value,
-            StoryStateChange.sequence > choice_event.sequence,
+            StoryStateChange.sequence > anchor_sequence,
         )
     )
     metric_statement = (
@@ -312,7 +316,7 @@ def load_context(
             StoryStateChange.story_id == story.id,
             StoryStateChange.event_type
             == StateChangeEventType.METRIC_CHANGED.value,
-            StoryStateChange.sequence > choice_event.sequence,
+            StoryStateChange.sequence > anchor_sequence,
         )
         .order_by(StoryStateChange.sequence)
     )
@@ -340,7 +344,7 @@ def load_context(
 
     return NarrationContext(
         story_id=story.id,
-        turn_sequence=choice_event.sequence,
+        turn_sequence=anchor_sequence,
         title=story.title,
         genre=story.genre,
         theme=story.theme,
@@ -352,8 +356,10 @@ def load_context(
             CharacterBrief(name=character.name, role=character.role)
             for character in story.characters
         ),
-        choice_text=str(after_choice.get("text") or choice.text),
-        consequence_hint=choice.consequence_hint,
+        choice_text=str(after_choice.get("text") or (choice.text if choice is not None else "")),
+        consequence_hint=choice.consequence_hint if choice is not None else "玩家自由行动带来的即时后果",
+        action_mode=(action_event.after_state or {}).get("mode") if action_event is not None else None,
+        action_text=(action_event.after_state or {}).get("text") if action_event is not None else None,
         metric_shifts=tuple(shifts),
         previous_narrations=previous_narrations,
     )

@@ -23,7 +23,8 @@ export type FailedAction =
   | { kind: "create" }
   | { kind: "open"; publicId: string }
   | { kind: "play"; publicId: string; choiceKey: string }
-  | { kind: "narration"; publicId: string; sequence: number };
+  | { kind: "narration"; publicId: string; sequence: number }
+  | { kind: "action"; publicId: string; mode: "do" | "say" | "story" | "see"; text: string };
 
 export type HomeFocus = "list" | "create";
 
@@ -400,6 +401,38 @@ export const useStoryStore = defineStore("story", {
         }
       }
     },
+    async submitAction(mode: "do" | "say" | "story" | "see", text: string): Promise<boolean> {
+      if (!this.publicId || this.playing || this.narrating) return false;
+      const target = this.publicId;
+      const activeSeq = viewSeq;
+      const actionText = text.trim();
+      if (!actionText || actionText.length > 500) {
+        this.error = "自由行动需要填写 1–500 个字符。";
+        return false;
+      }
+      this.error = null;
+      this.errorNeedsApiKey = false;
+      this.lastFailedAction = null;
+      this.narrating = true;
+      try {
+        const data = await api.action(target, mode, actionText);
+        if (this.publicId !== target || activeSeq !== viewSeq) return false;
+        const synced = await this.refreshState(target, activeSeq);
+        if (!synced || this.publicId !== target || activeSeq !== viewSeq) return false;
+        this.narration = data;
+        this.narratedThroughSequence = Math.max(this.narratedThroughSequence, data.sequence);
+        return true;
+      } catch (error) {
+        if (this.publicId === target && activeSeq === viewSeq) {
+          this.lastFailedAction = { kind: "action", publicId: target, mode, text: actionText };
+          this.errorNeedsApiKey = requiresUserApiKey(error);
+          this.error = errorText(error);
+        }
+        return false;
+      } finally {
+        if (this.publicId === target && activeSeq === viewSeq) this.narrating = false;
+      }
+    },
 
     async forkFromEpisode(fromEpisode: number) {
       if (!this.publicId || this.forking) return;
@@ -441,6 +474,9 @@ export const useStoryStore = defineStore("story", {
       } else if (failed.kind === "narration") {
         if (this.publicId !== failed.publicId) return;
         await this.narrate(failed.sequence, failed.publicId, viewSeq);
+      } else if (failed.kind === "action") {
+        if (this.publicId !== failed.publicId) return;
+        await this.submitAction(failed.mode, failed.text);
       }
     },
 

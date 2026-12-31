@@ -1193,3 +1193,106 @@ def test_real_fastapi_mount_preserves_subapp_405_headers_without_404_bleed() -> 
         top_405 = client.put("/hello")
         assert top_405.status_code == 405
         assert top_405.headers.get("Cache-Control") == "no-store"
+
+
+@pytest.mark.parametrize(
+    ("mode", "mode_label"),
+    [("do", "行动"), ("say", "对话"), ("story", "叙事推动"), ("see", "观察")],
+)
+def test_free_action_persists_mode_and_injects_it_into_narration_prompt(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+    mode: str,
+    mode_label: str,
+) -> None:
+    public_id = _create_story(session_factory)
+    _advance(session_factory, public_id)
+
+    response = api_client.post(
+        f"/api/stories/{public_id}/actions",
+        json={"mode": mode, "text": "观察门缝后再决定下一步"},
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()["data"]
+    assert payload["public_id"] == public_id
+    assert payload["sequence"] > 0
+    assert len(fake_client.calls) == 1
+    prompt = "\n".join(item["content"] for item in fake_client.calls[0])
+    assert f"玩家自由行动类型：{mode_label}" in prompt
+    assert "玩家自由行动原文：观察门缝后再决定下一步" in prompt
+    if mode == "see":
+        assert "不要替玩家做决定" in prompt
+
+    with session_factory() as session:
+        action = session.scalar(
+            select(StoryStateChange).where(
+                StoryStateChange.story_id == session.scalar(
+                    select(Story.id).where(Story.public_id == public_id)
+                ),
+                StoryStateChange.event_type == "player_action",
+            )
+        )
+    assert action is not None
+    assert action.after_state == {"mode": mode, "text": "观察门缝后再决定下一步"}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"mode": "do", "text": ""},
+        {"mode": "do", "text": "   \n\t"},
+        {"mode": "do", "text": "x" * 501},
+        {"mode": "invalid", "text": "有效内容"},
+    ],
+)
+def test_free_action_rejects_invalid_payload_without_writing_or_calling_model(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+    payload: dict[str, str],
+) -> None:
+    public_id = _create_story(session_factory)
+    _advance(session_factory, public_id)
+
+    response = api_client.post(f"/api/stories/{public_id}/actions", json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == 422
+    assert fake_client.calls == []
+    with session_factory() as session:
+        story_id = session.scalar(select(Story.id).where(Story.public_id == public_id))
+        count = session.scalar(
+            select(func.count()).select_from(StoryStateChange).where(
+                StoryStateChange.story_id == story_id,
+                StoryStateChange.event_type == "player_action",
+            )
+        )
+    assert count == 0
+
+
+def test_free_action_requires_a_started_player_turn(
+    api_client: TestClient,
+    session_factory: sessionmaker[Session],
+    fake_client: FakeNarrationClient,
+) -> None:
+    public_id = _create_story(session_factory)
+
+    response = api_client.post(
+        f"/api/stories/{public_id}/actions",
+        json={"mode": "do", "text": "先观察房间"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["code"] == 40402
+    assert fake_client.calls == []
+    with session_factory() as session:
+        story_id = session.scalar(select(Story.id).where(Story.public_id == public_id))
+        count = session.scalar(
+            select(func.count()).select_from(StoryStateChange).where(
+                StoryStateChange.story_id == story_id,
+                StoryStateChange.event_type == "player_action",
+            )
+        )
+    assert count == 0

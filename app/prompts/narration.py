@@ -49,6 +49,20 @@ def build_messages(context: "NarrationContext") -> list[dict[str, str]]:
             + "\n"
         )
 
+    action_line = ""
+    if context.action_text:
+        mode_hint = {
+            "do": "行动",
+            "say": "对话",
+            "story": "叙事推动",
+            "see": "观察",
+        }.get(context.action_mode or "", context.action_mode or "自由行动")
+        action_line = (
+            f"玩家自由行动类型：{mode_hint}\n"
+            f"玩家自由行动原文：{context.action_text}\n"
+            + ("请重点描写玩家观察到的环境、线索和可感知细节，不要替玩家做决定。\n"
+               if context.action_mode == "see" else "")
+        )
     user_content = (
         f"故事标题：{context.title}\n"
         f"类型：{context.genre}\n"
@@ -58,6 +72,7 @@ def build_messages(context: "NarrationContext") -> list[dict[str, str]]:
         f"{previous_lines}"
         f"出场人物（只可用这些名字与身份）：\n{character_lines}\n"
         f"玩家刚才的选择：{context.choice_text}\n"
+        f"{action_line}"
         f"这一步的后果提示：{context.consequence_hint}\n"
         f"状态变化（只可这样理解，不要写数值）：\n{shift_lines}\n\n"
         "请写一段旁白，从玩家做出选择的那一刻接着往下写。"
