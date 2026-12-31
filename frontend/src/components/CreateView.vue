@@ -18,6 +18,7 @@ const discoverQuery = ref("");
 const savesQuery = ref("");
 const archiveFilter = ref<"all" | "in_progress" | "completed" | "starred">("all");
 const starred = ref<Set<string>>(new Set());
+const continuingStoryId = ref<string | null>(null);
 function saveStarred(): void { try { localStorage.setItem("sc-starred-items", JSON.stringify([...starred.value])); } catch { /* storage unavailable */ } }
 function toggleStar(id: string): void { const next = new Set(starred.value); next.has(id) ? next.delete(id) : next.add(id); starred.value = next; saveStarred(); }
 const activePreset = computed(() => store.presets[activePresetIndex.value] ?? store.presets[0]);
@@ -33,6 +34,7 @@ const filteredStories = computed(() => store.stories.filter((story) => {
   const matchesStatus = archiveFilter.value === "all" || (archiveFilter.value === "starred" ? starred.value.has(`story:${story.public_id}`) : story.status === archiveFilter.value);
   return matchesQuery && matchesStatus;
 }));
+const latestInProgressStory = computed(() => store.stories.find((story) => story.status === "in_progress") ?? null);
 const hasSaveFilters = computed(() => Boolean(normalizedSavesQuery.value) || archiveFilter.value !== "all");
 function cyclePreset(step: number): void {
   if (!store.presets.length) return;
@@ -71,6 +73,16 @@ async function retryPresets(): Promise<void> {
 async function retryStories(): Promise<void> {
   if (busy.value || store.loadingList) return;
   await store.loadStories();
+}
+async function continueLatestStory(): Promise<void> {
+  const story = latestInProgressStory.value;
+  if (!story || busy.value || continuingStoryId.value !== null) return;
+  continuingStoryId.value = story.public_id;
+  try {
+    await store.openStory(story.public_id);
+  } finally {
+    if (continuingStoryId.value === story.public_id) continuingStoryId.value = null;
+  }
 }
 function storyProgressText(status: string, episodeCount: number): string {
   if (status === "completed") return `${episodeCount}/${episodeCount} 集 · 已完结`;
@@ -115,6 +127,22 @@ onMounted(async () => {
       <div class="brand-kicker">幕择 · SCENECHOICE</div>
       <h2>写一句灵感，演完一部互动短剧。</h2>
       <p>规则决定走向与结局，AI 只负责把这一幕写活。</p>
+    </section>
+
+    <section v-if="latestInProgressStory" class="continue-save" aria-label="继续游玩">
+      <div class="continue-save-copy">
+        <span class="eyebrow">CONTINUE</span>
+        <h3>{{ latestInProgressStory.title }}</h3>
+        <p class="continue-save-genre">{{ latestInProgressStory.genre }} · 你的故事</p>
+        <p class="continue-save-progress">{{ storyProgressText(latestInProgressStory.status, latestInProgressStory.episode_count) }}</p>
+      </div>
+      <button
+        class="primary continue-save-button"
+        type="button"
+        :disabled="busy || continuingStoryId !== null"
+        @click="continueLatestStory"
+        @keydown.enter.prevent="continueLatestStory"
+      >{{ continuingStoryId !== null ? "正在读取…" : "继续游玩 →" }}</button>
     </section>
 
     <section id="home-featured" class="preset-section content-flow" aria-label="精选剧目">
