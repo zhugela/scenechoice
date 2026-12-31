@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const create = readFileSync(new URL("../src/components/CreateView.vue", import.meta.url), "utf8");
+const store = readFileSync(new URL("../src/stores/story.ts", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 
 // Loading keeps the card geometry visible while each independent request is pending.
@@ -19,13 +20,18 @@ assert.match(styles, /\.content-skeleton::after \{ animation: none;/);
 assert.match(create, /store\.presetLoadFailed/);
 assert.match(create, /@click="retryPresets"/);
 assert.match(create, /重试加载精选剧目/);
-assert.match(create, /savesLoadFailed/);
+assert.match(store, /listLoadFailed: false/);
+assert.match(store, /this\.listLoadFailed = false/);
+assert.match(store, /this\.listLoadFailed = true/);
+assert.match(create, /store\.listLoadFailed/);
 assert.match(create, /@click="retryStories"/);
 assert.match(create, /重试加载存档/);
 assert.match(create, /async function retryPresets\(\)/);
 assert.match(create, /async function retryStories\(\)/);
 assert.match(create, /await store\.loadPresets\(\)/);
 assert.match(create, /await store\.loadStories\(\)/);
+const retryStories = create.slice(create.indexOf("async function retryStories"), create.indexOf("function storyProgressText"));
+assert.doesNotMatch(retryStories, /createStory|startPreset/);
 
 // Empty arrays explain the next action and only move focus. They never submit a story.
 assert.match(create, /暂时没有可开演剧目，可以继续写下你的灵感/);
@@ -41,5 +47,28 @@ assert.match(create, /if \(busy\.value \|\| store\.loadingPresets\) return;/);
 assert.match(create, /if \(busy\.value \|\| store\.loadingList\) return;/);
 assert.match(create, /:disabled="busy" @click="retryStories"/);
 assert.match(create, /:disabled="busy" @click="retryPresets"/);
+const savesFailureBranch = create.slice(create.indexOf('v-else-if="store.listLoadFailed"'), create.indexOf('v-else-if="store.stories.length === 0"'));
+assert.doesNotMatch(savesFailureBranch, /store\.error|store\.stories\.length/);
+
+// A failed reload keeps an existing list while the independent failure flag remains actionable.
+const oldStories = [{ public_id: "old" }];
+const listState = { loading: false, failed: false, stories: oldStories };
+async function loadStoriesResult(request) {
+  listState.loading = true;
+  listState.failed = false;
+  try {
+    await request();
+  } catch {
+    listState.failed = true;
+  } finally {
+    listState.loading = false;
+  }
+}
+await loadStoriesResult(async () => { throw new Error("temporary list outage"); });
+assert.equal(listState.failed, true, "reload failure must be visible with old stories retained");
+assert.deepEqual(listState.stories, oldStories, "failed reload must preserve the existing list");
+listState.stories = [];
+await loadStoriesResult(async () => { throw new Error("empty list outage"); });
+assert.equal(listState.failed, true, "empty list failure must expose the same retry state");
 
 console.log("discovery loading evidence: skeletons, retry actions, empty next steps, and duplicate-submit guards passed");

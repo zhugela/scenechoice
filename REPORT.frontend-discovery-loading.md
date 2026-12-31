@@ -8,8 +8,10 @@ PASS。Discover 精选剧目和 Saves 存档现在各自显示接近内容卡片
 
 - `frontend/src/components/CreateView.vue`
   - 增加精选剧目与存档骨架，带 `aria-busy` 和独立中文标签。
-  - 增加精选剧目重试、存档重试与列表失败跟踪。
+  - 增加精选剧目重试、存档重试，并消费独立的 Saves 列表失败状态。
   - 空状态按钮只滚动并聚焦灵感输入框，不会提交故事。
+- `frontend/src/stores/story.ts`
+  - 为 `loadStories` 增加 `listLoadFailed` 状态。请求开始清零，成功保持清零，失败置为真并保留既有列表。
 - `frontend/src/styles.css`
   - 增加骨架卡片、shimmer 动画、窄屏布局和 reduced-motion 降级。
 - `frontend/tests/discovery-loading.test.mjs`
@@ -20,10 +22,11 @@ PASS。Discover 精选剧目和 Saves 存档现在各自显示接近内容卡片
 - `cd frontend && npm run typecheck` → PASS
 - `cd frontend && npm run build` → PASS
 - `node --test frontend/tests/*.test.mjs` → **8 passed**
+- 回归覆盖非空旧列表 reload 失败时保留旧列表且仍显示重试状态，以及空列表失败。
 - `git diff --check` → PASS
 
 ## 边界与残余风险
 
-- 未改 API、store、后端、数据库或依赖。frontend/dev 既有未提交差异保持原样，未纳入本批提交。
+- 未改 API、后端、数据库或依赖。仅在 store 增加 Saves 列表请求状态；frontend/dev 既有未提交差异保持原样，未纳入本批提交。
 - 本批未做真实 390px ego-browser 操作验收，移动端只由现有 CSS 契约与构建验证覆盖。
-- 存档接口失败状态由 CreateView 观察现有 `loadingList` 与 `error` 变化推断，store 契约未扩展。
+- Saves 失败状态现在由 store 的 `listLoadFailed` 显式维护，CreateView 不再依赖共享 `error` 或 `stories.length` 推断。

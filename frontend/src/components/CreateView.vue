@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 
 import BlueprintCheckerDialog from "@/components/BlueprintCheckerDialog.vue";
 import { useStoryStore } from "@/stores/story";
@@ -18,8 +18,6 @@ const discoverQuery = ref("");
 const savesQuery = ref("");
 const archiveFilter = ref<"all" | "in_progress" | "completed" | "starred">("all");
 const starred = ref<Set<string>>(new Set());
-const savesLoadFailed = ref(false);
-let savesErrorBeforeRequest: string | null = null;
 function saveStarred(): void { try { localStorage.setItem("sc-starred-items", JSON.stringify([...starred.value])); } catch { /* storage unavailable */ } }
 function toggleStar(id: string): void { const next = new Set(starred.value); next.has(id) ? next.delete(id) : next.add(id); starred.value = next; saveStarred(); }
 const activePreset = computed(() => store.presets[activePresetIndex.value] ?? store.presets[0]);
@@ -55,16 +53,6 @@ function presetStyle(preset: { id: string; accent_color?: string }): Record<stri
     : presetFallbacks[preset.id]?.accent ?? "#75e6c1";
   return { "--preset-accent": accent, "--preset-glow": `${accent}44` };
 }
-watch(() => store.loadingList, (loading) => {
-  if (loading) {
-    savesLoadFailed.value = false;
-    savesErrorBeforeRequest = store.error;
-    return;
-  }
-  if (store.stories.length === 0 && store.error && store.error !== savesErrorBeforeRequest && !store.lastFailedAction) {
-    savesLoadFailed.value = true;
-  }
-});
 async function copyPresetShare(presetId: string): Promise<void> {
   presetShareStatus.value = { ...presetShareStatus.value, [presetId]: await copyShareUrl(buildPresetShareUrl(presetId)) };
 }
@@ -82,10 +70,7 @@ async function retryPresets(): Promise<void> {
 }
 async function retryStories(): Promise<void> {
   if (busy.value || store.loadingList) return;
-  savesLoadFailed.value = false;
-  store.error = null;
   await store.loadStories();
-  savesLoadFailed.value = store.stories.length === 0 && Boolean(store.error);
 }
 function storyProgressText(status: string, episodeCount: number): string {
   if (status === "completed") return `${episodeCount}/${episodeCount} 集 · 已完结`;
@@ -239,7 +224,7 @@ onMounted(async () => {
           <span class="skeleton-cover"></span><span class="skeleton-line skeleton-line-wide"></span><span class="skeleton-line"></span><span class="skeleton-line skeleton-line-short"></span>
         </article>
       </div>
-      <div v-else-if="savesLoadFailed" class="catalog-load-failure" role="status">
+      <div v-else-if="store.listLoadFailed" class="catalog-load-failure" role="status">
         <p class="muted">存档暂时无法加载，请稍后重试。</p>
         <button class="ghost retry-btn" type="button" :disabled="busy" @click="retryStories">重试加载存档</button>
       </div>

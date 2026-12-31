@@ -84,6 +84,7 @@ export const useStoryStore = defineStore("story", {
   state: () => ({
     stories: [] as StorySummary[],
     loadingList: false,
+    listLoadFailed: false,
     presets: [] as StoryPresetSummary[],
     loadingPresets: false,
     presetLoadFailed: false,
@@ -155,10 +156,12 @@ export const useStoryStore = defineStore("story", {
   actions: {
     async loadStories() {
       this.loadingList = true;
+      this.listLoadFailed = false;
       try {
         const data = await api.listStories();
         this.stories = data.items;
       } catch (error) {
+        this.listLoadFailed = true;
         this.error = errorText(error);
       } finally {
         this.loadingList = false;
