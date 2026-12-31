@@ -16,6 +16,7 @@ const store = useStoryStore();
 const narrationBox = ref<HTMLElement | null>(null);
 const showTopButton = ref(false);
 const drawerOpen = ref(false);
+const drawerTrigger = ref<HTMLButtonElement | null>(null);
 const intertitleEpisode = ref<number | null>(null);
 const clueToast = ref("");
 let clueToastTimer: number | undefined;
@@ -161,11 +162,19 @@ function startCreate(draft: string | null = null): void {
   store.backToList("create", draft);
   emit("start-create");
 }
+function closeDrawer(): void {
+  drawerOpen.value = false;
+  requestAnimationFrame(() => drawerTrigger.value?.focus());
+}
 function onKeydown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement | null;
   if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
   if (intertitleEpisode.value !== null && (event.key === " " || event.key === "Enter")) { event.preventDefault(); intertitleEpisode.value = null; return; }
-  if (event.key.toLowerCase() === "b" && !event.ctrlKey && !event.metaKey && !event.altKey) { drawerOpen.value = !drawerOpen.value; return; }
+  if (event.key.toLowerCase() === "b" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (drawerOpen.value) closeDrawer();
+    else drawerOpen.value = true;
+    return;
+  }
   if (!["1", "2", "3"].includes(event.key) || drawerOpen.value || store.playing || store.narrating || store.reachedEnding || store.finished) return;
   const choice = episode.value?.choices[Number(event.key) - 1];
   if (choice) choose(choice.id);
@@ -182,7 +191,7 @@ function onKeydown(event: KeyboardEvent): void {
         <strong>{{ store.blueprint?.title }}</strong>
         <span>第 {{ episodeProgress.current }} / {{ episodeProgress.total }} 集</span>
       </div>
-      <button class="ghost drawer-trigger" type="button" title="打开剧本抽屉" @click="drawerOpen = true">剧本</button>
+      <button ref="drawerTrigger" class="ghost drawer-trigger" type="button" title="打开剧情档案馆" aria-label="打开剧情档案馆" @click="drawerOpen = true">档案馆</button>
       <button class="ghost drawer-trigger key-entry" type="button" title="设置 DeepSeek Key" @click="emit('open-api-key')">Key<span v-if="props.hasApiKey" class="key-dot" aria-label="已填写"></span></button>
       <button class="ghost drawer-trigger" type="button" title="字号" aria-label="循环字号" @click="emit('cycle-font')">Aa{{ props.fontStep === 0 ? "" : "+".repeat(props.fontStep) }}</button>
       <button class="ghost drawer-trigger" type="button" :title="props.theme === 'dark' ? '切换日间模式' : '切换暗夜模式'" @click="emit('toggle-theme')">{{ props.theme === "dark" ? "☀" : "☾" }}</button>
@@ -302,7 +311,7 @@ function onKeydown(event: KeyboardEvent): void {
       :blueprint="store.blueprint"
       :story-state="store.storyState"
       :reached-ending="store.reachedEnding"
-      @close="drawerOpen = false"
+      @close="closeDrawer"
     />
   </section>
 </template>
