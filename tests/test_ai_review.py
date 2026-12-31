@@ -380,6 +380,13 @@ def test_workflow_never_swallows_review_failures(ai_review):
     assert "continue-on-error" not in workflow.read_text(encoding="utf-8")
 
 
+def test_workflow_can_publish_commit_diagnostics(ai_review):
+    """CI 诊断会写 commit comment，工作流必须保留对应的 contents 写权限。"""
+    workflow = Path(ai_review.__file__).resolve().parent.parent / ".github" / "workflows" / "ai-review.yml"
+    text = workflow.read_text(encoding="utf-8")
+    assert "contents: write" in text
+
+
 def test_main_builds_bodies_with_their_marker(ai_review):
     """main() 拼正文时必须自带 marker（AI 审查在 PR #14 上追问的那条）。
 
