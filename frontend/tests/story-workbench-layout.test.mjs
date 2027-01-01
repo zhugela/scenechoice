@@ -1,0 +1,13 @@
+﻿import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const view = readFileSync(new URL("../src/components/PlayerView.vue", import.meta.url), "utf8");
+const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+const workbench = view.match(/<div class="play-workbench">([\s\S]*?)<\/div>\s*<\/section>/)?.[1] ?? "";
+assert.equal((workbench.match(/class="episode-rail"/g) ?? []).length, 1);
+assert.equal((workbench.match(/class="reading-stage"/g) ?? []).length, 1);
+assert.ok(workbench.indexOf('class="progress-thread"') > workbench.indexOf('class="reading-stage"'));
+assert.ok(workbench.indexOf('class="progress-thread"') < workbench.indexOf('class="recap-wrap"'));
+assert.match(styles, /\.play-workbench \{ display: grid; grid-template-columns: 190px minmax\(0,720px\) 220px;/);
+assert.match(styles, /@media \(min-width:900px\) and \(max-width:1199px\).*\.play-workbench \{ display:grid; grid-template-columns:190px minmax\(0,1fr\);/s);
+assert.match(styles, /@media \(max-width:899px\).*\.play-workbench \{ display:block; \}/s);
+console.log("story workbench layout contract passed");

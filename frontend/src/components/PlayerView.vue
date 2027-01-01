@@ -274,14 +274,13 @@ function onKeydown(event: KeyboardEvent): void {
         <ol class="episode-list"><li v-for="number in episodeProgress.total" :key="number" :class="{ active: number === episodeProgress.current, completed: number < episodeProgress.current }"><span>{{ String(number).padStart(2, "0") }}</span><b>第 {{ number }} 集</b><small>{{ number < episodeProgress.current ? "已完成" : number === episodeProgress.current ? "正在演出" : "未解锁" }}</small></li></ol>
       </aside>
 
-    <div class="progress-thread" aria-label="当前指标">
-      <div v-for="metric in metrics" :key="metric.key" class="thread-metric">
-        <div class="thread-label"><span>{{ metric.name }}</span><b>{{ metric.value }}</b></div>
-        <div class="thread-line"><i :style="{ width: metric.barWidth }"></i></div>
-      </div>
-    </div>
-
     <main class="reading-stage">
+      <div class="progress-thread" aria-label="当前指标">
+        <div v-for="metric in metrics" :key="metric.key" class="thread-metric">
+          <div class="thread-label"><span>{{ metric.name }}</span><b>{{ metric.value }}</b></div>
+          <div class="thread-line"><i :style="{ width: metric.barWidth }"></i></div>
+        </div>
+      </div>
       <div v-if="episodeProgress.current >= 2 && chronicle.length > 0 && !store.reachedEnding" class="recap-wrap">
         <button class="recap-toggle" type="button" :aria-expanded="recapOpen" @click="recapOpen = !recapOpen">前情提要 · 已历 {{ chronicle.length }} 幕</button>
         <ol v-if="recapOpen" class="recap-list"><li v-for="entry in chronicle" :key="entry.sequence">第 {{ entry.episodeNumber }} 集 · {{ entry.choiceText }}</li></ol>
