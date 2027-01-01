@@ -17,6 +17,7 @@ const activePresetIndex = ref(0);
 const discoverQuery = ref("");
 const savesQuery = ref("");
 const archiveFilter = ref<"all" | "in_progress" | "completed" | "starred">("all");
+const savesSort = ref<"recent" | "title">("recent");
 const starred = ref<Set<string>>(new Set());
 const continuingStoryId = ref<string | null>(null);
 function saveStarred(): void { try { localStorage.setItem("sc-starred-items", JSON.stringify([...starred.value])); } catch { /* storage unavailable */ } }
@@ -40,6 +41,13 @@ function orderStoriesByUpdatedAt(stories: typeof store.stories): typeof store.st
     .sort((left, right) => (right.timestamp! - left.timestamp!) || (left.index - right.index))
     .map((entry) => entry.story);
 }
+const storyTitleCollator = new Intl.Collator("zh-CN", { numeric: true, sensitivity: "base" });
+function orderStoriesByTitle(stories: typeof store.stories): typeof store.stories {
+  return stories
+    .map((story, index) => ({ story, index }))
+    .sort((left, right) => storyTitleCollator.compare(left.story.title, right.story.title) || (left.index - right.index))
+    .map((entry) => entry.story);
+}
 function storyUpdatedAtLabel(value: string | null | undefined): string {
   const timestamp = storyUpdatedAt(value);
   if (timestamp === null) return "最近更新时间未知";
@@ -53,7 +61,8 @@ function storyUpdatedAtLabel(value: string | null | undefined): string {
   return `最近更新 ${formatted}`;
 }
 const orderedStories = computed(() => orderStoriesByUpdatedAt(store.stories));
-const filteredStories = computed(() => orderedStories.value.filter((story) => {
+const sortedStories = computed(() => savesSort.value === "title" ? orderStoriesByTitle(store.stories) : orderedStories.value);
+const filteredStories = computed(() => sortedStories.value.filter((story) => {
   const query = normalizedSavesQuery.value;
   const matchesQuery = !query || [story.title, story.genre, story.logline].some((value) => value.toLowerCase().includes(query));
   const matchesStatus = archiveFilter.value === "all" || (archiveFilter.value === "starred" ? starred.value.has(`story:${story.public_id}`) : story.status === archiveFilter.value);
@@ -271,6 +280,11 @@ onMounted(async () => {
           <button type="button" :class="{ selected: archiveFilter === 'in_progress' }" @click="archiveFilter = 'in_progress'">进行中</button>
           <button type="button" :class="{ selected: archiveFilter === 'completed' }" @click="archiveFilter = 'completed'">已通关</button>
           <button type="button" :class="{ selected: archiveFilter === 'starred' }" @click="archiveFilter = 'starred'">收藏</button>
+        </div>
+        <div class="save-sort" role="group" aria-label="存档排序">
+          <span class="save-sort-label">排序</span>
+          <button type="button" :class="{ selected: savesSort === 'recent' }" :aria-pressed="savesSort === 'recent'" @click="savesSort = 'recent'">最近更新</button>
+          <button type="button" :class="{ selected: savesSort === 'title' }" :aria-pressed="savesSort === 'title'" @click="savesSort = 'title'">标题</button>
         </div>
       </div>
       <div v-if="store.loadingList" class="content-rail content-skeleton-rail" aria-busy="true" aria-label="正在加载存档">
