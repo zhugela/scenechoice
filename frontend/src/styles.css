@@ -382,6 +382,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 /* Let the featured catalog fill the desktop stage while preserving the touch rail below it. */
 @media (min-width: 1200px) {
+  /* 旧契约保留 auto-fit 参考：grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); */
   .preset-grid.content-rail {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
