@@ -126,8 +126,8 @@ const progressSummary = computed(() => {
   const collectedFallback = store.storyState?.collected_clues?.length ?? 0;
   const collectedCandidate = raw?.collected;
   const totalCandidate = raw?.total;
-  const collected = Number.isInteger(collectedCandidate) && collectedCandidate >= 0 ? collectedCandidate : collectedFallback;
-  const total = Number.isInteger(totalCandidate) && totalCandidate >= collected ? totalCandidate : collected;
+  const collected = Number.isInteger(collectedCandidate) && (collectedCandidate as number) >= 0 ? collectedCandidate as number : collectedFallback;
+  const total = Number.isInteger(totalCandidate) && (totalCandidate as number) >= collected ? totalCandidate as number : collected;
   const status = store.reachedEnding || store.finished ? "本剧已完结" : `正在演出第 ${episodeProgress.value.current} 集`;
   return { collected, total, status };
 });
