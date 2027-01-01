@@ -5,7 +5,7 @@ const create = readFileSync(new URL("../src/components/CreateView.vue", import.m
 const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 
 // A live in-progress save is the only data source for the first-screen continue entry.
-assert.match(create, /const latestInProgressStory = computed\(\(\) => store\.stories\.find\(\(story\) => story\.status === "in_progress"\)/);
+assert.match(create, /const latestInProgressStory = computed\(\(\) => orderedStories\.value\.find\(\(story\) => story\.status === "in_progress"\)/);
 assert.match(create, /<section v-if="latestInProgressStory" class="continue-save" aria-label="继续游玩">/);
 assert.match(create, /\{\{ latestInProgressStory\.title \}\}/);
 assert.match(create, /\{\{ latestInProgressStory\.genre \}\} · 你的故事/);

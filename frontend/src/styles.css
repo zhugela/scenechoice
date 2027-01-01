@@ -74,8 +74,9 @@ button.ghost { background: transparent; }
 .continue-save { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 0 auto 28px; padding: 18px 20px; border: 1px solid var(--accent-line); border-radius: 18px; background: linear-gradient(135deg, var(--accent-bg), color-mix(in srgb, var(--panel) 86%, transparent)); box-shadow: 0 12px 36px rgba(0, 0, 0, .14); }
 .continue-save-copy { min-width: 0; }
 .continue-save h3 { margin: 6px 0 2px; font-size: clamp(21px, 5vw, 30px); line-height: 1.2; overflow-wrap: anywhere; }
-.continue-save-genre, .continue-save-progress { margin: 0; color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.continue-save-genre, .continue-save-progress, .continue-save-updated { margin: 0; color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
 .continue-save-progress { margin-top: 4px; color: var(--accent); }
+.continue-save-updated { margin-top: 4px; font-size: 12px; }
 .continue-save-button { flex: 0 0 auto; min-width: 132px; }
 .inspiration-card { padding: 20px; border: 1px solid var(--accent-line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 78%, transparent); box-shadow: 0 12px 45px rgba(0, 0, 0, .14); }
 .inspiration-card label { display: block; margin-bottom: 8px; color: var(--dim); font-size: 12px; }
@@ -97,7 +98,7 @@ textarea { min-height: 130px; resize: vertical; margin-bottom: 12px; }
 .story-list { display: grid; gap: 2px; }
 .story-item { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 2px; background: transparent; border-width: 0 0 1px; border-radius: 0; }
 .story-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: 0 0 auto; } .story-status-dot.in_progress { background: var(--accent); box-shadow: 0 0 10px var(--accent); } .story-status-dot.completed { background: var(--blue); }
-.story-copy { min-width: 0; flex: 1; display: grid; gap: 2px; } .story-copy strong, .story-copy small { overflow-wrap: anywhere; } .story-copy small { color: var(--dim); font-size: 12px; } .story-arrow { color: var(--dim); font-size: 20px; }
+.story-copy { min-width: 0; flex: 1; display: grid; gap: 2px; } .story-copy strong, .story-copy small { overflow-wrap: anywhere; } .story-copy small { color: var(--dim); font-size: 12px; } .story-copy .story-updated { color: var(--accent); font-size: 11px; } .story-arrow { color: var(--dim); font-size: 20px; }
 .preset-section { margin: 30px 0 8px; }
 .preset-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .preset-heading h3 { margin: 0; font-size: 14px; letter-spacing: .04em; }

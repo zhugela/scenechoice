@@ -28,13 +28,38 @@ const filteredPresets = computed(() => store.presets.filter((preset) => {
   const query = normalizedDiscoverQuery.value;
   return !query || [preset.title, preset.genre, preset.logline, preset.tagline].some((value) => value.toLowerCase().includes(query));
 }));
-const filteredStories = computed(() => store.stories.filter((story) => {
+function storyUpdatedAt(value: string | null | undefined): number | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+function orderStoriesByUpdatedAt(stories: typeof store.stories): typeof store.stories {
+  const dated = stories.map((story, index) => ({ story, index, timestamp: storyUpdatedAt(story.updated_at) }));
+  if (dated.some((entry) => entry.timestamp === null)) return stories;
+  return dated
+    .sort((left, right) => (right.timestamp! - left.timestamp!) || (left.index - right.index))
+    .map((entry) => entry.story);
+}
+function storyUpdatedAtLabel(value: string | null | undefined): string {
+  const timestamp = storyUpdatedAt(value);
+  if (timestamp === null) return "最近更新时间未知";
+  const formatted = new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(timestamp);
+  return `最近更新 ${formatted}`;
+}
+const orderedStories = computed(() => orderStoriesByUpdatedAt(store.stories));
+const filteredStories = computed(() => orderedStories.value.filter((story) => {
   const query = normalizedSavesQuery.value;
   const matchesQuery = !query || [story.title, story.genre, story.logline].some((value) => value.toLowerCase().includes(query));
   const matchesStatus = archiveFilter.value === "all" || (archiveFilter.value === "starred" ? starred.value.has(`story:${story.public_id}`) : story.status === archiveFilter.value);
   return matchesQuery && matchesStatus;
 }));
-const latestInProgressStory = computed(() => store.stories.find((story) => story.status === "in_progress") ?? null);
+const latestInProgressStory = computed(() => orderedStories.value.find((story) => story.status === "in_progress") ?? null);
 const hasSaveFilters = computed(() => Boolean(normalizedSavesQuery.value) || archiveFilter.value !== "all");
 function cyclePreset(step: number): void {
   if (!store.presets.length) return;
@@ -135,6 +160,7 @@ onMounted(async () => {
         <h3>{{ latestInProgressStory.title }}</h3>
         <p class="continue-save-genre">{{ latestInProgressStory.genre }} · 你的故事</p>
         <p class="continue-save-progress">{{ storyProgressText(latestInProgressStory.status, latestInProgressStory.episode_count) }}</p>
+        <p class="continue-save-updated">{{ storyUpdatedAtLabel(latestInProgressStory.updated_at) }}</p>
       </div>
       <button
         class="primary continue-save-button"
@@ -266,7 +292,7 @@ onMounted(async () => {
           <div class="content-cover save-cover" aria-hidden="true"><span>{{ coverLabel(story.genre) }}</span><i></i></div>
           <button class="star-button" type="button" :aria-pressed="starred.has(`story:${story.public_id}`)" :aria-label="starred.has(`story:${story.public_id}`) ? '取消收藏' : '收藏剧目'" @click.stop="toggleStar(`story:${story.public_id}`)" @keydown.stop>{{ starred.has(`story:${story.public_id}`) ? "★" : "☆" }}</button>
           <span class="story-status-dot" :class="story.status"></span>
-          <span class="story-copy"><strong>{{ story.title }}</strong><small>{{ story.genre }} · 你的故事</small><small>{{ storyProgressText(story.status, story.episode_count) }}</small></span>
+          <span class="story-copy"><strong>{{ story.title }}</strong><small>{{ story.genre }} · 你的故事</small><small>{{ storyProgressText(story.status, story.episode_count) }}</small><small class="story-updated">{{ storyUpdatedAtLabel(story.updated_at) }}</small></span>
           <span class="story-arrow">继续 →</span>
         </div>
       </div>

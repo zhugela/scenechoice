@@ -69,6 +69,8 @@ export interface StorySummary {
   theme: string;
   episode_count: number;
   status: string;
+  /** Present in the API contract, while older or hand-written fixtures may omit it. */
+  updated_at?: string | null;
 }
 
 export interface StoryPresetSummary {
