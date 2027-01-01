@@ -122,10 +122,12 @@ const episodeProgress = computed(() => {
   return { current, total };
 });
 const progressSummary = computed(() => {
-  const raw = store.storyState?.clue_progress;
+  const raw = store.storyState?.clue_progress ?? undefined;
   const collectedFallback = store.storyState?.collected_clues?.length ?? 0;
-  const collected = Number.isInteger(raw?.collected) && raw.collected >= 0 ? raw.collected : collectedFallback;
-  const total = Number.isInteger(raw?.total) && raw.total >= collected ? raw.total : collected;
+  const collectedCandidate = raw?.collected;
+  const totalCandidate = raw?.total;
+  const collected = Number.isInteger(collectedCandidate) && collectedCandidate >= 0 ? collectedCandidate : collectedFallback;
+  const total = Number.isInteger(totalCandidate) && totalCandidate >= collected ? totalCandidate : collected;
   const status = store.reachedEnding || store.finished ? "本剧已完结" : `正在演出第 ${episodeProgress.value.current} 集`;
   return { collected, total, status };
 });
