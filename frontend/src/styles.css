@@ -207,6 +207,7 @@ textarea { min-height: 130px; resize: vertical; margin-bottom: 12px; }
 @media (min-width: 800px) { .shell { max-width: 740px; } }
 @media (max-width: 480px) { .shell { padding-left: 14px; padding-right: 14px; } .topbar { gap: 4px; } .topbar h1 { font-size: 14px; } .topbar h1 span { display: none; } .create-bar { flex-direction: column; align-items: stretch; } .episode-switch { justify-content: center; } .shoot-button { width: 100%; } .inspiration-card { padding: 16px; } .ending-actions { grid-template-columns: 1fr; } .poster-button { grid-column: auto; } .fork-button { min-width: 0; width: 100%; } .play-topbar { gap: 4px; } .play-heading { gap: 5px; } .play-heading span { font-size: 11px; } .drawer-trigger { padding-left: 6px; padding-right: 6px; } }
 @media (max-width: 620px) { .preset-grid { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .preset-grid.content-rail { display: grid; grid-template-columns: minmax(0, 1fr); overflow-x: visible; overflow-y: visible; scroll-snap-type: none; } .preset-grid.content-rail > .preset-card { width: 100%; min-width: 0; flex: none; } }
 .dialogue-row { display: flex; align-items: flex-start; gap: 9px; width: 100%; }
 .dialogue-bubble { display: inline-block; max-width: min(100%, 580px); padding: 8px 13px; border: 1px solid var(--accent-line); border-radius: 4px 14px 14px 14px; background: color-mix(in srgb, var(--accent-bg) 65%, var(--panel)); }
 .tension-bar { margin-bottom: -4px; color: #d88989; font-size: 11px; text-align: right; }
