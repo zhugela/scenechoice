@@ -298,6 +298,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .free-action-modes button.active { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .free-action textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 76px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--bg); font: inherit; line-height: 1.55; }
 .free-action textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+.progress-summary-status { color: var(--accent)!important; font-size: 12px!important; }
+.progress-summary { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; margin-top: 14px; color: var(--dim); font-size: 12px; }
+.progress-summary strong { color: var(--text); font-size: 14px; }
 @media (max-width: 560px) { .free-action-heading, .free-action-footer { align-items: flex-start; flex-direction: column; } .free-action-footer .primary { width: 100%; } }
 @media (min-width: 1200px) { .free-action { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 8; margin-bottom: 0; box-shadow: 0 18px 42px color-mix(in srgb, var(--bg) 72%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .free-action { scroll-behavior: auto; } }

@@ -121,6 +121,14 @@ const episodeProgress = computed(() => {
   const current = episode.value?.number ?? completedEpisodes.value + 1;
   return { current, total };
 });
+const progressSummary = computed(() => {
+  const raw = store.storyState?.clue_progress;
+  const collectedFallback = store.storyState?.collected_clues?.length ?? 0;
+  const collected = Number.isInteger(raw?.collected) && raw.collected >= 0 ? raw.collected : collectedFallback;
+  const total = Number.isInteger(raw?.total) && raw.total >= collected ? raw.total : collected;
+  const status = store.reachedEnding || store.finished ? "本剧已完结" : `正在演出第 ${episodeProgress.value.current} 集`;
+  return { collected, total, status };
+});
 
 const positionKey = computed(() => (store.publicId ? `sc-pos-${store.publicId}` : ""));
 let saveTimer: number | undefined;
@@ -401,7 +409,7 @@ function onKeydown(event: KeyboardEvent): void {
       </section>
     </main>
 
-      <aside class="story-info-rail" aria-label="剧集导航"><span class="eyebrow">剧集进度</span><h2>{{ store.blueprint?.genre }}</h2><p>{{ store.blueprint?.theme }}</p><div class="info-divider"></div><span class="eyebrow">本集目标</span><p class="info-objective">{{ episode?.objective ?? "等待下一幕" }}</p><div class="info-divider"></div><span class="eyebrow">登场人物</span><ul class="info-cast"><li v-for="character in store.blueprint?.characters?.slice(0, 4) ?? []" :key="character.id">{{ character.name }}</li></ul></aside>
+      <aside class="story-info-rail" aria-label="剧集导航"><span class="eyebrow">剧集进度</span><h2>{{ store.blueprint?.genre }}</h2><p>{{ store.blueprint?.theme }}</p><p class="progress-summary-status">{{ progressSummary.status }}</p><div class="progress-summary" aria-label="非剧透进度摘要"><span>集数进度</span><strong>{{ episodeProgress.current }} / {{ episodeProgress.total }}</strong><span>线索收集</span><strong>{{ progressSummary.collected }} / {{ progressSummary.total }}</strong></div><div class="info-divider"></div><span class="eyebrow">本集目标</span><p class="info-objective">{{ episode?.objective ?? "等待下一幕" }}</p><div class="info-divider"></div><span class="eyebrow">登场人物</span><ul class="info-cast"><li v-for="character in store.blueprint?.characters?.slice(0, 4) ?? []" :key="character.id">{{ character.name }}</li></ul></aside>
     </div>
 
     <StoryDrawer
