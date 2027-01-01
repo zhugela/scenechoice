@@ -384,7 +384,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (min-width: 1200px) {
   .preset-grid.content-rail {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    max-width: 1180px;
+    margin-inline: auto;
     overflow-x: visible;
     overflow-y: visible;
     scroll-snap-type: none;
